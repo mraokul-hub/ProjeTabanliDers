@@ -46,6 +46,7 @@
                         <p style="font-size:13px; font-weight:700; margin:0; color:var(--text-main);">Henüz Tanımlı Bir Deneme Sınavı Bulunmuyor</p>
                         <p style="font-size:11.5px; margin:6px 0 0 0; color:var(--text-muted);">Soldaki <strong>Akıllı Sınav İçe Aktarma</strong> alanından Excel veya PDF yükleyerek hemen sınav ekleyebilirsiniz.</p>
                     </div>`;
+                if (typeof renderExamTrendDashboard === 'function') renderExamTrendDashboard();
                 return;
             }
 
@@ -78,6 +79,7 @@
                 </div></div>`;
                 list.appendChild(card);
             });
+            if (typeof renderExamTrendDashboard === 'function') renderExamTrendDashboard();
         }
 
         async function deleteExam(id, ev) {
@@ -1974,6 +1976,7 @@
             const finishBtn = document.getElementById('finish-evaluation-btn');
             if (finishBtn) finishBtn.style.display = 'inline-block';
             if (typeof saveData === 'function') saveData(true);
+            if (typeof renderExamTrendDashboard === 'function') renderExamTrendDashboard();
         }
         window.closeEvaluation = closeEvaluation;
 
@@ -3815,18 +3818,22 @@
             }
 
             // İstatistikler
-            const values = datasets[0].data.filter(v => v !== null);
-            const avg = values.length ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(2) : '-';
-            const max = values.length ? Math.max(...values).toFixed(2) : '-';
-            const min = values.length ? Math.min(...values).toFixed(2) : '-';
-            const trend = values.length >= 2 ? (values[values.length - 1] - values[0]).toFixed(2) : '-';
-            const trendColor = trend > 0 ? '#10b981' : (trend < 0 ? '#ef4444' : '#94a3b8');
+            const statValues = (metric === 'all')
+                ? sortedExams.map(e => parseFloat(e.results[studentName]?.totalNet) || 0)
+                : datasets[0].data.filter(v => v !== null);
+            const avg = statValues.length ? (statValues.reduce((a, b) => a + b, 0) / statValues.length).toFixed(2) : '-';
+            const max = statValues.length ? Math.max(...statValues).toFixed(2) : '-';
+            const min = statValues.length ? Math.min(...statValues).toFixed(2) : '-';
+            const trendNum = statValues.length >= 2 ? +(statValues[statValues.length - 1] - statValues[0]).toFixed(2) : null;
+            const trend = trendNum !== null ? trendNum.toFixed(2) : '-';
+            const trendColor = trendNum !== null ? (trendNum > 0 ? '#10b981' : (trendNum < 0 ? '#ef4444' : '#94a3b8')) : '#94a3b8';
+            const statPrefix = metric === 'all' ? 'Top.Net ' : '';
             const statsEl = document.getElementById('chart-stats');
             if (statsEl) statsEl.innerHTML = `
-            <span style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;">📊 Ort: <span style="color:var(--secondary)">${avg}</span></span>
+            <span style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;">📊 ${statPrefix}Ort: <span style="color:var(--secondary)">${avg}</span></span>
             <span style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;">🔼 En Yüksek: <span style="color:#10b981">${max}</span></span>
             <span style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;">🔽 En Düşük: <span style="color:#ef4444">${min}</span></span>
-            <span style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;">📈 Trend: <span style="color:${trendColor}">${trend > 0 ? '+' : ''}${trend}</span></span>
+            <span style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;">📈 Trend: <span style="color:${trendColor}">${trendNum !== null && trendNum > 0 ? '+' : ''}${trend}</span></span>
             <span style="background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;">📝 Sınav: ${sortedExams.length}</span>`;
 
             if (sortedExams.length === 0) {
@@ -4069,18 +4076,39 @@
             const lastExam = [...examData].sort((a, b) => new Date(b.date) - new Date(a.date))[0];
             if (!lastExam || !lastExam.results) { renderEmptyChart('Kıyaslama için sınav sonucu bulunamadı.'); return; }
             if (nameEl) nameEl.textContent = lastExam.title + ' — Şubeler Arası Kıyaslama';
-            const classes = [...new Set(Object.values(lastExam.results).map(r => r.sinif).filter(c => c))].sort();
-            if (classes.length === 0) { renderEmptyChart('Sınıf bilgisi bulunamadı. Öğrencilere sınıf tanımlandığından emin olun.'); return; }
+
+            const classMap = new Map();
+            Object.entries(lastExam.results).forEach(([sName, r]) => {
+                const rawCls = resolveExamStudentClass(sName, r);
+                if (!rawCls) return;
+                const normKey = normalizeExamClassKey(rawCls);
+                if (!classMap.has(normKey)) classMap.set(normKey, rawCls);
+                else if (rawCls.includes('/') && !classMap.get(normKey).includes('/')) classMap.set(normKey, rawCls);
+            });
+            const classEntries = Array.from(classMap.entries()).sort((a, b) => a[1].localeCompare(b[1], 'tr-TR', { numeric: true }));
+            if (classEntries.length === 0) { renderEmptyChart('Sınıf bilgisi bulunamadı. Öğrencilere sınıf tanımlandığından emin olun.'); return; }
+
+            const classes = classEntries.map(([, label]) => label);
             const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'];
             const datasets = [];
+
+            const getClassEntriesForExam = (normKey) => {
+                return Object.entries(lastExam.results).filter(([sName, r]) => {
+                    const rawCls = resolveExamStudentClass(sName, r);
+                    return rawCls && normalizeExamClassKey(rawCls) === normKey;
+                });
+            };
+
             if (metric === 'all') {
-                ['Turkce', 'Matematik', 'Sosyal', 'Fen'].forEach((field, i) => {
+                ['Turkce', 'Matematik', 'Sosyal', 'Fen', 'DinKulturu', 'Ingilizce'].forEach((field, i) => {
                     datasets.push({
                         label: metricLabels[field],
-                        data: classes.map(cls => {
-                            const s = Object.values(lastExam.results).filter(r => r.sinif === cls);
-                            if (!s.length) return 0;
-                            return +(s.reduce((sum, r) => sum + (parseFloat(r[field]) || 0), 0) / s.length).toFixed(2);
+                        data: classEntries.map(([normKey]) => {
+                            const items = getClassEntriesForExam(normKey);
+                            if (!items.length) return 0;
+                            const vals = items.map(([sName, r]) => getExamTrendSubjectValue(r, field, lastExam, sName)).filter(v => v !== null);
+                            if (!vals.length) return 0;
+                            return +(vals.reduce((sum, v) => sum + v, 0) / vals.length).toFixed(2);
                         }),
                         backgroundColor: colors[i] + 'bb', borderColor: colors[i], borderWidth: 1, borderRadius: 4
                     });
@@ -4088,10 +4116,12 @@
             } else {
                 datasets.push({
                     label: metricLabels[metric] || metric,
-                    data: classes.map(cls => {
-                        const s = Object.values(lastExam.results).filter(r => r.sinif === cls);
-                        if (!s.length) return 0;
-                        return +(s.reduce((sum, r) => sum + (parseFloat(r[metric]) || 0), 0) / s.length).toFixed(2);
+                    data: classEntries.map(([normKey]) => {
+                        const items = getClassEntriesForExam(normKey);
+                        if (!items.length) return 0;
+                        const vals = items.map(([sName, r]) => getExamTrendSubjectValue(r, metric, lastExam, sName)).filter(v => v !== null);
+                        if (!vals.length) return 0;
+                        return +(vals.reduce((sum, v) => sum + v, 0) / vals.length).toFixed(2);
                     }),
                     backgroundColor: classes.map((_, i) => colors[i % colors.length] + 'bb'),
                     borderColor: classes.map((_, i) => colors[i % colors.length]),
@@ -4099,10 +4129,13 @@
                 });
             }
             const statsEl = document.getElementById('chart-stats');
-            const classAvgs = classes.map(cls => {
-                const s = Object.values(lastExam.results).filter(r => r.sinif === cls);
-                if (!s.length) return { cls, avg: 0, count: 0 };
-                return { cls, avg: +(s.reduce((sum, r) => sum + (parseFloat(r[metric === 'all' ? 'totalNet' : metric]) || 0), 0) / s.length).toFixed(2), count: s.length };
+            const targetField = metric === 'all' ? 'totalNet' : metric;
+            const classAvgs = classEntries.map(([normKey, cls]) => {
+                const items = getClassEntriesForExam(normKey);
+                if (!items.length) return { cls, avg: 0, count: 0 };
+                const vals = items.map(([sName, r]) => getExamTrendSubjectValue(r, targetField, lastExam, sName)).filter(v => v !== null);
+                const avg = vals.length ? +(vals.reduce((sum, v) => sum + v, 0) / vals.length).toFixed(2) : 0;
+                return { cls, avg, count: items.length };
             });
             const best = classAvgs.reduce((a, b) => a.avg > b.avg ? a : b);
             if (statsEl) statsEl.innerHTML = classAvgs.map(c =>
@@ -4945,3 +4978,936 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         // ══════════════════════════════════════════════
         // TAB 9 — PROJE GRUPLARI SİSTEMİ
         // ══════════════════════════════════════════════
+
+        // ══════════════════════════════════════════════════════════════════════
+        // 📈 TÜM DENEMELERE GÖRE DERS ARTIŞ & TREND ANALİZ MOTORU
+        // ══════════════════════════════════════════════════════════════════════
+        const EXAM_TREND_SUBJECTS = [
+            { key: 'totalNet', label: 'Toplam Net', icon: 'fa-chart-bar', color: '#6366f1' },
+            { key: 'Turkce', label: 'Türkçe', icon: 'fa-book', color: '#ef4444' },
+            { key: 'Matematik', label: 'Matematik', icon: 'fa-calculator', color: '#3b82f6' },
+            { key: 'Fen', label: 'Fen Bilimleri', icon: 'fa-atom', color: '#10b981' },
+            { key: 'Sosyal', label: 'Sosyal / İnkılap', icon: 'fa-compass', color: '#f59e0b' },
+            { key: 'DinKulturu', label: 'Din Kültürü', icon: 'fa-mosque', color: '#8b5cf6' },
+            { key: 'Ingilizce', label: 'İngilizce', icon: 'fa-globe', color: '#ec4899' }
+        ];
+        const EXAM_TREND_BRANCH_KEYS = ['Turkce', 'Matematik', 'Fen', 'Sosyal', 'DinKulturu', 'Ingilizce'];
+        const EXAM_TREND_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316'];
+
+        let examTrendChartInstance = null;
+        let examTrendSelectedSubjects = ['Turkce', 'Matematik', 'Fen'];
+        let examTrendMultiMode = true;
+        let examTrendTableVisible = false;
+
+        function normalizeExamClassKey(sinif) {
+            if (typeof window.normSinif === 'function') return window.normSinif(sinif);
+            return String(sinif || '').replace(/[\/_\-\s]/g, '').trim().toUpperCase();
+        }
+
+        function resolveExamStudentClass(studentName, res) {
+            let raw = res && res.sinif ? String(res.sinif).trim() : '';
+            if (!raw && typeof studentData !== 'undefined' && Array.isArray(studentData)) {
+                const st = studentData.find(s =>
+                    (s && res && res.no && String(s.no || '').trim() === String(res.no).trim()) ||
+                    (s && studentName && s.adSoyad === studentName)
+                );
+                if (st && st.sinif) raw = String(st.sinif).trim();
+            }
+            return raw;
+        }
+
+        function findStudentResultInExam(exam, targetStudentName) {
+            if (!exam || !exam.results || !targetStudentName) return null;
+            if (exam.results[targetStudentName]) return { key: targetStudentName, res: exam.results[targetStudentName] };
+            const cleanTarget = String(targetStudentName).trim().toLocaleLowerCase('tr-TR');
+            const matchedKey = Object.keys(exam.results).find(k => String(k).trim().toLocaleLowerCase('tr-TR') === cleanTarget);
+            if (matchedKey) return { key: matchedKey, res: exam.results[matchedKey] };
+
+            const sList = (typeof studentData !== 'undefined' && Array.isArray(studentData)) ? studentData : [];
+            const sObj = sList.find(st => st && st.adSoyad === targetStudentName);
+            if (sObj && sObj.no) {
+                const targetNo = String(sObj.no).trim();
+                const byNoKey = Object.keys(exam.results).find(k => {
+                    const r = exam.results[k];
+                    return r && String(r.no || '').trim() === targetNo;
+                });
+                if (byNoKey) return { key: byNoKey, res: exam.results[byNoKey] };
+            }
+            return null;
+        }
+
+        function isExamNumericFilled(val) {
+            if (val === null || val === undefined || val === '') return false;
+            const n = parseFloat(String(val).replace(',', '.'));
+            return !isNaN(n);
+        }
+
+        function hasResultExplicitSubjField(res, subjKey) {
+            if (!res) return false;
+            const shortMap = {
+                Turkce: ['turkceD', 'turkceY', 'Turkce_d', 'Turkce_y', 'trD', 'tr_d'],
+                Matematik: ['matD', 'matY', 'Matematik_d', 'Matematik_y'],
+                Fen: ['fenD', 'fenY', 'Fen_d', 'Fen_y', 'fb_d'],
+                Sosyal: ['sosyalD', 'sosyalY', 'Sosyal_d', 'Sosyal_y', 'inkD'],
+                DinKulturu: ['dinD', 'dinY', 'DinKulturu_d', 'DinKulturu_y', 'dkabD'],
+                Ingilizce: ['ingD', 'ingY', 'Ingilizce_d', 'Ingilizce_y']
+            };
+            const dyKeys = shortMap[subjKey] || [];
+            return dyKeys.some(k => res[k] !== undefined && res[k] !== null && res[k] !== '');
+        }
+
+        function examHasSubjectData(exam, subjKey) {
+            if (!exam || !exam.results) return false;
+            const entries = Object.entries(exam.results);
+            if (entries.length === 0) return false;
+
+            if (subjKey === 'totalNet') {
+                return entries.some(([sName, r]) => {
+                    if (!r) return false;
+                    if (isExamNumericFilled(r.totalNet) && parseFloat(String(r.totalNet).replace(',', '.')) > 0) return true;
+                    return EXAM_TREND_BRANCH_KEYS.some(b => getSubjectNetFromExamResult(r, b, exam, sName) > 0 || hasResultExplicitSubjField(r, b));
+                });
+            }
+
+            return entries.some(([sName, r]) => {
+                if (!r) return false;
+                if (hasResultExplicitSubjField(r, subjKey)) return true;
+                return getSubjectNetFromExamResult(r, subjKey, exam, sName) > 0;
+            });
+        }
+
+        function getExamTrendSubjectValue(res, subjKey, exam, studentName, examHasDataCache) {
+            if (!res) return null;
+
+            if (subjKey === 'totalNet') {
+                const hasAnyBranch = EXAM_TREND_BRANCH_KEYS.some(b => getSubjectNetFromExamResult(res, b, exam, studentName) > 0 || hasResultExplicitSubjField(res, b));
+                if (isExamNumericFilled(res.totalNet)) {
+                    const tn = parseFloat(String(res.totalNet).replace(',', '.'));
+                    if (tn > 0 || hasAnyBranch) return +tn.toFixed(2);
+                }
+                if (hasAnyBranch) {
+                    const sum = EXAM_TREND_BRANCH_KEYS.reduce((acc, b) => acc + (getSubjectNetFromExamResult(res, b, exam, studentName) || 0), 0);
+                    return +sum.toFixed(2);
+                }
+                return null;
+            }
+
+            const hasSubjectInExam = examHasDataCache ? examHasDataCache(subjKey) : examHasSubjectData(exam, subjKey);
+            if (!hasSubjectInExam) return null;
+
+            const explicitDy = hasResultExplicitSubjField(res, subjKey);
+            const rawEmpty = (res[subjKey] === '' && !explicitDy);
+            if (rawEmpty) return null;
+
+            const val = getSubjectNetFromExamResult(res, subjKey, exam, studentName);
+            if (val === 0 && !explicitDy && !isExamNumericFilled(res[subjKey])) return null;
+            return +Number(val).toFixed(2);
+        }
+
+        function sortExamsChronologically(examsList) {
+            return (Array.isArray(examsList) ? [...examsList] : []).sort((a, b) => {
+                const ta = a && a.date ? new Date(a.date).getTime() : NaN;
+                const tb = b && b.date ? new Date(b.date).getTime() : NaN;
+                const validA = !isNaN(ta);
+                const validB = !isNaN(tb);
+                if (validA && validB && ta !== tb) return ta - tb;
+                if (validA !== validB) return validA ? -1 : 1;
+                return (Number(a && a.id) || 0) - (Number(b && b.id) || 0);
+            });
+        }
+
+        function computeSeriesDeltas(rawValues) {
+            let prev = null;
+            return rawValues.map(val => {
+                if (val === null || val === undefined || isNaN(val)) return null;
+                if (prev === null) {
+                    prev = val;
+                    return null;
+                }
+                const diff = +(val - prev).toFixed(2);
+                prev = val;
+                return diff;
+            });
+        }
+
+        function computeSeriesSummary(rawValues, examMeta) {
+            const validPoints = [];
+            rawValues.forEach((v, idx) => {
+                if (v !== null && v !== undefined && !isNaN(v)) {
+                    validPoints.push({ val: v, idx, meta: examMeta[idx] });
+                }
+            });
+            if (validPoints.length === 0) {
+                return null;
+            }
+            const first = validPoints[0];
+            const last = validPoints[validPoints.length - 1];
+            const totalDelta = validPoints.length >= 2 ? +(last.val - first.val).toFixed(2) : null;
+            const pctChange = (totalDelta !== null && Math.abs(first.val) > 0.001) ? +((totalDelta / first.val) * 100).toFixed(1) : null;
+            const lastDelta = validPoints.length >= 2 ? +(last.val - validPoints[validPoints.length - 2].val).toFixed(2) : null;
+            const avg = +(validPoints.reduce((s, p) => s + p.val, 0) / validPoints.length).toFixed(2);
+            const maxPt = validPoints.reduce((best, cur) => cur.val > best.val ? cur : best, validPoints[0]);
+            const minPt = validPoints.reduce((best, cur) => cur.val < best.val ? cur : best, validPoints[0]);
+
+            let trendLabel = 'Tek Deneme';
+            let trendState = 'flat';
+            if (totalDelta !== null) {
+                if (totalDelta > 0.25) { trendLabel = 'Yükselişte'; trendState = 'up'; }
+                else if (totalDelta < -0.25) { trendLabel = 'Düşüşte'; trendState = 'down'; }
+                else { trendLabel = 'Stabil'; trendState = 'flat'; }
+            }
+
+            return {
+                first,
+                last,
+                totalDelta,
+                pctChange,
+                lastDelta,
+                avg,
+                maxPt,
+                minPt,
+                validCount: validPoints.length,
+                trendLabel,
+                trendState
+            };
+        }
+
+        function computeExamTrendData(config) {
+            const {
+                exams = [],
+                scope = 'class',
+                classNorm = '',
+                studentName = '',
+                subjects = ['Turkce', 'Matematik', 'Fen'],
+                includeClassAvg = true
+            } = config || {};
+
+            const sortedExams = sortExamsChronologically(exams).filter(e => e && e.results && Object.keys(e.results).length > 0);
+            const examMeta = sortedExams.map(e => ({
+                id: e.id,
+                title: e.title || 'Adsız Deneme',
+                dateStr: e.date ? new Date(e.date).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Tarihsiz',
+                shortDate: e.date ? new Date(e.date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' }) : ''
+            }));
+            const labels = sortedExams.map((e, i) => {
+                const shortD = examMeta[i].shortDate;
+                return (e.title || `Deneme ${i + 1}`) + (shortD ? ` (${shortD})` : '');
+            });
+
+            const subjectCheckCaches = sortedExams.map(exam => {
+                const cache = {};
+                return (subjKey) => {
+                    if (!(subjKey in cache)) cache[subjKey] = examHasSubjectData(exam, subjKey);
+                    return cache[subjKey];
+                };
+            });
+
+            const activeSubjects = (Array.isArray(subjects) && subjects.length > 0) ? subjects : ['totalNet'];
+            const datasets = [];
+
+            const getFilteredExamEntries = (exam, targetNorm) => {
+                return Object.entries(exam.results || {}).filter(([sName, res]) => {
+                    if (!res) return false;
+                    if (!targetNorm) return true;
+                    const cls = resolveExamStudentClass(sName, res);
+                    return cls && normalizeExamClassKey(cls) === targetNorm;
+                });
+            };
+
+            if (scope === 'compare') {
+                const subjKey = activeSubjects[0] || 'totalNet';
+                const subjMeta = EXAM_TREND_SUBJECTS.find(s => s.key === subjKey) || EXAM_TREND_SUBJECTS[0];
+
+                const classLabelMap = new Map();
+                sortedExams.forEach(exam => {
+                    Object.entries(exam.results || {}).forEach(([sName, res]) => {
+                        const rawCls = resolveExamStudentClass(sName, res);
+                        if (!rawCls) return;
+                        const nKey = normalizeExamClassKey(rawCls);
+                        if (!classLabelMap.has(nKey)) classLabelMap.set(nKey, rawCls);
+                        else if (rawCls.includes('/') && !classLabelMap.get(nKey).includes('/')) classLabelMap.set(nKey, rawCls);
+                    });
+                });
+
+                const sortedClasses = Array.from(classLabelMap.entries()).sort((a, b) => a[1].localeCompare(b[1], 'tr-TR', { numeric: true }));
+                sortedClasses.forEach(([nKey, clsLabel], idx) => {
+                    const rawValues = [];
+                    const counts = [];
+                    sortedExams.forEach((exam, eIdx) => {
+                        const entries = getFilteredExamEntries(exam, nKey);
+                        const vals = entries
+                            .map(([sName, res]) => getExamTrendSubjectValue(res, subjKey, exam, sName, subjectCheckCaches[eIdx]))
+                            .filter(v => v !== null);
+                        counts.push(vals.length);
+                        rawValues.push(vals.length > 0 ? +(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : null);
+                    });
+
+                    if (rawValues.some(v => v !== null)) {
+                        const color = EXAM_TREND_PALETTE[idx % EXAM_TREND_PALETTE.length];
+                        datasets.push({
+                            key: `cls_${nKey}`,
+                            label: `${clsLabel} (${subjMeta.label})`,
+                            color,
+                            isReference: false,
+                            rawValues,
+                            deltas: computeSeriesDeltas(rawValues),
+                            counts
+                        });
+                    }
+                });
+            } else if (scope === 'student') {
+                if (studentName) {
+                    // Öğrencinin kendi sınıfını bul (Referans sınıf ortalaması için)
+                    let refClassNorm = classNorm;
+                    if (!refClassNorm) {
+                        const stObj = (typeof studentData !== 'undefined' && Array.isArray(studentData))
+                            ? studentData.find(s => s && s.adSoyad === studentName)
+                            : null;
+                        if (stObj && stObj.sinif) refClassNorm = normalizeExamClassKey(stObj.sinif);
+                        else {
+                            for (const ex of sortedExams) {
+                                const found = findStudentResultInExam(ex, studentName);
+                                if (found) {
+                                    const c = resolveExamStudentClass(found.key, found.res);
+                                    if (c) { refClassNorm = normalizeExamClassKey(c); break; }
+                                }
+                            }
+                        }
+                    }
+
+                    activeSubjects.forEach((subjKey, sIdx) => {
+                        const subjMeta = EXAM_TREND_SUBJECTS.find(s => s.key === subjKey) || { label: subjKey, color: EXAM_TREND_PALETTE[sIdx % EXAM_TREND_PALETTE.length] };
+                        const rawValues = [];
+                        const counts = [];
+
+                        sortedExams.forEach((exam, eIdx) => {
+                            const found = findStudentResultInExam(exam, studentName);
+                            if (!found) {
+                                rawValues.push(null);
+                                counts.push(0);
+                            } else {
+                                const val = getExamTrendSubjectValue(found.res, subjKey, exam, found.key, subjectCheckCaches[eIdx]);
+                                rawValues.push(val);
+                                counts.push(val !== null ? 1 : 0);
+                            }
+                        });
+
+                        datasets.push({
+                            key: `stu_${subjKey}`,
+                            label: `${studentName} · ${subjMeta.label}`,
+                            color: subjMeta.color,
+                            isReference: false,
+                            rawValues,
+                            deltas: computeSeriesDeltas(rawValues),
+                            counts
+                        });
+
+                        if (includeClassAvg) {
+                            const avgValues = [];
+                            const avgCounts = [];
+                            sortedExams.forEach((exam, eIdx) => {
+                                const entries = getFilteredExamEntries(exam, refClassNorm);
+                                const vals = entries
+                                    .map(([sName, res]) => getExamTrendSubjectValue(res, subjKey, exam, sName, subjectCheckCaches[eIdx]))
+                                    .filter(v => v !== null);
+                                avgCounts.push(vals.length);
+                                avgValues.push(vals.length > 0 ? +(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : null);
+                            });
+                            if (avgValues.some(v => v !== null)) {
+                                datasets.push({
+                                    key: `ref_${subjKey}`,
+                                    label: `${refClassNorm ? 'Sınıf Ort.' : 'Genel Ort.'} (${subjMeta.label})`,
+                                    color: subjMeta.color,
+                                    isReference: true,
+                                    rawValues: avgValues,
+                                    deltas: computeSeriesDeltas(avgValues),
+                                    counts: avgCounts
+                                });
+                            }
+                        }
+                    });
+                }
+            } else {
+                // scope === 'class' (Genel / Sınıf Ortalaması)
+                activeSubjects.forEach((subjKey, sIdx) => {
+                    const subjMeta = EXAM_TREND_SUBJECTS.find(s => s.key === subjKey) || { label: subjKey, color: EXAM_TREND_PALETTE[sIdx % EXAM_TREND_PALETTE.length] };
+                    const rawValues = [];
+                    const counts = [];
+
+                    sortedExams.forEach((exam, eIdx) => {
+                        const entries = getFilteredExamEntries(exam, classNorm);
+                        const vals = entries
+                            .map(([sName, res]) => getExamTrendSubjectValue(res, subjKey, exam, sName, subjectCheckCaches[eIdx]))
+                            .filter(v => v !== null);
+                        counts.push(vals.length);
+                        rawValues.push(vals.length > 0 ? +(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : null);
+                    });
+
+                    datasets.push({
+                        key: subjKey,
+                        label: subjMeta.label,
+                        color: subjMeta.color,
+                        isReference: false,
+                        rawValues,
+                        deltas: computeSeriesDeltas(rawValues),
+                        counts
+                    });
+                });
+            }
+
+            const primaryDataset = datasets.find(d => !d.isReference) || datasets[0] || null;
+            const primarySummary = primaryDataset ? computeSeriesSummary(primaryDataset.rawValues, examMeta) : null;
+
+            const tableRows = sortedExams.map((exam, eIdx) => ({
+                id: exam.id,
+                title: examMeta[eIdx].title,
+                dateStr: examMeta[eIdx].dateStr,
+                cells: datasets.map(ds => ({
+                    label: ds.label,
+                    color: ds.color,
+                    value: ds.rawValues[eIdx],
+                    delta: ds.deltas[eIdx],
+                    count: ds.counts[eIdx]
+                }))
+            }));
+
+            return { labels, examMeta, datasets, primaryDataset, primarySummary, tableRows };
+        }
+
+        function populateExamTrendDropdowns() {
+            const classSelect = document.getElementById('exam-trend-class-filter');
+            const studentSelect = document.getElementById('exam-trend-student-filter');
+            const allExams = Array.isArray(examData) ? examData : [];
+            const allStudents = (typeof studentData !== 'undefined' && Array.isArray(studentData)) ? studentData : [];
+
+            const classMap = new Map();
+            allStudents.forEach(s => {
+                if (s && s.sinif) {
+                    const nKey = normalizeExamClassKey(s.sinif);
+                    if (!classMap.has(nKey)) classMap.set(nKey, String(s.sinif).trim());
+                }
+            });
+            allExams.forEach(ex => {
+                Object.entries(ex?.results || {}).forEach(([sName, res]) => {
+                    const rawCls = resolveExamStudentClass(sName, res);
+                    if (!rawCls) return;
+                    const nKey = normalizeExamClassKey(rawCls);
+                    if (!classMap.has(nKey)) classMap.set(nKey, rawCls);
+                    else if (rawCls.includes('/') && !classMap.get(nKey).includes('/')) classMap.set(nKey, rawCls);
+                });
+            });
+
+            const sortedClasses = Array.from(classMap.entries()).sort((a, b) => a[1].localeCompare(b[1], 'tr-TR', { numeric: true }));
+            if (classSelect) {
+                const prevClass = classSelect.value;
+                const esc = window.escapeHTML || (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+                classSelect.innerHTML = '<option value="">Tüm Sınıflar (Okul Geneli)</option>' +
+                    sortedClasses.map(([nKey, label]) => `<option value="${esc(nKey)}">${esc(label)}</option>`).join('');
+                if (prevClass && classMap.has(prevClass)) classSelect.value = prevClass;
+            }
+
+            if (studentSelect) {
+                const selectedClassNorm = classSelect ? classSelect.value : '';
+                const prevStu = studentSelect.value;
+                const studentNamesMap = new Map();
+
+                allStudents.forEach(s => {
+                    if (!s || !s.adSoyad) return;
+                    if (selectedClassNorm && normalizeExamClassKey(s.sinif) !== selectedClassNorm) return;
+                    studentNamesMap.set(s.adSoyad, { name: s.adSoyad, no: s.no || '', sinif: s.sinif || '' });
+                });
+                allExams.forEach(ex => {
+                    Object.entries(ex?.results || {}).forEach(([sName, res]) => {
+                        if (!sName || studentNamesMap.has(sName)) return;
+                        const cls = resolveExamStudentClass(sName, res);
+                        if (selectedClassNorm && normalizeExamClassKey(cls) !== selectedClassNorm) return;
+                        studentNamesMap.set(sName, { name: sName, no: res?.no || '', sinif: cls });
+                    });
+                });
+
+                const sortedStudents = Array.from(studentNamesMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'tr-TR'));
+                const esc = window.escapeHTML || (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+                studentSelect.innerHTML = '<option value="">-- Öğrenci Seçin --</option>' +
+                    sortedStudents.map(st => {
+                        const meta = [st.no, st.sinif].filter(Boolean).join(' · ');
+                        return `<option value="${esc(st.name)}">${esc(st.name)}${meta ? ' (' + esc(meta) + ')' : ''}</option>`;
+                    }).join('');
+                if (prevStu && studentNamesMap.has(prevStu)) studentSelect.value = prevStu;
+            }
+        }
+
+        function renderExamTrendSubjectChips() {
+            const container = document.getElementById('exam-trend-subject-chips');
+            if (!container) return;
+
+            const scope = document.getElementById('exam-trend-scope')?.value || 'class';
+            const isCompare = (scope === 'compare');
+            const isSingleOnly = isCompare || !examTrendMultiMode;
+
+            if (isSingleOnly && examTrendSelectedSubjects.length > 1) {
+                examTrendSelectedSubjects = [examTrendSelectedSubjects[0]];
+            }
+
+            const chipsHtml = EXAM_TREND_SUBJECTS.map(subj => {
+                const isActive = examTrendSelectedSubjects.includes(subj.key);
+                const activeStyle = isActive
+                    ? `background:${subj.color}; color:#fff; border-color:${subj.color};`
+                    : '';
+                return `
+                    <button type="button" class="exam-subject-chip ${isActive ? 'active' : ''}"
+                        style="${activeStyle}"
+                        onclick="toggleExamTrendSubject('${subj.key}')"
+                        ondblclick="isolateExamTrendSubject('${subj.key}')"
+                        title="${isSingleOnly ? 'Bu dersi seç' : 'Tıkla: Ekle/Çıkar · Çift tıkla: Sadece bu dersi göster'}">
+                        <i class="fas ${subj.icon}"></i> ${subj.label}
+                    </button>
+                `;
+            }).join('');
+
+            const modeToggleHtml = !isCompare ? `
+                <button type="button" class="exam-trend-preset-btn" onclick="toggleExamTrendMultiSelect()"
+                    style="${!examTrendMultiMode ? 'border-color:var(--secondary); color:var(--secondary); background:rgba(59,130,246,0.08);' : ''}"
+                    title="Tek ders veya çoklu ders seçimi arasında geçiş yap">
+                    <i class="fas ${examTrendMultiMode ? 'fa-check-square' : 'fa-dot-circle'}"></i> ${examTrendMultiMode ? 'Çoklu Seçim Açık' : 'Tek Ders Modu'}
+                </button>
+                <button type="button" class="exam-trend-preset-btn" onclick="applyExamTrendSubjectPreset('core')">TR-MAT-FEN</button>
+                <button type="button" class="exam-trend-preset-btn" onclick="applyExamTrendSubjectPreset('all')">Tüm Branşlar</button>
+            ` : '';
+
+            container.innerHTML = chipsHtml + modeToggleHtml;
+        }
+
+        function toggleExamTrendSubject(subjKey) {
+            const scope = document.getElementById('exam-trend-scope')?.value || 'class';
+            if (scope === 'compare' || !examTrendMultiMode) {
+                examTrendSelectedSubjects = [subjKey];
+            } else {
+                if (examTrendSelectedSubjects.includes(subjKey)) {
+                    if (examTrendSelectedSubjects.length > 1) {
+                        examTrendSelectedSubjects = examTrendSelectedSubjects.filter(k => k !== subjKey);
+                    }
+                } else {
+                    examTrendSelectedSubjects = [...examTrendSelectedSubjects, subjKey];
+                }
+            }
+            renderExamTrendDashboard();
+        }
+
+        function isolateExamTrendSubject(subjKey) {
+            examTrendSelectedSubjects = [subjKey];
+            renderExamTrendDashboard();
+        }
+
+        function toggleExamTrendMultiSelect() {
+            examTrendMultiMode = !examTrendMultiMode;
+            if (!examTrendMultiMode && examTrendSelectedSubjects.length > 1) {
+                examTrendSelectedSubjects = [examTrendSelectedSubjects[0]];
+            }
+            renderExamTrendDashboard();
+        }
+
+        function applyExamTrendSubjectPreset(preset) {
+            examTrendMultiMode = true;
+            if (preset === 'core') {
+                examTrendSelectedSubjects = ['Turkce', 'Matematik', 'Fen'];
+            } else if (preset === 'all') {
+                examTrendSelectedSubjects = [...EXAM_TREND_BRANCH_KEYS];
+            } else {
+                examTrendSelectedSubjects = ['totalNet'];
+            }
+            renderExamTrendDashboard();
+        }
+
+        function onExamTrendScopeChange(scope) {
+            const classWrap = document.getElementById('exam-trend-class-wrap');
+            const studentWrap = document.getElementById('exam-trend-student-wrap');
+            const avgRefWrap = document.getElementById('exam-trend-avg-ref-wrap');
+            const hintEl = document.getElementById('exam-trend-mode-hint');
+
+            if (classWrap) classWrap.style.display = (scope === 'compare') ? 'none' : 'block';
+            if (studentWrap) studentWrap.style.display = (scope === 'student') ? 'block' : 'none';
+            if (avgRefWrap) avgRefWrap.style.display = (scope === 'student') ? 'inline-flex' : 'none';
+
+            if (scope === 'compare' && examTrendSelectedSubjects.length > 1) {
+                examTrendSelectedSubjects = [examTrendSelectedSubjects[0]];
+            }
+            if (scope === 'student') {
+                const stSel = document.getElementById('exam-trend-student-filter');
+                if (stSel && !stSel.value && stSel.options.length > 1) {
+                    stSel.selectedIndex = 1;
+                }
+            }
+            if (hintEl) {
+                if (scope === 'compare') {
+                    hintEl.innerHTML = '<i class="fas fa-info-circle" style="color:var(--secondary);"></i> Şube kıyaslamasında tek ders seçilir; seçili derste tüm şubelerin denemeler arası artışı karşılaştırılır.';
+                } else if (scope === 'student') {
+                    hintEl.innerHTML = '<i class="fas fa-info-circle" style="color:var(--secondary);"></i> Seçilen öğrencinin tüm denemelerdeki ders artışını sınıf ortalamasıyla kıyaslayabilirsiniz.';
+                } else {
+                    hintEl.innerHTML = '<i class="fas fa-info-circle" style="color:var(--secondary);"></i> Tek ders seçebilir veya birden fazla dersi aynı grafikte kıyaslayabilirsiniz.';
+                }
+            }
+            renderExamTrendDashboard();
+        }
+
+        function onExamTrendClassChange() {
+            populateExamTrendDropdowns();
+            renderExamTrendDashboard();
+        }
+
+        function toggleExamTrendPanel() {
+            const body = document.getElementById('exam-trend-body');
+            const btn = document.getElementById('exam-trend-collapse-btn');
+            if (!body || !btn) return;
+            const isHidden = (body.style.display === 'none');
+            body.style.display = isHidden ? 'block' : 'none';
+            btn.innerHTML = isHidden
+                ? '<i class="fas fa-chevron-up"></i> Gizle'
+                : '<i class="fas fa-chevron-down"></i> Göster';
+            if (isHidden) renderExamTrendDashboard();
+        }
+
+        function toggleExamTrendTable() {
+            examTrendTableVisible = !examTrendTableVisible;
+            const wrap = document.getElementById('exam-trend-table-wrap');
+            const btn = document.getElementById('exam-trend-table-toggle-btn');
+            if (wrap) wrap.style.display = examTrendTableVisible ? 'block' : 'none';
+            if (btn) {
+                btn.style.background = examTrendTableVisible ? 'var(--secondary)' : 'var(--tab-bg)';
+                btn.style.color = examTrendTableVisible ? '#ffffff' : 'var(--text-main)';
+            }
+        }
+
+        function renderExamTrendKpis(summary, primaryDataset, isDeltaMode) {
+            const kpiEl = document.getElementById('exam-trend-kpis');
+            if (!kpiEl) return;
+            if (!summary) {
+                kpiEl.innerHTML = '';
+                return;
+            }
+            const esc = window.escapeHTML || (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+            const formatSigned = (v) => v === null ? '-' : `${v > 0 ? '+' : ''}${v}`;
+            const deltaColor = (v) => v === null ? 'var(--text-muted)' : (v > 0 ? '#10b981' : (v < 0 ? '#ef4444' : '#64748b'));
+            const trendIcon = summary.trendState === 'up' ? '📈' : (summary.trendState === 'down' ? '📉' : '➖');
+
+            kpiEl.innerHTML = `
+                <div class="exam-trend-kpi">
+                    <div class="exam-trend-kpi-label">${esc(primaryDataset.label)} · Toplam Artış</div>
+                    <div class="exam-trend-kpi-value" style="color:${deltaColor(summary.totalDelta)};">
+                        ${formatSigned(summary.totalDelta)} Net ${summary.pctChange !== null ? `<span style="font-size:12px;">(${summary.pctChange > 0 ? '+' : ''}${summary.pctChange}%)</span>` : ''}
+                    </div>
+                    <div class="exam-trend-kpi-sub">${summary.first.val} → ${summary.last.val} (${summary.validCount} deneme)</div>
+                </div>
+                <div class="exam-trend-kpi">
+                    <div class="exam-trend-kpi-label">Son Deneme İvmesi</div>
+                    <div class="exam-trend-kpi-value" style="color:${deltaColor(summary.lastDelta)};">
+                        ${formatSigned(summary.lastDelta)} Net
+                    </div>
+                    <div class="exam-trend-kpi-sub">${esc(summary.last.meta.title)}</div>
+                </div>
+                <div class="exam-trend-kpi">
+                    <div class="exam-trend-kpi-label">En Yüksek / En Düşük</div>
+                    <div class="exam-trend-kpi-value">
+                        <span style="color:#10b981;">${summary.maxPt.val}</span> <span style="font-size:12px; color:var(--text-muted);">/</span> <span style="color:#ef4444;">${summary.minPt.val}</span>
+                    </div>
+                    <div class="exam-trend-kpi-sub">Zirve: ${esc(summary.maxPt.meta.title)}</div>
+                </div>
+                <div class="exam-trend-kpi">
+                    <div class="exam-trend-kpi-label">Genel Ort. &amp; Yön</div>
+                    <div class="exam-trend-kpi-value">${summary.avg} Net · ${trendIcon} ${summary.trendLabel}</div>
+                    <div class="exam-trend-kpi-sub">${isDeltaMode ? 'Grafik: Denemeler arası Δ fark' : 'Grafik: Kronolojik net eğrisi'}</div>
+                </div>
+            `;
+        }
+
+        function renderExamTrendTable(trendData) {
+            const wrap = document.getElementById('exam-trend-table-wrap');
+            if (!wrap) return;
+            if (!trendData || !trendData.tableRows || trendData.tableRows.length === 0 || trendData.datasets.length === 0) {
+                wrap.innerHTML = '<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:12px;">Tablo için veri bulunamadı.</div>';
+                return;
+            }
+            const esc = window.escapeHTML || (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+            const headersHtml = trendData.datasets.map(ds =>
+                `<th style="border-left:1px solid var(--border);"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${ds.color}; margin-right:5px;"></span>${esc(ds.label)}</th>`
+            ).join('');
+
+            const rowsHtml = trendData.tableRows.map((row, rIdx) => {
+                const cellsHtml = row.cells.map(c => {
+                    if (c.value === null) {
+                        return '<td style="border-left:1px solid var(--border); color:var(--text-muted);">—</td>';
+                    }
+                    let deltaBadge = '';
+                    if (c.delta !== null) {
+                        const cls = c.delta > 0 ? 'up' : (c.delta < 0 ? 'down' : 'flat');
+                        const sign = c.delta > 0 ? '+' : '';
+                        deltaBadge = `<span class="exam-trend-delta-pill ${cls}">${sign}${c.delta}</span>`;
+                    }
+                    const countHint = c.count > 1 ? `<span style="font-size:10px; color:var(--text-muted);">(${c.count}k)</span>` : '';
+                    return `<td style="border-left:1px solid var(--border);"><strong>${c.value}</strong> ${countHint} ${deltaBadge}</td>`;
+                }).join('');
+
+                return `
+                    <tr>
+                        <td style="color:var(--text-muted);">${rIdx + 1}</td>
+                        <td>${esc(row.dateStr)}</td>
+                        <td style="font-weight:700;">${esc(row.title)}</td>
+                        ${cellsHtml}
+                    </tr>
+                `;
+            }).join('');
+
+            wrap.innerHTML = `
+                <table class="exam-trend-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tarih</th>
+                            <th>Deneme Sınavı</th>
+                            ${headersHtml}
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+            `;
+        }
+
+        function renderExamTrendDashboard() {
+            const canvas = document.getElementById('exam-trend-canvas');
+            if (!canvas) return;
+
+            populateExamTrendDropdowns();
+
+            const scope = document.getElementById('exam-trend-scope')?.value || 'class';
+            const classNorm = document.getElementById('exam-trend-class-filter')?.value || '';
+            const studentName = document.getElementById('exam-trend-student-filter')?.value || '';
+            const chartTypeRaw = document.getElementById('exam-trend-chart-type')?.value || 'line';
+            const includeClassAvg = !!document.getElementById('exam-trend-show-class-avg')?.checked;
+
+            renderExamTrendSubjectChips();
+
+            const allExams = Array.isArray(examData) ? examData : [];
+            const validExamsCount = allExams.filter(e => e && e.results && Object.keys(e.results).length > 0).length;
+            const badgeEl = document.getElementById('exam-trend-count-badge');
+            if (badgeEl) badgeEl.textContent = `${validExamsCount} Deneme`;
+
+            const emptyEl = document.getElementById('exam-trend-empty-msg');
+            const showEmpty = (msg) => {
+                if (examTrendChartInstance) { examTrendChartInstance.destroy(); examTrendChartInstance = null; }
+                canvas.style.display = 'none';
+                if (emptyEl) {
+                    emptyEl.innerHTML = msg;
+                    emptyEl.style.display = 'flex';
+                }
+                const kpiEl = document.getElementById('exam-trend-kpis');
+                if (kpiEl) kpiEl.innerHTML = '';
+                renderExamTrendTable(null);
+            };
+
+            if (validExamsCount === 0) {
+                showEmpty('<div><i class="fas fa-chart-line fa-2x" style="opacity:0.35; margin-bottom:8px; display:block;"></i>Henüz deneme sınavı sonucu bulunmuyor. Excel veya PDF yüklediğinizde ders artış grafiği burada otomatik oluşacaktır.</div>');
+                return;
+            }
+            if (scope === 'student' && !studentName) {
+                showEmpty('<div><i class="fas fa-user-graduate fa-2x" style="opacity:0.35; margin-bottom:8px; display:block;"></i>Artış grafiğini görmek için yukarıdan bir öğrenci seçiniz.</div>');
+                return;
+            }
+
+            const trendData = computeExamTrendData({
+                exams: allExams,
+                scope,
+                classNorm,
+                studentName,
+                subjects: examTrendSelectedSubjects,
+                includeClassAvg
+            });
+
+            if (!trendData.datasets.length || !trendData.datasets.some(d => d.rawValues.some(v => v !== null))) {
+                showEmpty('<div><i class="fas fa-filter fa-2x" style="opacity:0.35; margin-bottom:8px; display:block;"></i>Seçili ders ve filtre için denemelerde yeterli veri bulunamadı.</div>');
+                return;
+            }
+
+            canvas.style.display = 'block';
+            if (emptyEl) emptyEl.style.display = 'none';
+
+            const isDeltaMode = (chartTypeRaw === 'delta');
+            const chartJsType = (chartTypeRaw === 'bar' || isDeltaMode) ? 'bar' : 'line';
+
+            const chartDatasets = trendData.datasets.map(ds => {
+                const dataPoints = isDeltaMode ? ds.deltas : ds.rawValues;
+                if (isDeltaMode) {
+                    const isSingleSeries = trendData.datasets.length === 1;
+                    return {
+                        label: `${ds.label} (Δ Artış)`,
+                        data: dataPoints,
+                        backgroundColor: isSingleSeries
+                            ? dataPoints.map(v => v === null ? 'transparent' : (v >= 0 ? 'rgba(16,185,129,0.78)' : 'rgba(239,68,68,0.78)'))
+                            : ds.color + 'bb',
+                        borderColor: isSingleSeries
+                            ? dataPoints.map(v => v === null ? 'transparent' : (v >= 0 ? '#059669' : '#dc2626'))
+                            : ds.color,
+                        borderWidth: 1.5,
+                        borderRadius: 6,
+                        _rawValues: ds.rawValues,
+                        _deltas: ds.deltas,
+                        _counts: ds.counts
+                    };
+                }
+                if (chartJsType === 'bar') {
+                    return {
+                        label: ds.label,
+                        data: dataPoints,
+                        backgroundColor: ds.isReference ? ds.color + '44' : ds.color + 'bb',
+                        borderColor: ds.color,
+                        borderWidth: 1.5,
+                        borderRadius: 6,
+                        _rawValues: ds.rawValues,
+                        _deltas: ds.deltas,
+                        _counts: ds.counts
+                    };
+                }
+                const singlePrimaryFill = (trendData.datasets.length === 1 && !ds.isReference);
+                return {
+                    label: ds.label,
+                    data: dataPoints,
+                    borderColor: ds.color,
+                    backgroundColor: singlePrimaryFill ? ds.color + '20' : ds.color + '18',
+                    borderDash: ds.isReference ? [6, 5] : [],
+                    borderWidth: ds.isReference ? 2 : 3,
+                    tension: 0.35,
+                    fill: singlePrimaryFill,
+                    spanGaps: true,
+                    pointRadius: ds.isReference ? 4 : 5.5,
+                    pointHoverRadius: 8,
+                    pointBackgroundColor: ds.color,
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 1.5,
+                    _rawValues: ds.rawValues,
+                    _deltas: ds.deltas,
+                    _counts: ds.counts
+                };
+            });
+
+            if (examTrendChartInstance) {
+                examTrendChartInstance.destroy();
+                examTrendChartInstance = null;
+            }
+
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            if (typeof Chart !== 'undefined') {
+                examTrendChartInstance = new Chart(canvas, {
+                    type: chartJsType,
+                    data: {
+                        labels: trendData.labels,
+                        datasets: chartDatasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: { color: textColor, font: { size: 11, weight: '700' }, boxWidth: 14, padding: 12 }
+                            },
+                            tooltip: {
+                                enabled: true,
+                                padding: 10,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const ds = ctx.dataset;
+                                        const idx = ctx.dataIndex;
+                                        const rawV = ds._rawValues ? ds._rawValues[idx] : ctx.parsed.y;
+                                        const deltaV = ds._deltas ? ds._deltas[idx] : null;
+                                        const cnt = ds._counts ? ds._counts[idx] : 0;
+                                        if (rawV === null || rawV === undefined) return ` ${ds.label}: Veri yok`;
+                                        const deltaStr = deltaV !== null ? ` (Önceki: ${deltaV > 0 ? '+' : ''}${deltaV})` : '';
+                                        const cntStr = cnt > 1 ? ` · ${cnt} öğ.` : '';
+                                        return ` ${ds.label}: ${rawV} Net${deltaStr}${cntStr}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                ticks: { color: textColor, maxRotation: 28, font: { size: 10.5 } },
+                                grid: { color: gridColor }
+                            },
+                            y: {
+                                beginAtZero: !isDeltaMode,
+                                ticks: { color: textColor, font: { size: 10.5 } },
+                                grid: { color: gridColor }
+                            }
+                        }
+                    }
+                });
+            }
+
+            renderExamTrendKpis(trendData.primarySummary, trendData.primaryDataset, isDeltaMode);
+            renderExamTrendTable(trendData);
+        }
+
+        function openExamTrendFromModal() {
+            const metricVal = document.getElementById('chart-metric-select')?.value || 'totalNet';
+            const modal = document.getElementById('chart-modal');
+            if (modal) modal.style.display = 'none';
+            if (myChart) { myChart.destroy(); myChart = null; }
+
+            const body = document.getElementById('exam-trend-body');
+            const colBtn = document.getElementById('exam-trend-collapse-btn');
+            if (body && body.style.display === 'none') {
+                body.style.display = 'block';
+                if (colBtn) colBtn.innerHTML = '<i class="fas fa-chevron-up"></i> Gizle';
+            }
+
+            const scopeSel = document.getElementById('exam-trend-scope');
+            const studentSel = document.getElementById('exam-trend-student-filter');
+            populateExamTrendDropdowns();
+
+            if ((chartMode === 'single' || chartMode === 'radar') && activeChartStudentName && scopeSel) {
+                scopeSel.value = 'student';
+                onExamTrendScopeChange('student');
+                if (studentSel) studentSel.value = activeChartStudentName;
+            } else if (chartMode === 'compare' && scopeSel) {
+                scopeSel.value = 'compare';
+                onExamTrendScopeChange('compare');
+            } else if (scopeSel) {
+                scopeSel.value = 'class';
+                onExamTrendScopeChange('class');
+            }
+
+            if (metricVal === 'all') {
+                examTrendMultiMode = true;
+                examTrendSelectedSubjects = [...EXAM_TREND_BRANCH_KEYS];
+            } else if (metricVal === 'vak') {
+                examTrendMultiMode = true;
+                examTrendSelectedSubjects = ['Turkce', 'Matematik', 'Fen'];
+            } else {
+                examTrendSelectedSubjects = [metricVal];
+            }
+
+            renderExamTrendDashboard();
+            const dash = document.getElementById('exam-trend-dashboard');
+            if (dash && typeof dash.scrollIntoView === 'function') {
+                dash.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        window.renderExamTrendDashboard = renderExamTrendDashboard;
+        window.computeExamTrendData = computeExamTrendData;
+        window.toggleExamTrendSubject = toggleExamTrendSubject;
+        window.isolateExamTrendSubject = isolateExamTrendSubject;
+        window.toggleExamTrendMultiSelect = toggleExamTrendMultiSelect;
+        window.applyExamTrendSubjectPreset = applyExamTrendSubjectPreset;
+        window.onExamTrendScopeChange = onExamTrendScopeChange;
+        window.onExamTrendClassChange = onExamTrendClassChange;
+        window.toggleExamTrendPanel = toggleExamTrendPanel;
+        window.toggleExamTrendTable = toggleExamTrendTable;
+        window.openExamTrendFromModal = openExamTrendFromModal;
+        window.resolveExamStudentClass = resolveExamStudentClass;
+        window.examHasSubjectData = examHasSubjectData;
+        window.getExamTrendSubjectValue = getExamTrendSubjectValue;

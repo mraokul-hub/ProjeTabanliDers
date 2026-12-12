@@ -2926,3 +2926,859 @@
                     font-size: 11px;
                 }
             }
+
+            /* === Küme Toplu Puanlama & Görev Kontrolü Stilleri === */
+            .kume-role-badge {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 10px;
+                font-weight: 800;
+                padding: 2px 6px;
+                border-radius: 6px;
+                letter-spacing: 0.3px;
+                flex-shrink: 0;
+                min-width: 24px;
+            }
+            .kume-role-pk { background: #ef4444; color: #ffffff; }
+            .kume-role-va { background: #3b82f6; color: #ffffff; }
+            .kume-role-ar { background: #f59e0b; color: #1e293b; }
+            .kume-role-hi { background: #8b5cf6; color: #ffffff; }
+            .kume-role-u  { background: #64748b; color: #ffffff; }
+
+            .kume-bulk-tabs {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-bottom: 14px;
+                border-bottom: 2px solid var(--border);
+                padding-bottom: 10px;
+            }
+            .kume-bulk-tab-btn {
+                border: 1px solid var(--border);
+                background: var(--tab-bg);
+                color: var(--text-muted);
+                padding: 9px 16px;
+                border-radius: 10px;
+                font-size: 13px;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                transition: all 0.2s ease;
+            }
+            .kume-bulk-tab-btn:hover {
+                border-color: var(--secondary);
+                color: var(--text-main);
+            }
+            .kume-bulk-tab-btn.active {
+                background: linear-gradient(135deg, #4f46e5, #7c3aed);
+                color: #ffffff;
+                border-color: transparent;
+                box-shadow: 0 4px 12px rgba(99, 102, 241, 0.28);
+            }
+
+            .kume-bulk-panel-box {
+                background: var(--tab-bg);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 12px 14px;
+                margin-bottom: 14px;
+            }
+            .kume-bulk-chip-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                align-items: center;
+            }
+            .kume-quick-chip {
+                border: 1px solid var(--border);
+                background: var(--card-bg);
+                color: var(--text-main);
+                border-radius: 8px;
+                padding: 5px 10px;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                transition: all 0.15s ease;
+            }
+            .kume-quick-chip:hover {
+                border-color: var(--secondary);
+                background: rgba(59, 130, 246, 0.08);
+            }
+            .kume-quick-chip.chip-green { border-color: rgba(16,185,129,0.4); color: #059669; background: rgba(16,185,129,0.08); }
+            .kume-quick-chip.chip-green:hover { background: #10b981; color: #fff; }
+            .kume-quick-chip.chip-red { border-color: rgba(239,68,68,0.4); color: #dc2626; background: rgba(239,68,68,0.08); }
+            .kume-quick-chip.chip-red:hover { background: #ef4444; color: #fff; }
+            .kume-quick-chip.chip-blue { border-color: rgba(59,130,246,0.4); color: #2563eb; background: rgba(59,130,246,0.08); }
+            .kume-quick-chip.chip-blue:hover { background: #3b82f6; color: #fff; }
+
+            .kume-bulk-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+                gap: 12px;
+                max-height: 44vh;
+                overflow-y: auto;
+                padding: 2px 4px 6px 2px;
+            }
+            .kume-bulk-card {
+                background: var(--card-bg);
+                border: 1.5px solid var(--border);
+                border-radius: 12px;
+                padding: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .kume-bulk-card-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                border-bottom: 1px solid var(--border);
+                padding-bottom: 8px;
+                flex-wrap: wrap;
+            }
+            .kume-bulk-student-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 6px 6px;
+                border-radius: 8px;
+                border-bottom: 1px solid var(--border);
+                transition: background 0.15s ease;
+            }
+            .kume-bulk-student-row:last-child { border-bottom: none; }
+            .kume-bulk-student-row.state-done { background: rgba(16, 185, 129, 0.08); }
+            .kume-bulk-student-row.state-fail { background: rgba(239, 68, 68, 0.08); }
+            .kume-bulk-student-row.state-selected { background: rgba(99, 102, 241, 0.09); }
+
+            .task-state-group {
+                display: inline-flex;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                overflow: hidden;
+                background: var(--input-bg);
+                flex-shrink: 0;
+            }
+            .task-state-btn {
+                border: none;
+                background: transparent;
+                color: var(--text-muted);
+                padding: 5px 9px;
+                font-size: 11px;
+                font-weight: 800;
+                cursor: pointer;
+                transition: all 0.15s ease;
+                border-right: 1px solid var(--border);
+                line-height: 1.1;
+            }
+            .task-state-btn:last-child { border-right: none; }
+            .task-state-btn.done.active { background: #10b981; color: #ffffff; }
+            .task-state-btn.neutral.active { background: #64748b; color: #ffffff; }
+            .task-state-btn.fail.active { background: #ef4444; color: #ffffff; }
+
+            .kume-rubric-cols {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+                margin-bottom: 10px;
+            }
+            .kume-rubric-col {
+                background: var(--card-bg);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 10px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .kume-rubric-btn {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+                border-radius: 8px;
+                padding: 6px 10px;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+                border: 1px solid transparent;
+                text-align: left;
+                transition: transform 0.12s ease, box-shadow 0.12s ease;
+            }
+            .kume-rubric-btn:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+            }
+            .kume-rubric-btn.selected {
+                outline: 2px solid var(--primary);
+                outline-offset: 1px;
+            }
+
+            @media (max-width: 768px) {
+                .kume-rubric-cols {
+                    grid-template-columns: 1fr;
+                }
+                .kume-bulk-grid {
+                    grid-template-columns: 1fr;
+                    max-height: 48vh;
+                }
+                .task-state-btn {
+                    padding: 6px 8px;
+                    font-size: 11px;
+                }
+            }
+
+            /* === Deneme Sınavları Ders Artış & Trend Paneli Stilleri === */
+            .exam-trend-card {
+                background: var(--card-bg);
+                border: 1px solid var(--border);
+                border-top: 4px solid var(--secondary);
+                border-radius: var(--radius);
+                padding: 18px 20px;
+                margin-bottom: 22px;
+                box-shadow: var(--shadow);
+            }
+            .exam-trend-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px;
+                margin-bottom: 14px;
+            }
+            .exam-trend-controls {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+                gap: 10px;
+                background: var(--tab-bg);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 12px;
+                margin-bottom: 12px;
+                align-items: end;
+            }
+            .exam-trend-field label {
+                display: block;
+                font-size: 11px;
+                font-weight: 700;
+                color: var(--text-muted);
+                margin-bottom: 4px;
+            }
+            .exam-trend-field select {
+                width: 100%;
+                padding: 7px 10px;
+                border-radius: 8px;
+                border: 1px solid var(--border);
+                background: var(--card-bg);
+                color: var(--text-main);
+                font-size: 12px;
+                font-weight: 600;
+            }
+            .exam-subject-chips-bar {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 7px;
+                align-items: center;
+                margin-bottom: 14px;
+            }
+            .exam-subject-chip {
+                border: 1px solid var(--border);
+                background: var(--card-bg);
+                color: var(--text-main);
+                border-radius: 20px;
+                padding: 6px 12px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                transition: all 0.16s ease;
+            }
+            .exam-subject-chip:hover {
+                transform: translateY(-1px);
+                border-color: var(--secondary);
+            }
+            .exam-subject-chip.active {
+                color: #ffffff;
+                border-color: transparent;
+                box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+            }
+            .exam-trend-preset-btn {
+                border: 1px dashed var(--border);
+                background: var(--tab-bg);
+                color: var(--text-muted);
+                border-radius: 8px;
+                padding: 5px 10px;
+                font-size: 11px;
+                font-weight: 700;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            }
+            .exam-trend-preset-btn:hover {
+                border-color: var(--secondary);
+                color: var(--secondary);
+            }
+            .exam-trend-canvas-wrap {
+                position: relative;
+                height: 360px;
+                min-height: 300px;
+                width: 100%;
+                background: var(--input-bg);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 12px;
+                box-sizing: border-box;
+            }
+            .exam-trend-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+                gap: 10px;
+                margin-top: 12px;
+            }
+            .exam-trend-kpi {
+                background: var(--tab-bg);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 10px 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+            .exam-trend-kpi-label {
+                font-size: 10.5px;
+                font-weight: 700;
+                color: var(--text-muted);
+                text-transform: uppercase;
+            }
+            .exam-trend-kpi-value {
+                font-size: 16px;
+                font-weight: 800;
+                color: var(--text-main);
+            }
+            .exam-trend-kpi-sub {
+                font-size: 11px;
+                color: var(--text-muted);
+            }
+            .exam-trend-table-wrap {
+                margin-top: 12px;
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                overflow-x: auto;
+                max-height: 260px;
+                overflow-y: auto;
+            }
+            .exam-trend-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+                background: var(--card-bg);
+            }
+            .exam-trend-table th {
+                position: sticky;
+                top: 0;
+                background: var(--tab-bg);
+                color: var(--text-main);
+                font-weight: 800;
+                padding: 8px 10px;
+                text-align: left;
+                border-bottom: 1px solid var(--border);
+                font-size: 11px;
+                white-space: nowrap;
+            }
+            .exam-trend-table td {
+                padding: 7px 10px;
+                border-bottom: 1px solid var(--border);
+                color: var(--text-main);
+                white-space: nowrap;
+            }
+            .exam-trend-delta-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 8px;
+                border-radius: 12px;
+                font-size: 11px;
+                font-weight: 800;
+            }
+            .exam-trend-delta-pill.up { background: rgba(16,185,129,0.15); color: #059669; }
+            .exam-trend-delta-pill.down { background: rgba(239,68,68,0.15); color: #dc2626; }
+            .exam-trend-delta-pill.flat { background: rgba(100,116,139,0.15); color: #64748b; }
+
+            @media (max-width: 768px) {
+                .exam-trend-card {
+                    padding: 14px 12px;
+                }
+                .exam-trend-canvas-wrap {
+                    height: 280px;
+                    min-height: 250px;
+                    padding: 8px;
+                }
+            }
+
+            /* === KÜME TOPLU PUANLAMA FAZ 2 STİLLERİ === */
+            .kume-bulk-history-banner {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
+                background: rgba(245, 158, 11, 0.12);
+                border: 1px solid rgba(245, 158, 11, 0.38);
+                border-radius: 10px;
+                padding: 8px 12px;
+                margin-bottom: 12px;
+                font-size: 12px;
+                color: var(--text-main);
+            }
+            .kume-bulk-history-banner.is-info {
+                background: rgba(59, 130, 246, 0.08);
+                border-color: rgba(59, 130, 246, 0.25);
+            }
+
+            .task-state-btn.exempt.active {
+                background: linear-gradient(135deg, #f59e0b, #d97706);
+                color: #ffffff;
+                box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+            }
+            .kume-bulk-student-row.state-exempt {
+                background: rgba(245, 158, 11, 0.08);
+                border-left: 3px solid #f59e0b;
+                opacity: 0.92;
+            }
+            .kume-row-xp-preview {
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                font-size: 10.5px;
+                font-weight: 800;
+                padding: 1px 6px;
+                border-radius: 6px;
+                background: var(--bg);
+                border: 1px solid var(--border);
+                color: var(--text-muted);
+                white-space: nowrap;
+            }
+            .kume-row-xp-preview.is-up {
+                background: rgba(16, 185, 129, 0.12);
+                border-color: rgba(16, 185, 129, 0.35);
+                color: #059669;
+            }
+            .kume-row-xp-preview.is-down {
+                background: rgba(239, 68, 68, 0.12);
+                border-color: rgba(239, 68, 68, 0.35);
+                color: #dc2626;
+            }
+            .kume-row-xp-preview.is-exempt {
+                background: rgba(245, 158, 11, 0.12);
+                border-color: rgba(245, 158, 11, 0.35);
+                color: #d97706;
+            }
+
+            .kume-bulk-quick-mode-switch {
+                display: inline-flex;
+                align-items: center;
+                background: var(--bg);
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: 2px;
+                gap: 2px;
+            }
+            .kume-bulk-quick-mode-btn {
+                border: none;
+                background: transparent;
+                color: var(--text-muted);
+                font-size: 11px;
+                font-weight: 700;
+                padding: 4px 8px;
+                border-radius: 6px;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            }
+            .kume-bulk-quick-mode-btn.active[data-mode="done"] {
+                background: #10b981;
+                color: #fff;
+            }
+            .kume-bulk-quick-mode-btn.active[data-mode="fail"] {
+                background: #ef4444;
+                color: #fff;
+            }
+            .kume-bulk-quick-mode-btn.active[data-mode="exempt"] {
+                background: #f59e0b;
+                color: #fff;
+            }
+
+            .kume-team-bonus-box {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                background: rgba(16, 185, 129, 0.08);
+                border: 1px dashed rgba(16, 185, 129, 0.45);
+                border-radius: 10px;
+                padding: 6px 10px;
+                font-size: 11.5px;
+                font-weight: 700;
+                color: var(--text-main);
+            }
+            .kume-team-bonus-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                background: linear-gradient(135deg, #10b981, #059669);
+                color: #fff;
+                font-size: 10.5px;
+                font-weight: 800;
+                padding: 2px 7px;
+                border-radius: 999px;
+                box-shadow: 0 2px 6px rgba(16, 185, 129, 0.28);
+            }
+
+            .kume-artmayan-toggle {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                background: rgba(244, 63, 94, 0.08);
+                border: 1px solid rgba(244, 63, 94, 0.28);
+                border-radius: 8px;
+                padding: 7px 10px;
+                font-size: 12px;
+                font-weight: 700;
+                color: var(--text-main);
+                cursor: pointer;
+                user-select: none;
+            }
+            .kume-artmayan-toggle input {
+                width: 15px;
+                height: 15px;
+                accent-color: #e11d48;
+            }
+
+            .xp-badge.xp-badge-clickable {
+                cursor: pointer;
+                transition: transform 0.15s ease, filter 0.15s ease;
+            }
+            .xp-badge.xp-badge-clickable:hover {
+                transform: translateY(-1px) scale(1.04);
+                filter: brightness(1.06);
+                text-decoration: underline;
+            }
+
+            .kume-cluster-stats-pill {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                margin: -4px 0 10px 0;
+                padding: 5px 9px;
+                border-radius: 8px;
+                background: rgba(99, 102, 241, 0.07);
+                border: 1px solid rgba(99, 102, 241, 0.18);
+                font-size: 11px;
+                font-weight: 700;
+                color: var(--text-muted);
+            }
+            .kume-cluster-stars-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                background: rgba(245, 158, 11, 0.16);
+                color: #b45309;
+                padding: 1px 7px;
+                border-radius: 999px;
+                font-weight: 800;
+            }
+
+            .kume-leaderboard-strip {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: 14px;
+                padding: 12px 14px;
+                margin-bottom: 16px;
+                box-shadow: var(--shadow-sm);
+            }
+            .kume-leaderboard-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
+                margin-bottom: 10px;
+            }
+            .kume-leaderboard-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+                gap: 10px;
+            }
+            .kume-leader-card {
+                background: var(--bg);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 9px 11px;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                transition: transform 0.15s ease, border-color 0.15s ease;
+            }
+            .kume-leader-card.rank-1 {
+                border-color: rgba(245, 158, 11, 0.65);
+                background: linear-gradient(135deg, rgba(254, 243, 199, 0.35), var(--bg));
+            }
+            .kume-leader-card.rank-2 {
+                border-color: rgba(148, 163, 184, 0.65);
+            }
+            .kume-leader-card.rank-3 {
+                border-color: rgba(217, 119, 6, 0.45);
+            }
+            .kume-leader-title-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                font-size: 13px;
+                font-weight: 800;
+                color: var(--text-main);
+            }
+            .kume-leader-meta-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                font-size: 11px;
+                color: var(--text-muted);
+                font-weight: 600;
+            }
+
+            /* === HIZLI GÖREV & RUBRİK SEÇİMİ (A/B/C/D + ÖZELLEŞTİRİLEBİLİR +/-) === */
+            .kume-quick-chip.active {
+                background: #4f46e5;
+                color: #ffffff;
+                border-color: #4f46e5;
+                box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+            }
+            .kume-quick-chip.chip-green.active {
+                background: #10b981;
+                color: #ffffff;
+                border-color: #059669;
+                box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+            }
+            .kume-quick-chip.chip-red.active {
+                background: #ef4444;
+                color: #ffffff;
+                border-color: #dc2626;
+                box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+            }
+            .kume-quick-chip.chip-blue.active {
+                background: #3b82f6;
+                color: #ffffff;
+                border-color: #2563eb;
+                box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+            }
+
+            .kume-eval-mode-bar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-bottom: 10px;
+            }
+            .kume-eval-target-switch {
+                display: inline-flex;
+                background: var(--bg);
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: 2px;
+                gap: 2px;
+            }
+            .kume-eval-target-btn {
+                border: none;
+                background: transparent;
+                color: var(--text-muted);
+                font-size: 11px;
+                font-weight: 700;
+                padding: 4px 9px;
+                border-radius: 6px;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            }
+            .kume-eval-target-btn.active {
+                background: #4f46e5;
+                color: #ffffff;
+                box-shadow: 0 1px 4px rgba(79, 70, 229, 0.3);
+            }
+
+            .kume-eval-rates-bar {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(60px, 1fr)) auto;
+                gap: 6px;
+                align-items: end;
+                background: var(--card-bg);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 8px 10px;
+                margin-bottom: 10px;
+            }
+            .kume-eval-rate-field label {
+                display: block;
+                font-size: 10px;
+                font-weight: 800;
+                margin-bottom: 2px;
+                white-space: nowrap;
+            }
+            .kume-eval-rate-field input {
+                width: 100%;
+                padding: 5px 6px;
+                border-radius: 7px;
+                border: 1px solid var(--border);
+                background: var(--input-bg);
+                color: var(--text-main);
+                font-size: 12px;
+                font-weight: 800;
+                text-align: center;
+                box-sizing: border-box;
+            }
+            .kume-eval-rate-field.is-pos label { color: #059669; }
+            .kume-eval-rate-field.is-pos input { border-color: rgba(16, 185, 129, 0.45); }
+            .kume-eval-rate-field.is-neg label { color: #dc2626; }
+            .kume-eval-rate-field.is-neg input { border-color: rgba(239, 68, 68, 0.45); }
+
+            .kume-eval-custom-panel {
+                background: var(--card-bg);
+                border: 1px dashed rgba(99, 102, 241, 0.45);
+                border-radius: 10px;
+                padding: 10px;
+                margin-bottom: 10px;
+                overflow-x: auto;
+            }
+            .kume-eval-custom-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11px;
+            }
+            .kume-eval-custom-table th,
+            .kume-eval-custom-table td {
+                padding: 4px 5px;
+                text-align: center;
+                border-bottom: 1px solid var(--border);
+            }
+            .kume-eval-custom-table th:first-child,
+            .kume-eval-custom-table td:first-child {
+                text-align: left;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            .kume-eval-custom-table input {
+                width: 48px;
+                padding: 3px 4px;
+                border-radius: 6px;
+                border: 1px solid var(--border);
+                background: var(--input-bg);
+                color: var(--text-main);
+                font-size: 11px;
+                font-weight: 700;
+                text-align: center;
+            }
+
+            .kume-duty-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+                gap: 8px;
+                margin-bottom: 10px;
+            }
+            .kume-duty-card {
+                background: var(--card-bg);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 8px 10px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                border-left: 4px solid #64748b;
+            }
+            .kume-duty-card.duty-pk { border-left-color: #e74c3c; }
+            .kume-duty-card.duty-va { border-left-color: #3498db; }
+            .kume-duty-card.duty-ar { border-left-color: #f1c40f; }
+            .kume-duty-card.duty-hi { border-left-color: #9b59b6; }
+            .kume-duty-title {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                font-size: 11.5px;
+                font-weight: 800;
+                color: var(--text-main);
+            }
+            .kume-duty-sub {
+                font-size: 10px;
+                color: var(--text-muted);
+                line-height: 1.25;
+            }
+            .kume-duty-actions {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 5px;
+            }
+            .kume-duty-btn {
+                border: 1px solid var(--border);
+                background: var(--bg);
+                border-radius: 7px;
+                padding: 5px 7px;
+                font-size: 11px;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 4px;
+                transition: all 0.15s ease;
+            }
+            .kume-duty-btn.is-pos {
+                border-color: rgba(16, 185, 129, 0.35);
+                color: #059669;
+                background: rgba(16, 185, 129, 0.08);
+            }
+            .kume-duty-btn.is-pos:hover,
+            .kume-duty-btn.is-pos.active {
+                background: #10b981;
+                color: #ffffff;
+                border-color: #059669;
+            }
+            .kume-duty-btn.is-neg {
+                border-color: rgba(239, 68, 68, 0.35);
+                color: #dc2626;
+                background: rgba(239, 68, 68, 0.08);
+            }
+            .kume-duty-btn.is-neg:hover,
+            .kume-duty-btn.is-neg.active {
+                background: #ef4444;
+                color: #ffffff;
+                border-color: #dc2626;
+            }
+            .kume-duty-rate-pill {
+                font-size: 10px;
+                font-weight: 800;
+                opacity: 0.92;
+                white-space: nowrap;
+            }
+            .kume-eval-divider-title {
+                font-size: 10.5px;
+                font-weight: 800;
+                color: var(--text-muted);
+                margin: 8px 0 6px 0;
+                padding-top: 8px;
+                border-top: 1px dashed var(--border);
+                text-transform: uppercase;
+                letter-spacing: 0.4px;
+            }
+            @media (max-width: 560px) {
+                .kume-eval-rates-bar {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+            }

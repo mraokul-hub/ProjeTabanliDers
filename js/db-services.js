@@ -36,7 +36,7 @@ let _lastSavedRefs = {
     advanced_groups: {}
 };
 
-window.invalidateChecklistSavedRef = function(chkId) {
+window.invalidateChecklistSavedRef = function (chkId) {
     if (_lastSavedRefs && _lastSavedRefs.checklists) {
         if (chkId) {
             const safeKey = encodeFirebaseKey(String(chkId)).replace(/[\/\.\#\$\/\[\]]/g, '_');
@@ -171,7 +171,7 @@ function waitForFirebaseConnection(maxWaitMs = 2500) {
 window.waitForFirebaseConnection = waitForFirebaseConnection;
 
 // Firebase Realtime DB Canlı Bağlantı Durumu Değişim Kancası
-window.onFirebaseConnectionChange = function(connected) {
+window.onFirebaseConnectionChange = function (connected) {
     if (connected) {
         console.log("[Firebase RTDB] Canlı sunucu bağlantısı kuruldu.");
         setDbSyncStatus('synced', 'Bulut Bağlantısı Aktif');
@@ -197,7 +197,7 @@ function showGlobalToast(message, type = 'success') {
     const bg = type === 'success' ? '#10b981' : (type === 'warning' ? '#f59e0b' : (type === 'error' ? '#ef4444' : '#3b82f6'));
     toast.style = `pointer-events:auto; background:${bg}; color:#ffffff; padding:10px 18px; border-radius:10px; font-size:13px; font-weight:600; box-shadow:0 10px 25px -5px rgba(0,0,0,0.3); display:flex; align-items:center; gap:8px; opacity:0; transform:translateX(30px); transition:all 0.3s cubic-bezier(0.4,0,0.2,1);`;
     // Güvenlik (CWE-79 DOM XSS Önleme): Zararlı script veya event handler enjeksiyonlarını arındır
-    const safeContent = (typeof message === 'string') 
+    const safeContent = (typeof message === 'string')
         ? message.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').replace(/\son\w+=["'][^"']*["']/gi, '').replace(/\son\w+=\S+/gi, '')
         : String(message || '');
     toast.innerHTML = safeContent;
@@ -324,7 +324,7 @@ window.saveLocalData = saveLocalData;
 
 function saveData(immediate = false) {
     if (saveTimeout) clearTimeout(saveTimeout);
-    
+
     // Her koşulda önce yerel veriyi garantiye al (çevrimdışıyken veri kaybını sıfırlar)
     saveLocalData();
 
@@ -397,7 +397,7 @@ window.addEventListener('beforeunload', () => {
     if (saveTimeout) {
         clearTimeout(saveTimeout);
         if (isOnlineAndConnected()) {
-            _executeSaveData().catch(() => {});
+            _executeSaveData().catch(() => { });
         }
     }
 });
@@ -406,7 +406,7 @@ document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && saveTimeout) {
         clearTimeout(saveTimeout);
         if (isOnlineAndConnected()) {
-            _executeSaveData().catch(() => {});
+            _executeSaveData().catch(() => { });
         }
     }
 });
@@ -428,8 +428,9 @@ async function _executeSaveData() {
         if (container) {
             const cards = container.querySelectorAll('.group-card');
             if (cards.length > 0) {
+                const prevGroups = Array.isArray(groupData[safeClass]) ? groupData[safeClass] : [];
                 const parsedGroups = [];
-                cards.forEach(card => {
+                cards.forEach((card, cardIdx) => {
                     const titleInput = card.querySelector('.group-title-input');
                     const title = titleInput ? titleInput.value : '';
                     const students = [];
@@ -440,7 +441,22 @@ async function _executeSaveData() {
                         const role = selectEl ? selectEl.value : '';
                         if (name) students.push({ name, role });
                     });
-                    parsedGroups.push({ title, students });
+                    const prevMeta = prevGroups.find(g => (g && g.title) === title) || prevGroups[cardIdx] || {};
+                    const parseMetaNum = (attrName, fallback) => {
+                        const raw = card.getAttribute(attrName);
+                        if (raw === null || raw === '') return Number(fallback) || 0;
+                        const parsed = parseInt(raw, 10);
+                        return isNaN(parsed) ? (Number(fallback) || 0) : Math.max(0, parsed);
+                    };
+                    const lastEvalAttr = card.getAttribute('data-last-eval');
+                    parsedGroups.push({
+                        title,
+                        students,
+                        stars: parseMetaNum('data-stars', prevMeta.stars),
+                        evalCount: parseMetaNum('data-eval-count', prevMeta.evalCount),
+                        fullTeamBonuses: parseMetaNum('data-full-team-bonuses', prevMeta.fullTeamBonuses),
+                        lastEvalDate: (lastEvalAttr !== null && lastEvalAttr !== '') ? lastEvalAttr : (prevMeta.lastEvalDate || '')
+                    });
                 });
                 groupData[safeClass] = parsedGroups;
             }
@@ -476,7 +492,7 @@ async function _executeSaveData() {
 
     if (uid && window.db) {
         setDbSyncStatus('saving');
-        
+
         // --- A. STUDENTS ---
         let currentStudents = {};
         studentData.forEach((s, idx) => {
@@ -486,7 +502,7 @@ async function _executeSaveData() {
                 currentStudents[safeKey] = s;
             }
         });
-        
+
         // Eklenenler / Değişenler
         for (let safeKey in currentStudents) {
             if (JSON.stringify(currentStudents[safeKey]) !== JSON.stringify(_lastSavedRefs.students[safeKey])) {
@@ -498,7 +514,7 @@ async function _executeSaveData() {
             if (!currentStudents[safeKey]) updates[`app_data/${uid}/students/${safeKey}`] = null;
         }
         candidateRefs.students = JSON.parse(JSON.stringify(currentStudents));
-        
+
         // --- B. PROJECTS (Proje Grupları) ---
         let currentProjects = {};
         const pList = window.projeGruplariData || window.projectGroupsData || (typeof projeGruplariData !== 'undefined' ? projeGruplariData : []);
@@ -510,7 +526,7 @@ async function _executeSaveData() {
                 }
             });
         }
-        
+
         for (let id in currentProjects) {
             if (JSON.stringify(currentProjects[id]) !== JSON.stringify(_lastSavedRefs.projects[id])) {
                 updates[`app_data/${uid}/projects/${id}`] = currentProjects[id];
@@ -520,7 +536,7 @@ async function _executeSaveData() {
             if (!currentProjects[id]) updates[`app_data/${uid}/projects/${id}`] = null;
         }
         candidateRefs.projects = JSON.parse(JSON.stringify(currentProjects));
-        
+
         // --- C. REGULAR GROUPS (Normal Kümeler) ---
         let currentRegGroups = {};
         let seenClasses = new Set();
@@ -536,12 +552,16 @@ async function _executeSaveData() {
                     currentRegGroups[gId] = {
                         sinif: grup.sinif || sinifName,
                         title: grup.title || `Küme ${i + 1}`,
-                        students: grup.students || []
+                        students: grup.students || [],
+                        stars: Number(grup.stars) || 0,
+                        evalCount: Number(grup.evalCount) || 0,
+                        fullTeamBonuses: Number(grup.fullTeamBonuses) || 0,
+                        lastEvalDate: grup.lastEvalDate || ''
                     };
                 });
             }
         }
-        
+
         for (let id in currentRegGroups) {
             if (JSON.stringify(currentRegGroups[id]) !== JSON.stringify(_lastSavedRefs.regular_groups[id])) {
                 updates[`app_data/${uid}/regular_groups/${id}`] = currentRegGroups[id];
@@ -551,14 +571,14 @@ async function _executeSaveData() {
             if (!currentRegGroups[id]) updates[`app_data/${uid}/regular_groups/${id}`] = null;
         }
         candidateRefs.regular_groups = JSON.parse(JSON.stringify(currentRegGroups));
-        
+
         // --- D. EXAMS (Sınavlar) ---
         let currentExams = {};
         examData.forEach((e, i) => {
             const eId = e.id || `exam_${i}`;
             currentExams[eId] = e;
         });
-        
+
         for (let id in currentExams) {
             if (JSON.stringify(currentExams[id]) !== JSON.stringify(_lastSavedRefs.exams[id])) {
                 updates[`app_data/${uid}/exams/${id}`] = currentExams[id];
@@ -761,7 +781,7 @@ async function _executeSaveData() {
             // withTimeout ile 7 saniye süre tanınır, aşılırsa reject olur ve catch'e düşer
             await withTimeout(window.db.ref().update(updates), 7000, "Sunucu zaman aşımı (7 sn): Veriler kaydedilemedi");
             console.log(`[Firebase Atomik] ${updateCount} farklı kayıt (delta) başarıyla güncellendi.`);
-            
+
             // Başarılı yazımda referansları commit et
             if (candidateRefs.students) _lastSavedRefs.students = JSON.parse(JSON.stringify(candidateRefs.students));
             if (candidateRefs.projects) _lastSavedRefs.projects = JSON.parse(JSON.stringify(candidateRefs.projects));
@@ -859,7 +879,7 @@ async function loadFromLocalStorage(uidOverride = null) {
         if (!window.db) throw new Error("Firebase bağlantısı yok");
         const currentUser = firebase.auth().currentUser;
         if (!currentUser) return;
-        
+
         const isUserAdmin = (currentUser.email && currentUser.email.toLowerCase().trim() === 'mremzi@gmail.com') || window.isAdminUser;
         const targetUid = uidOverride || window.activeWorkspaceUid || (!isUserAdmin ? currentUser.uid : null);
 
@@ -873,7 +893,7 @@ async function loadFromLocalStorage(uidOverride = null) {
         }
 
         const uid = targetUid;
-        
+
         // 0. Bağlantı Ön Kontrolü: Çevrimdışı iken sunucuya gitmeyi denemeden fail-fast fırlat
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
             throw new Error("İnternet bağlantısı yok.");
@@ -1118,7 +1138,7 @@ async function loadFromLocalStorage(uidOverride = null) {
                         localKocluk = parsed.kocluk;
                     }
                 }
-            } catch (err) {}
+            } catch (err) { }
 
             if (localKocluk.length > 0) {
                 console.log("[Koçluk Kurtarma] Firebase verisi henüz hazır değil, yerel önbellekteki " + localKocluk.length + " öğrenci geri yüklendi.");
@@ -1188,7 +1208,7 @@ async function loadFromLocalStorage(uidOverride = null) {
                         localYks = parsed.yksKocluk;
                     }
                 }
-            } catch (err) {}
+            } catch (err) { }
 
             if (localYks.length > 0) {
                 console.log("[YKS Koçluk Kurtarma] Firebase verisi hazır değil, yerel önbellekteki " + localYks.length + " öğrenci geri yüklendi.");
@@ -1213,10 +1233,10 @@ async function loadFromLocalStorage(uidOverride = null) {
         initialLoadComplete = true;
         window._isFallbackActive = false;
         setDbSyncStatus('synced', 'Canlı Veriler Yüklendi');
-        
+
         // Soru takip modülü entegrasyonu
         listenToStudentForms();
-        
+
     } catch (e) {
         console.error("Yükleme hatası (Fail-Fast):", e);
         setDbSyncStatus('error', 'Veri Çekme Hatası: ' + (e.message || 'Sunucuya ulaşılamadı'));
@@ -1243,11 +1263,11 @@ function detachListeners() {
         _activeDbListeners = [];
     }
     if (window._studentFormsRef) {
-        try { window._studentFormsRef.off(); } catch (e) {}
+        try { window._studentFormsRef.off(); } catch (e) { }
         window._studentFormsRef = null;
     }
     if (window._pgFormsRef) {
-        try { window._pgFormsRef.off(); } catch (e) {}
+        try { window._pgFormsRef.off(); } catch (e) { }
         window._pgFormsRef = null;
     }
 }
@@ -1431,7 +1451,7 @@ function attachListeners(uid) {
         });
         groupData = reconstructed;
         _lastSavedRefs.regular_groups = JSON.parse(JSON.stringify(val));
-        
+
         if (!isUIActive() && initialLoadComplete) {
             const selectedClass = document.getElementById('class-filter') ? document.getElementById('class-filter').value : '';
             if (selectedClass) loadClassGroups(selectedClass);
@@ -1704,7 +1724,7 @@ function listenToStudentForms() {
 
     // Önceki dinleyiciyi kapat (bellek sızıntısını ve çift tetiklemeyi önle)
     if (window._studentFormsRef) {
-        try { window._studentFormsRef.off(); } catch (e) {}
+        try { window._studentFormsRef.off(); } catch (e) { }
     }
     const currentUserForForms = window.currentUser || ((typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null);
     const isUserAdminForForms = (currentUserForForms && currentUserForForms.email && currentUserForForms.email.toLowerCase().trim() === 'mremzi@gmail.com') || window.isAdminUser;
@@ -1791,10 +1811,10 @@ function listenToStudentForms() {
                     });
 
                     if (sIdx !== -1) {
-                        const gradeLevel = (window.VakEngine && window.VakEngine.parseGradeLevel) 
-                            ? window.VakEngine.parseGradeLevel(studentData[sIdx].sinif || data.sinif) 
+                        const gradeLevel = (window.VakEngine && window.VakEngine.parseGradeLevel)
+                            ? window.VakEngine.parseGradeLevel(studentData[sIdx].sinif || data.sinif)
                             : 8;
-                        const assessment = (window.VakEngine && window.VakEngine.calculateVakScores) 
+                        const assessment = (window.VakEngine && window.VakEngine.calculateVakScores)
                             ? window.VakEngine.calculateVakScores(vakAnswers, gradeLevel, studentData[sIdx])
                             : null;
 
@@ -1917,7 +1937,7 @@ function importFromJson(input) {
                     koclukData = parsed.kocluk || [];
                     window.koclukData = koclukData;
                     examData = parsed.exams || [];
-                    
+
                     saveData(); // Atomik olarak Firebase'e iter
                     fullUIRender();
                     alert('Veriler başarıyla yüklendi.');
@@ -1947,7 +1967,7 @@ function resetAllData() {
             groupData = {};
             const grpCont = document.getElementById('groups-container');
             if (grpCont) grpCont.innerHTML = '';
-            
+
             saveData(); // Firebase'deki ilgili ağaçları null yapar (siler)
             fullUIRender();
             alert('Sistem sıfırlandı.');

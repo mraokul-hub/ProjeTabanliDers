@@ -63,13 +63,139 @@ function loadExcel() {
     reader.readAsArrayBuffer(file);
 }
 
+const KUME_GROUP_ROLES = [
+    'Proje Koordinatörü',
+    'Veri Analisti',
+    'Ar-Ge Sorumlusu',
+    'Halkla İlişkiler',
+    'Üye'
+];
+
+function _kumeEscHtml(str) {
+    if (typeof window !== 'undefined' && typeof window.escapeHtml === 'function') return window.escapeHtml(str);
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function _kumeEscAttr(str) {
+    if (typeof window !== 'undefined' && typeof window.escapeAttr === 'function') return window.escapeAttr(str);
+    return _kumeEscHtml(str).replace(/'/g, '&#39;');
+}
+
+function _kumeEscJs(str) {
+    if (typeof window !== 'undefined' && typeof window.escapeJs === 'function') return window.escapeJs(str);
+    return String(str == null ? '' : str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '\\"')
+        .replace(/\r?\n/g, ' ');
+}
+
+function buildGroupFooterHtml() {
+    return `<div class="group-footer"><button class="btn btn-purple" style="font-size:11px; padding:8px;" onclick="openGroupEvalModal(this)"><i class="fas fa-users-cog"></i> Grubu Değerlendir</button><div style="display:flex; gap:5px; align-items:flex-end;"><div class="student-multi-picker"><button type="button" class="picker-toggle" onclick="toggleStudentPicker(this)"><span class="picker-label">Öğrenci seç...</span><i class="fas fa-chevron-down picker-arrow"></i></button><div class="picker-dropdown" style="display:none;"><input type="text" class="picker-search-input" placeholder="Ara..." oninput="filterPickerItems(this)"><label class="picker-item picker-select-all"><input type="checkbox" class="picker-cb-all" onchange="toggleAllPickerItems(this)"> Tümünü Seç</label></div></div><button class="btn" onclick="addStudentToGroupUI(this)" style="padding:10px 15px; font-size:12px; white-space:nowrap;"><i class="fas fa-plus"></i> Ekle</button></div></div>`;
+}
+
+function buildGroupRoleSelectHtml(selectedRole = '') {
+    const opts = ['<option value="">Görev...</option>'].concat(
+        KUME_GROUP_ROLES.map(r => `<option value="${_kumeEscAttr(r)}" ${selectedRole === r ? 'selected' : ''}>${_kumeEscHtml(r)}</option>`)
+    );
+    return `<select class="role-select" onchange="onGroupRoleChange(this)">${opts.join('')}</select>`;
+}
+
+function buildGroupStudentRowInnerHtml({ name = '', no = '', xp = 0, role = '' }) {
+    const safeName = _kumeEscHtml(name);
+    const safeAttrName = _kumeEscAttr(name);
+    const safeJsName = _kumeEscJs(name);
+    const safeJsNo = _kumeEscJs(no || '');
+    const displayNoPrefix = no ? (_kumeEscHtml(no) + ' - ') : '';
+    const numXp = parseInt(xp, 10) || 0;
+    return `<div style="display:flex; flex-direction:column; gap:2px;"><span class="student-name-text" data-name="${safeAttrName}" style="font-weight: 600; font-size: 14px;">${displayNoPrefix}${safeName}</span>
+            <div style="display:flex; align-items:center; gap:5px;"><span class="xp-badge xp-badge-clickable" onclick="openStudentXpLogsByName('${safeJsName}', '${safeJsNo}')" title="XP geçmişini gör">${numXp} XP</span>
+                <button type="button" class="btn-mini-xp btn-mini-plus" onclick="addXPByName('${safeJsName}', 1)" title="Anında +1 XP ekle">+</button><button type="button" class="btn-mini-xp btn-mini-minus" onclick="addXPByName('${safeJsName}', -1)" title="Anında -1 XP düş">-</button><button type="button" class="btn-mini-xp btn-mini-question" onclick="addXPByName('${safeJsName}', 5)" title="Hızlı +5 XP ödülü ver"><i class="fas fa-question"></i></button>
+            </div></div>
+        <div style="display:flex; gap:8px; align-items:center;">${buildGroupRoleSelectHtml(role)}
+            <button type="button" class="btn-remove-student" onclick="removeStudentFromGroupUI(this)" title="Öğrenciyi kümeden çıkar"><i class="fas fa-user-minus"></i></button></div>`;
+}
+
+function buildGroupCardDataAttrs(group = {}) {
+    const stars = Math.max(0, parseInt(group.stars, 10) || 0);
+    const evalCount = Math.max(0, parseInt(group.evalCount, 10) || 0);
+    const fullTeam = Math.max(0, parseInt(group.fullTeamBonuses, 10) || 0);
+    const lastEval = _kumeEscAttr(group.lastEvalDate || '');
+    return `data-stars="${stars}" data-eval-count="${evalCount}" data-full-team-bonuses="${fullTeam}" data-last-eval="${lastEval}"`;
+}
+
+function buildGroupCardHeaderHtml(title = 'Küme 1') {
+    const safeTitle = _kumeEscAttr(title);
+    return `<h3><input type="text" class="group-title-input" value="${safeTitle}" oninput="this.setAttribute('value', this.value); saveData(); if(typeof renderKumeLeaderboard==='function') renderKumeLeaderboard();"><button type="button" class="action-btn btn-delete" onclick="removeGroupCardUI(this)" title="Küme Sil"><i class="fas fa-times"></i></button></h3><div class="kume-cluster-stats-pill"></div>`;
+}
+
+function onGroupRoleChange(selectEl) {
+    if (!selectEl) return;
+    selectEl.querySelectorAll('option').forEach(o => {
+        if (o.value === selectEl.value) o.setAttribute('selected', 'selected');
+        else o.removeAttribute('selected');
+    });
+    if (typeof updateRoleColor === 'function') updateRoleColor(selectEl);
+    if (typeof saveData === 'function') saveData();
+}
+
+function removeStudentFromGroupUI(btn) {
+    if (!btn) return;
+    if (!confirm('Öğrenciyi kümeden silmek istiyor musunuz?')) return;
+    const li = btn.closest('li');
+    if (li) li.remove();
+    if (typeof updateStudentPickers === 'function') updateStudentPickers();
+    if (typeof syncGroupXpBadges === 'function') syncGroupXpBadges();
+    if (typeof saveData === 'function') saveData();
+}
+
+function removeGroupCardUI(btn) {
+    if (!btn) return;
+    if (!confirm('Kümeyi silmek istiyor musunuz?')) return;
+    const card = btn.closest('.group-card');
+    if (card) card.remove();
+    if (typeof updateStudentPickers === 'function') updateStudentPickers();
+    if (typeof renderKumeLeaderboard === 'function') renderKumeLeaderboard();
+    if (typeof saveData === 'function') saveData();
+}
+
+function openStudentXpLogsByName(name, no = '') {
+    const selectedClass = document.getElementById('class-filter')?.value || '';
+    const idx = findStudentIndexForGroupMember(name, no, selectedClass);
+    if (idx === -1) {
+        alert('Bu öğrenci ana öğrenci listesinde bulunamadığı için XP geçmişi açılamadı.');
+        return;
+    }
+    if (typeof window !== 'undefined' && typeof window.showXPLogs === 'function') {
+        window.showXPLogs(idx);
+    } else if (typeof showXPLogs === 'function') {
+        showXPLogs(idx);
+    }
+}
+
 function migrateGroupsUI() {
     const cards = document.querySelectorAll('.group-card');
     cards.forEach(card => {
+        if (!card.querySelector('.kume-cluster-stats-pill')) {
+            const h3 = card.querySelector('h3');
+            if (h3) {
+                const statsDiv = document.createElement('div');
+                statsDiv.className = 'kume-cluster-stats-pill';
+                h3.insertAdjacentElement('afterend', statsDiv);
+            }
+        }
+        card.querySelectorAll('.role-select').forEach(sel => {
+            sel.setAttribute('onchange', 'onGroupRoleChange(this)');
+            sel.onchange = () => onGroupRoleChange(sel);
+        });
         if (!card.querySelector('.group-footer')) {
-            const footer = document.createElement('div'); footer.className = 'group-footer';
-            footer.innerHTML = `<button class="btn btn-purple" style="font-size:11px; padding:8px;" onclick="openGroupEvalModal(this)"><i class="fas fa-users-cog"></i> Grubu Değerlendir</button><div style="display:flex; gap:5px; align-items:flex-end;"><div class="student-multi-picker"><button type="button" class="picker-toggle" onclick="toggleStudentPicker(this)"><span class="picker-label">Öğrenci seç...</span><i class="fas fa-chevron-down picker-arrow"></i></button><div class="picker-dropdown" style="display:none;"><input type="text" class="picker-search-input" placeholder="Ara..." oninput="filterPickerItems(this)"><label class="picker-item picker-select-all"><input type="checkbox" class="picker-cb-all" onchange="toggleAllPickerItems(this)"> Tümünü Seç</label></div></div><button class="btn" onclick="addStudentToGroupUI(this)" style="padding:10px 15px; font-size:12px; white-space:nowrap;"><i class="fas fa-plus"></i> Ekle</button></div>`;
-            card.appendChild(footer);
+            const tmp = document.createElement('div');
+            tmp.innerHTML = buildGroupFooterHtml();
+            if (tmp.firstElementChild) card.appendChild(tmp.firstElementChild);
         }
         sortGroupByNo(card);
     });
@@ -168,21 +294,15 @@ function generateGroups() {
 
     let allGroupsHtml = '';
     groups.forEach((group, index) => {
-        let html = `<div class="group-card"><h3><input type="text" class="group-title-input" value="Küme ${index + 1}" oninput="this.setAttribute('value', this.value); saveData()"><button class="action-btn btn-delete" onclick="if(confirm('Kümeyi silmek istiyor musunuz?')){this.closest('.group-card').remove(); updateStudentPickers(); saveData();}" title="Küme Sil"><i class="fas fa-times"></i></button></h3><ul style="padding:0;list-style:none;">`;
+        let html = `<div class="group-card" ${buildGroupCardDataAttrs({})}>${buildGroupCardHeaderHtml(`Küme ${index + 1}`)}<ul style="padding:0;list-style:none;">`;
         group.forEach(m => {
-            const escapedAd = (typeof escapeHTML === 'function') ? escapeHTML(m.adSoyad || '') : (m.adSoyad || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            const safeJsAd = (m.adSoyad || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
             html += `<li style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px;">
-                    <div style="display:flex; flex-direction:column; gap:2px;"><span class="student-name-text" data-name="${escapedAd}" style="font-weight: 600; font-size: 14px;">${m.no ? (m.no + ' - ') : ''}${escapedAd}</span>
-                        <div style="display:flex; align-items:center; gap:5px;"><span class="xp-badge" style="font-size:10px; padding:1px 5px;">${m.xp || 0} XP</span>
-                            <button class="btn-mini-xp btn-mini-plus" onclick="addXPByName('${safeJsAd}', 1)">+</button><button class="btn-mini-xp btn-mini-minus" onclick="addXPByName('${safeJsAd}', -1)">-</button><button class="btn-mini-xp btn-mini-question" onclick="addXPByName('${safeJsAd}', 5)"><i class="fas fa-question"></i></button>
-                        </div></div>
-                    <div style="display:flex; gap:8px; align-items:center;"><select class="role-select" onchange="this.querySelectorAll('option').forEach(o => o.value === this.value ? o.setAttribute('selected', 'selected') : o.removeAttribute('selected')); updateRoleColor(this); saveData()"><option value="">Görev...</option><option value="Proje Koordinatörü">Proje Koordinatörü</option><option value="Veri Analisti">Veri Analisti</option><option value="Ar-Ge Sorumlusu">Ar-Ge Sorumlusu</option><option value="Halkla İlişkiler">Halkla İlişkiler</option><option value="Üye">Üye</option></select>
-                        <button class="btn-remove-student" onclick="if(confirm('Öğrenciyi kümeden silmek istiyor musunuz?')){this.closest('li').remove(); updateStudentPickers(); saveData();}"><i class="fas fa-user-minus"></i></button></div></li>`;
+                    ${buildGroupStudentRowInnerHtml({ name: m.adSoyad || '', no: m.no || '', xp: m.xp || 0, role: '' })}</li>`;
         });
-        allGroupsHtml += html + `</ul><div class="group-footer"><button class="btn btn-purple" style="font-size:11px; padding:8px;" onclick="openGroupEvalModal(this)"><i class="fas fa-users-cog"></i> Grubu Değerlendir</button><div style="display:flex; gap:5px; align-items:flex-end;"><div class="student-multi-picker"><button type="button" class="picker-toggle" onclick="toggleStudentPicker(this)"><span class="picker-label">Öğrenci seç...</span><i class="fas fa-chevron-down picker-arrow"></i></button><div class="picker-dropdown" style="display:none;"><input type="text" class="picker-search-input" placeholder="Ara..." oninput="filterPickerItems(this)"><label class="picker-item picker-select-all"><input type="checkbox" class="picker-cb-all" onchange="toggleAllPickerItems(this)"> Tümünü Seç</label></div></div><button class="btn" onclick="addStudentToGroupUI(this)" style="padding:10px 15px; font-size:12px; white-space:nowrap;"><i class="fas fa-plus"></i> Ekle</button></div></div></div>`;
+        allGroupsHtml += html + `</ul>${buildGroupFooterHtml()}</div>`;
     });
     if (container) container.innerHTML = allGroupsHtml;
+    if (typeof syncGroupXpBadges === 'function') syncGroupXpBadges();
     updateStudentPickers(); saveData();
 }
 
@@ -224,9 +344,14 @@ function addManualGroup() {
     const selectedClass = document.getElementById('class-filter').value; if (!selectedClass) return alert('Lütfen önce bir sınıf seçin!');
     const container = document.getElementById('groups-container'); const groupIndex = container.querySelectorAll('.group-card').length + 1;
     const groupCard = document.createElement('div'); groupCard.className = 'group-card';
-    groupCard.innerHTML = `<h3><input type="text" class="group-title-input" value="Küme ${groupIndex}" oninput="this.setAttribute('value', this.value); saveData()"><button class="action-btn btn-delete" onclick="if(confirm('Kümeyi silmek istiyor musunuz?')){this.closest('.group-card').remove(); updateStudentPickers(); saveData();}" title="Küme Sil"><i class="fas fa-times"></i></button></h3><ul style="padding:0;list-style:none; min-height:30px;"></ul>
-            <div class="group-footer"><button class="btn btn-purple" style="font-size:11px; padding:8px;" onclick="openGroupEvalModal(this)"><i class="fas fa-users-cog"></i> Grubu Değerlendir</button><div style="display:flex; gap:5px; align-items:flex-end;"><div class="student-multi-picker"><button type="button" class="picker-toggle" onclick="toggleStudentPicker(this)"><span class="picker-label">Öğrenci seç...</span><i class="fas fa-chevron-down picker-arrow"></i></button><div class="picker-dropdown" style="display:none;"><input type="text" class="picker-search-input" placeholder="Ara..." oninput="filterPickerItems(this)"><label class="picker-item picker-select-all"><input type="checkbox" class="picker-cb-all" onchange="toggleAllPickerItems(this)"> Tümünü Seç</label></div></div><button class="btn" onclick="addStudentToGroupUI(this)" style="padding:10px 15px; font-size:12px; white-space:nowrap;"><i class="fas fa-plus"></i> Ekle</button></div></div>`;
-    container.appendChild(groupCard); updateStudentPickers(); saveData();
+    groupCard.setAttribute('data-stars', '0');
+    groupCard.setAttribute('data-eval-count', '0');
+    groupCard.setAttribute('data-full-team-bonuses', '0');
+    groupCard.setAttribute('data-last-eval', '');
+    groupCard.innerHTML = `${buildGroupCardHeaderHtml(`Küme ${groupIndex}`)}<ul style="padding:0;list-style:none; min-height:30px;"></ul>${buildGroupFooterHtml()}`;
+    container.appendChild(groupCard);
+    if (typeof syncGroupXpBadges === 'function') syncGroupXpBadges();
+    updateStudentPickers(); saveData();
 }
 function clearAllGroups() {
     if (confirm('Tüm grupları silmek istediğinize emin misiniz?')) {
@@ -236,6 +361,7 @@ function clearAllGroups() {
             groupData[safeClass] = '';
         }
         document.getElementById('groups-container').innerHTML = '';
+        if (typeof renderKumeLeaderboard === 'function') renderKumeLeaderboard();
         saveData();
     }
 }
@@ -325,28 +451,20 @@ function generateHTMLFromGroups(groups) {
         let studentsHtml = '';
         if (group.students) {
             group.students.forEach(student => {
-                const stuData = studentData.find(s => s.adSoyad === student.name);
+                const stuData = (typeof studentData !== 'undefined' && Array.isArray(studentData))
+                    ? studentData.find(s => s && s.adSoyad === student.name)
+                    : null;
                 const xp = stuData ? (stuData.xp || 0) : 0;
-                const displayNo = stuData ? stuData.no : "";
-                const safeName = (typeof window.escapeHtml === 'function') ? window.escapeHtml(student.name) : student.name;
-                const safeJsName = (typeof window.escapeJs === 'function') ? window.escapeJs(student.name) : student.name.replace(/['"]/g, '');
-                const safeAttr = (typeof window.escapeAttr === 'function') ? window.escapeAttr(student.name) : student.name;
+                const displayNo = stuData ? (stuData.no || '') : '';
                 studentsHtml += `<li style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px;">
-                        <div style="display:flex; flex-direction:column; gap:2px;"><span class="student-name-text" data-name="${safeAttr}" style="font-weight: 600; font-size: 14px;">${displayNo ? displayNo + ' - ' : ''}${safeName}</span>
-                        <div style="display:flex; align-items:center; gap:5px;"><span class="xp-badge" style="font-size:10px; padding:1px 5px;">${xp} XP</span>
-                            <button class="btn-mini-xp btn-mini-plus" onclick="addXPByName('${safeJsName}', 1)">+</button><button class="btn-mini-xp btn-mini-minus" onclick="addXPByName('${safeJsName}', -1)">-</button><button class="btn-mini-xp btn-mini-question" onclick="addXPByName('${safeJsName}', 5)"><i class="fas fa-question"></i></button>
-                        </div></div>
-                    <div style="display:flex; gap:8px; align-items:center;"><select class="role-select" onchange="updateRoleColor(this)"><option value="">Görev...</option><option value="Proje Koordinatörü" ${student.role === 'Proje Koordinatörü' ? 'selected' : ''}>Proje Koordinatörü</option><option value="Veri Analisti" ${student.role === 'Veri Analisti' ? 'selected' : ''}>Veri Analisti</option><option value="Ar-Ge Sorumlusu" ${student.role === 'Ar-Ge Sorumlusu' ? 'selected' : ''}>Ar-Ge Sorumlusu</option><option value="Halkla İlişkiler" ${student.role === 'Halkla İlişkiler' ? 'selected' : ''}>Halkla İlişkiler</option><option value="Üye" ${student.role === 'Üye' ? 'selected' : ''}>Üye</option></select>
-                        <button class="btn-remove-student" onclick="if(confirm('Öğrenciyi kümeden silmek istiyor musunuz?')){this.closest('li').remove(); updateStudentPickers(); saveData();}"><i class="fas fa-user-minus"></i></button></div></li>`;
+                        ${buildGroupStudentRowInnerHtml({ name: student.name || '', no: displayNo, xp, role: student.role || '' })}</li>`;
             });
         }
-        const safeGroupTitle = (typeof window.escapeAttr === 'function') ? window.escapeAttr(group.title || '') : (group.title || '');
-        html += `<div class="group-card">
-                <h3><input type="text" class="group-title-input" value="${safeGroupTitle}" oninput="saveData()"><button class="action-btn btn-delete" onclick="if(confirm('Kümeyi silmek istiyor musunuz?')){this.closest('.group-card').remove(); updateStudentPickers(); saveData();}" title="Küme Sil"><i class="fas fa-times"></i></button></h3>
+        html += `<div class="group-card" ${buildGroupCardDataAttrs(group)}>
+                ${buildGroupCardHeaderHtml(group.title || '')}
                 <ul style="padding:0;list-style:none; min-height:30px;">${studentsHtml}</ul>
-                <div class="group-footer"><button class="btn btn-purple" style="font-size:11px; padding:8px;" onclick="openGroupEvalModal(this)"><i class="fas fa-users-cog"></i> Grubu Değerlendir</button><div style="display:flex; gap:5px; align-items:flex-end;"><div class="student-multi-picker"><button type="button" class="picker-toggle" onclick="toggleStudentPicker(this)"><span class="picker-label">Öğrenci seç...</span><i class="fas fa-chevron-down picker-arrow"></i></button><div class="picker-dropdown" style="display:none;"><input type="text" class="picker-search-input" placeholder="Ara..." oninput="filterPickerItems(this)"><label class="picker-item picker-select-all"><input type="checkbox" class="picker-cb-all" onchange="toggleAllPickerItems(this)"> Tümünü Seç</label></div></div><button class="btn" onclick="addStudentToGroupUI(this)" style="padding:10px 15px; font-size:12px; white-space:nowrap;"><i class="fas fa-plus"></i> Ekle</button></div></div>
+                ${buildGroupFooterHtml()}
             </div>`;
-
     });
     return html;
 }
@@ -357,6 +475,7 @@ function loadClassGroups(className) {
     if (!className) {
         if (container) container.innerHTML = '';
         if (advContainer) advContainer.innerHTML = '';
+        if (typeof renderKumeLeaderboard === 'function') renderKumeLeaderboard();
         return;
     }
 
@@ -373,6 +492,7 @@ function loadClassGroups(className) {
         document.querySelectorAll('.role-select').forEach(sel => {
             if (typeof updateRoleColor === 'function') updateRoleColor(sel);
         });
+        if (typeof syncGroupXpBadges === 'function') syncGroupXpBadges();
     }
 
     // 2. Proje Gruplarını (Eğer bu sınıftan grup varsa) alt kısımda listele
@@ -535,26 +655,18 @@ function addStudentToGroupUI(btn) {
         const studentName = cb.value;
         const student = studentData.find(s => s.adSoyad === studentName);
         const xp = student ? (student.xp || 0) : 0;
-        const displayNo = student ? student.no : '';
-        const escapedName = (typeof window.escapeHTML === 'function') ? window.escapeHTML(studentName) : studentName.replace(/"/g, '&quot;');
+        const displayNo = student ? (student.no || '') : '';
         const li = document.createElement('li');
         li.style = 'margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px;';
-        li.innerHTML = `<div style="display:flex; flex-direction:column; gap:2px;"><span class="student-name-text" data-name="${escapedName}" style="font-weight: 600; font-size: 14px;">${displayNo} - ${escapedName}</span>
-                    <div style="display:flex; align-items:center; gap:5px;"><span class="xp-badge" style="font-size:10px; padding:1px 5px;">${xp} XP</span>
-                        <button type="button" class="btn-mini-xp btn-mini-plus">+</button>
-                        <button type="button" class="btn-mini-xp btn-mini-minus">-</button>
-                        <button type="button" class="btn-mini-xp btn-mini-question"><i class="fas fa-question"></i></button>
-                    </div></div>
-                <div style="display:flex; gap:8px; align-items:center;">
-                    <select class="role-select" onchange="updateRoleColor(this)"><option value="">Görev...</option><option value="Proje Koordinatörü">Proje Koordinatörü</option><option value="Veri Analisti">Veri Analisti</option><option value="Ar-Ge Sorumlusu">Ar-Ge Sorumlusu</option><option value="Halkla İlişkiler">Halkla İlişkiler</option><option value="Üye">Üye</option></select>
-                    <button class="btn-remove-student" onclick="if(confirm('Öğrenciyi kümeden silmek istiyor musunuz?')){this.closest('li').remove(); updateStudentPickers(); saveData();}"><i class="fas fa-user-minus"></i></button>
-                </div>`;
+        li.innerHTML = buildGroupStudentRowInnerHtml({ name: studentName, no: displayNo, xp, role: '' });
         const btnPlus = li.querySelector('.btn-mini-plus');
         const btnMinus = li.querySelector('.btn-mini-minus');
         const btnQuest = li.querySelector('.btn-mini-question');
+        const badgeEl = li.querySelector('.xp-badge');
         if (btnPlus) btnPlus.onclick = () => addXPByName(studentName, 1);
         if (btnMinus) btnMinus.onclick = () => addXPByName(studentName, -1);
         if (btnQuest) btnQuest.onclick = () => addXPByName(studentName, 5);
+        if (badgeEl) badgeEl.onclick = () => openStudentXpLogsByName(studentName, displayNo);
         ul.appendChild(li);
         added = true;
     });
@@ -565,78 +677,1146 @@ function addStudentToGroupUI(btn) {
         const dropdownEl = picker.querySelector('.picker-dropdown');
         dropdownEl.style.display = 'none';
         picker.querySelector('.picker-arrow').classList.remove('open');
+        if (typeof syncGroupXpBadges === 'function') syncGroupXpBadges();
         updateStudentPickers();
         saveData();
     }
 }
 
-function addXPByName(name, amount) {
-    const idx = studentData.findIndex(s => s.adSoyad === name);
+function getKumeRoleMeta(role) {
+    const raw = String(role || '').trim();
+    const r = raw.toLocaleLowerCase('tr-TR');
+    if (r.includes('koord') || r === 'pk' || r.includes('yönetici')) {
+        return { code: 'PK', label: 'Proje Koordinatörü', cls: 'kume-role-pk', isOfficer: true };
+    }
+    if (r.includes('analist') || r === 'va' || r.includes('yazıcı')) {
+        return { code: 'VA', label: 'Veri Analisti', cls: 'kume-role-va', isOfficer: true };
+    }
+    if (r.includes('ar-ge') || r.includes('arge') || r === 'ar' || r.includes('malzeme')) {
+        return { code: 'AR', label: 'Ar-Ge Sorumlusu', cls: 'kume-role-ar', isOfficer: true };
+    }
+    if (r.includes('halkla') || r.includes('ilişki') || r === 'hi' || r.includes('sözcü')) {
+        return { code: 'HI', label: 'Halkla İlişkiler', cls: 'kume-role-hi', isOfficer: true };
+    }
+    return { code: 'Ü', label: raw || 'Üye', cls: 'kume-role-u', isOfficer: false };
+}
+
+function findStudentIndexForGroupMember(name, no = '', preferredClass = '') {
+    if (typeof studentData === 'undefined' || !Array.isArray(studentData)) return -1;
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return -1;
+    const cleanNo = String(no || '').trim();
+    const normClass = s => String(s || '').replace(/[\/_\-\s]/g, '').trim().toUpperCase();
+    const targetClsNorm = preferredClass ? normClass(preferredClass) : '';
+
+    const matchesClass = s => !targetClsNorm || normClass(s.sinif) === targetClsNorm;
+    const matchesNo = s => cleanNo && String(s.no || '').trim() === cleanNo;
+
+    if (cleanNo && targetClsNorm) {
+        const i = studentData.findIndex(s => s && s.adSoyad === cleanName && matchesNo(s) && matchesClass(s));
+        if (i !== -1) return i;
+    }
+    if (cleanNo) {
+        const i = studentData.findIndex(s => s && s.adSoyad === cleanName && matchesNo(s));
+        if (i !== -1) return i;
+    }
+    if (targetClsNorm) {
+        const i = studentData.findIndex(s => s && s.adSoyad === cleanName && matchesClass(s));
+        if (i !== -1) return i;
+    }
+    const exactIdx = studentData.findIndex(s => s && s.adSoyad === cleanName);
+    if (exactIdx !== -1) return exactIdx;
+
+    const lowerName = cleanName.toLocaleLowerCase('tr-TR');
+    return studentData.findIndex(s => s && String(s.adSoyad || '').trim().toLocaleLowerCase('tr-TR') === lowerName);
+}
+
+function extractGroupCardMembers(card, preferredClass = '') {
+    if (!card) return [];
+    const members = [];
+    card.querySelectorAll('li').forEach(li => {
+        const nameSpan = li.querySelector('.student-name-text');
+        if (!nameSpan) return;
+        const rawText = (nameSpan.textContent || '').trim();
+        let name = (nameSpan.getAttribute('data-name') || '').trim();
+        let no = '';
+        const noMatch = rawText.match(/^(\d+)\s*-\s*(.*)$/);
+        if (noMatch) {
+            no = noMatch[1].trim();
+            if (!name) name = noMatch[2].trim();
+        } else if (!name) {
+            name = rawText;
+        }
+        const roleSelect = li.querySelector('.role-select');
+        const role = roleSelect ? roleSelect.value : 'Üye';
+        const roleMeta = getKumeRoleMeta(role);
+        const studentIdx = findStudentIndexForGroupMember(name, no, preferredClass);
+        const studentObj = studentIdx !== -1 ? studentData[studentIdx] : null;
+        if (!no && studentObj && studentObj.no) no = String(studentObj.no).trim();
+
+        members.push({
+            no,
+            name,
+            role: role || 'Üye',
+            roleMeta,
+            studentIdx,
+            currentXp: studentObj ? (parseInt(studentObj.xp, 10) || 0) : 0,
+            taskState: 'neutral',
+            selected: false
+        });
+    });
+    return members;
+}
+
+let kumeLeaderboardSortBy = 'avg'; // 'avg' | 'stars' | 'total'
+let kumeBulkUndoStackMem = [];
+const MAX_KUME_UNDO_STACK = 5;
+
+function getKumeStorageUid() {
+    if (typeof window !== 'undefined' && window.currentUser && window.currentUser.uid) {
+        return String(window.currentUser.uid);
+    }
+    return 'local';
+}
+
+function readKumeLocalJson(key, fallback) {
+    try {
+        if (typeof localStorage === 'undefined' || !localStorage) return fallback;
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed == null ? fallback : parsed;
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function writeKumeLocalJson(key, value) {
+    try {
+        if (typeof localStorage !== 'undefined' && localStorage) {
+            localStorage.setItem(key, JSON.stringify(value));
+        }
+    } catch (_) {}
+}
+
+function getKumeUndoStorageKey() {
+    return `kume_bulk_undo_stack_${getKumeStorageUid()}`;
+}
+
+function getKumePrefsStorageKey() {
+    return `kume_bulk_prefs_${getKumeStorageUid()}`;
+}
+
+function getKumeBulkUndoStack() {
+    const stored = readKumeLocalJson(getKumeUndoStorageKey(), null);
+    if (Array.isArray(stored)) {
+        kumeBulkUndoStackMem = stored;
+    }
+    return Array.isArray(kumeBulkUndoStackMem) ? kumeBulkUndoStackMem : [];
+}
+
+function pushKumeBulkUndoSnapshot(snapshot) {
+    if (!snapshot) return [];
+    const stack = getKumeBulkUndoStack().slice();
+    stack.unshift(snapshot);
+    const trimmed = stack.slice(0, MAX_KUME_UNDO_STACK);
+    kumeBulkUndoStackMem = trimmed;
+    writeKumeLocalJson(getKumeUndoStorageKey(), trimmed);
+    lastKumeBulkUndoSnapshot = trimmed[0] || null;
+    return trimmed;
+}
+
+function popKumeBulkUndoSnapshot() {
+    const stack = getKumeBulkUndoStack().slice();
+    if (stack.length === 0) return null;
+    const popped = stack.shift();
+    kumeBulkUndoStackMem = stack;
+    writeKumeLocalJson(getKumeUndoStorageKey(), stack);
+    lastKumeBulkUndoSnapshot = stack[0] || null;
+    return popped;
+}
+
+function getCardClusterMeta(card, groupListRef = null, cardIdx = 0) {
+    const titleInput = card?.querySelector('.group-title-input');
+    const title = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : `Küme ${cardIdx + 1}`;
+    const prevMeta = Array.isArray(groupListRef)
+        ? (groupListRef.find(g => g && String(g.title || '').trim() === title) || groupListRef[cardIdx] || {})
+        : {};
+    const readNum = (attr, fallback) => {
+        const raw = card ? card.getAttribute(attr) : null;
+        if (raw === null || raw === '') return Math.max(0, parseInt(fallback, 10) || 0);
+        const p = parseInt(raw, 10);
+        return isNaN(p) ? Math.max(0, parseInt(fallback, 10) || 0) : Math.max(0, p);
+    };
+    const lastEvalAttr = card ? card.getAttribute('data-last-eval') : '';
+    return {
+        title,
+        stars: readNum('data-stars', prevMeta.stars),
+        evalCount: readNum('data-eval-count', prevMeta.evalCount),
+        fullTeamBonuses: readNum('data-full-team-bonuses', prevMeta.fullTeamBonuses),
+        lastEvalDate: (lastEvalAttr !== null && lastEvalAttr !== '') ? lastEvalAttr : (prevMeta.lastEvalDate || '')
+    };
+}
+
+function setCardClusterMeta(card, meta = {}) {
+    if (!card) return;
+    card.setAttribute('data-stars', String(Math.max(0, parseInt(meta.stars, 10) || 0)));
+    card.setAttribute('data-eval-count', String(Math.max(0, parseInt(meta.evalCount, 10) || 0)));
+    card.setAttribute('data-full-team-bonuses', String(Math.max(0, parseInt(meta.fullTeamBonuses, 10) || 0)));
+    card.setAttribute('data-last-eval', meta.lastEvalDate || '');
+}
+
+function syncGroupXpBadges() {
+    const selectedClass = document.getElementById('class-filter')?.value || '';
+    const safeClass = selectedClass.replace(/\//g, '_');
+    const classGroups = (typeof groupData === 'object' && groupData && Array.isArray(groupData[safeClass])) ? groupData[safeClass] : null;
+
+    document.querySelectorAll('#groups-container .group-card').forEach((card, cardIdx) => {
+        let totalXp = 0;
+        let registeredCount = 0;
+
+        card.querySelectorAll('li').forEach(li => {
+            const nameSpan = li.querySelector('.student-name-text');
+            const badge = li.querySelector('.xp-badge');
+            if (!nameSpan || !badge) return;
+
+            const name = (nameSpan.getAttribute('data-name') || nameSpan.textContent.split(' - ').pop() || '').trim();
+            const noMatch = (nameSpan.textContent || '').trim().match(/^(\d+)\s*-/);
+            const no = noMatch ? noMatch[1].trim() : '';
+            const idx = findStudentIndexForGroupMember(name, no, selectedClass);
+            if (idx !== -1 && studentData[idx]) {
+                const xpVal = parseInt(studentData[idx].xp, 10) || 0;
+                badge.textContent = xpVal + ' XP';
+                totalXp += xpVal;
+                registeredCount++;
+            }
+
+            badge.classList.add('xp-badge-clickable');
+            if (!badge.getAttribute('title')) badge.setAttribute('title', 'XP geçmişini gör');
+            badge.onclick = () => openStudentXpLogsByName(name, no);
+
+            const btnPlus = li.querySelector('.btn-mini-plus');
+            const btnMinus = li.querySelector('.btn-mini-minus');
+            const btnQuest = li.querySelector('.btn-mini-question');
+            if (btnPlus && !btnPlus.getAttribute('title')) btnPlus.setAttribute('title', 'Anında +1 XP ekle');
+            if (btnMinus && !btnMinus.getAttribute('title')) btnMinus.setAttribute('title', 'Anında -1 XP düş');
+            if (btnQuest && !btnQuest.getAttribute('title')) btnQuest.setAttribute('title', 'Hızlı +5 XP ödülü ver');
+        });
+
+        let statsPill = card.querySelector('.kume-cluster-stats-pill');
+        if (!statsPill) {
+            const h3 = card.querySelector('h3');
+            if (h3) {
+                statsPill = document.createElement('div');
+                statsPill.className = 'kume-cluster-stats-pill';
+                h3.insertAdjacentElement('afterend', statsPill);
+            }
+        }
+        if (statsPill) {
+            const meta = getCardClusterMeta(card, classGroups, cardIdx);
+            const avgXp = registeredCount > 0 ? (totalXp / registeredCount) : 0;
+            const avgStr = Number.isInteger(avgXp) ? String(avgXp) : avgXp.toFixed(1);
+            const parts = [
+                `<span>Toplam: <strong>${totalXp}</strong> XP</span>`,
+                `<span>Ort: <strong>${avgStr}</strong> XP</span>`
+            ];
+            if (meta.stars > 0) parts.push(`<span class="kume-cluster-stars-badge">⭐ ${meta.stars}</span>`);
+            if (meta.fullTeamBonuses > 0) parts.push(`<span style="color:#059669;">🏆 ${meta.fullTeamBonuses} Tam</span>`);
+            if (meta.evalCount > 0) parts.push(`<span style="opacity:0.85;">✓ ${meta.evalCount} İşlem</span>`);
+            statsPill.innerHTML = parts.join(' · ');
+        }
+    });
+
+    if (typeof renderKumeLeaderboard === 'function') renderKumeLeaderboard();
+}
+
+function getKumeLeaderboardData() {
+    const selectedClass = document.getElementById('class-filter')?.value || '';
+    const safeClass = selectedClass.replace(/\//g, '_');
+    const classGroups = (typeof groupData === 'object' && groupData && Array.isArray(groupData[safeClass])) ? groupData[safeClass] : null;
+    const cards = Array.from(document.querySelectorAll('#groups-container .group-card'));
+
+    const rows = cards.map((card, cardIdx) => {
+        const meta = getCardClusterMeta(card, classGroups, cardIdx);
+        const members = extractGroupCardMembers(card, selectedClass);
+        const registered = members.filter(m => m.studentIdx !== -1);
+        const totalXp = registered.reduce((s, m) => s + (parseInt(m.currentXp, 10) || 0), 0);
+        const denom = registered.length || members.length || 0;
+        const avgXp = denom > 0 ? (totalXp / denom) : 0;
+        return {
+            idx: cardIdx,
+            title: meta.title,
+            stars: meta.stars,
+            evalCount: meta.evalCount,
+            fullTeamBonuses: meta.fullTeamBonuses,
+            lastEvalDate: meta.lastEvalDate,
+            memberCount: members.length,
+            totalXp,
+            avgXp
+        };
+    });
+
+    rows.sort((a, b) => {
+        if (kumeLeaderboardSortBy === 'stars') {
+            return (b.stars - a.stars) || (b.avgXp - a.avgXp) || (b.totalXp - a.totalXp);
+        }
+        if (kumeLeaderboardSortBy === 'total') {
+            return (b.totalXp - a.totalXp) || (b.avgXp - a.avgXp) || (b.stars - a.stars);
+        }
+        return (b.avgXp - a.avgXp) || (b.stars - a.stars) || (b.totalXp - a.totalXp);
+    });
+    return { selectedClass, rows };
+}
+
+function setKumeLeaderboardSort(sortBy) {
+    if (sortBy === 'stars' || sortBy === 'total' || sortBy === 'avg') {
+        kumeLeaderboardSortBy = sortBy;
+    } else {
+        kumeLeaderboardSortBy = 'avg';
+    }
+    renderKumeLeaderboard();
+}
+
+function renderKumeLeaderboard() {
+    const strip = document.getElementById('kume-leaderboard-strip');
+    if (!strip) return;
+
+    const { selectedClass, rows } = getKumeLeaderboardData();
+    if (!selectedClass || rows.length === 0) {
+        strip.style.display = 'none';
+        strip.innerHTML = '';
+        return;
+    }
+
+    const undoStack = getKumeBulkUndoStack();
+    const medals = ['🥇', '🥈', '🥉'];
+    const cardsHtml = rows.map((r, rankIdx) => {
+        const rankCls = rankIdx < 3 ? `rank-${rankIdx + 1}` : '';
+        const medal = medals[rankIdx] || `${rankIdx + 1}.`;
+        const avgStr = Number.isInteger(r.avgXp) ? String(r.avgXp) : r.avgXp.toFixed(1);
+        const starPill = r.stars > 0 ? `<span class="kume-cluster-stars-badge">⭐ ${r.stars}</span>` : '';
+        return `
+            <div class="kume-leader-card ${rankCls}">
+                <div class="kume-leader-title-row">
+                    <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${medal} ${_kumeEscHtml(r.title)}</span>
+                    ${starPill}
+                </div>
+                <div class="kume-leader-meta-row">
+                    <span>Ort: <strong style="color:var(--text-main);">${avgStr} XP</strong></span>
+                    <span>Toplam: <strong>${r.totalXp} XP</strong> (${r.memberCount})</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    const undoHtml = undoStack.length > 0
+        ? `<button type="button" class="btn" onclick="undoLastKumeBulkXP()" style="background:#fff1f2; color:#be123c; border:1px solid #fda4af; padding:5px 10px; font-size:11.5px; font-weight:700;" title="Son kaydedilen toplu küme puanlamasını geri al"><i class="fas fa-undo"></i> Son İşlemi Geri Al (${undoStack.length})</button>`
+        : '';
+
+    const sortBtnStyle = (active) => active
+        ? 'background:var(--primary, #4f46e5); color:#fff; border:1px solid var(--primary, #4f46e5);'
+        : 'background:var(--bg); color:var(--text-muted); border:1px solid var(--border);';
+
+    strip.style.display = 'block';
+    strip.innerHTML = `
+        <div class="kume-leaderboard-header">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-size:14px; font-weight:800; color:var(--text-main);"><i class="fas fa-trophy" style="color:#f59e0b;"></i> Küme Liderlik Sıralaması</span>
+                <span style="background:rgba(79,70,229,0.12); color:#4f46e5; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800;">${_kumeEscHtml(selectedClass)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <div style="display:inline-flex; gap:3px;">
+                    <button type="button" class="btn" onclick="setKumeLeaderboardSort('avg')" style="${sortBtnStyle(kumeLeaderboardSortBy === 'avg')} padding:4px 8px; font-size:11px;">Ort. XP</button>
+                    <button type="button" class="btn" onclick="setKumeLeaderboardSort('stars')" style="${sortBtnStyle(kumeLeaderboardSortBy === 'stars')} padding:4px 8px; font-size:11px;">⭐ Yıldız</button>
+                    <button type="button" class="btn" onclick="setKumeLeaderboardSort('total')" style="${sortBtnStyle(kumeLeaderboardSortBy === 'total')} padding:4px 8px; font-size:11px;">Toplam XP</button>
+                </div>
+                ${undoHtml}
+                <button type="button" class="btn" onclick="shareKumeLeaderboard('whatsapp')" style="background:#10b981; color:#fff; padding:5px 10px; font-size:11.5px; font-weight:700;" title="WhatsApp üzerinden paylaş"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+                <button type="button" class="btn" onclick="shareKumeLeaderboard('bip')" style="background:#0284c7; color:#fff; padding:5px 10px; font-size:11.5px; font-weight:700;" title="BiP üzerinden paylaş"><i class="fas fa-comment-dots"></i> BiP</button>
+            </div>
+        </div>
+        <div class="kume-leaderboard-grid">${cardsHtml}</div>
+    `;
+}
+
+function shareKumeLeaderboard(platform = 'whatsapp') {
+    const { selectedClass, rows } = getKumeLeaderboardData();
+    if (!selectedClass || rows.length === 0) {
+        alert('Paylaşılacak küme sıralaması bulunamadı.');
+        return;
+    }
+    const medals = ['🥇', '🥈', '🥉'];
+    const lines = rows.map((r, i) => {
+        const avgStr = Number.isInteger(r.avgXp) ? String(r.avgXp) : r.avgXp.toFixed(1);
+        const prefix = medals[i] || `${i + 1}.`;
+        const starText = r.stars > 0 ? ` · ⭐ ${r.stars}` : '';
+        return `${prefix} ${r.title} — Ort: ${avgStr} XP (Toplam: ${r.totalXp} XP${starText})`;
+    });
+    const text = `🏆 ${selectedClass} KÜME LİDERLİK TABLOSU\n\n${lines.join('\n')}`;
+
+    if (platform === 'bip') {
+        if (typeof window !== 'undefined' && typeof window.shareViaBip === 'function') {
+            window.shareViaBip(text, `${selectedClass} Küme Liderlik Tablosu`);
+            return;
+        }
+    }
+    if (platform === 'whatsapp' && typeof window !== 'undefined' && typeof window.open === 'function') {
+        window.open(`https://api.whatsapp.com/send/?text=${encodeURIComponent(text)}`, '_blank');
+        return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(() => {
+            showKumeXpToast('Sıralama Kopyalandı', rows.length, 'Pano üzerinden paylaşabilirsiniz');
+        }).catch(() => alert(text));
+    } else {
+        alert(text);
+    }
+}
+
+function showKumeXpToast(titleText, netOrAmount, reasonText) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const isNegative = Number(netOrAmount) < 0;
+    const color = isNegative ? '#ef4444' : '#f1c40f';
+    const sign = Number(netOrAmount) > 0 ? '+' : '';
+    const safeTitle = _kumeEscHtml(titleText);
+    const safeReason = _kumeEscHtml(reasonText);
+    const toast = document.createElement('div');
+    toast.style.cssText = `position:fixed; bottom:20px; right:20px; background:var(--accent, #059669); color:white; padding:12px 22px; border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,0.32); z-index:100000; font-size:13px; opacity:1; transition:opacity 0.45s ease-in-out; border-left:5px solid ${color}; max-width:340px;`;
+    toast.innerHTML = `<i class="${isNegative ? 'fas fa-exclamation-triangle' : 'fas fa-award'}" style="font-size:15px; margin-right:6px;"></i> <strong>${safeTitle}</strong>: <span style="color:${color}; font-weight:800;">${sign}${netOrAmount} XP</span><br><small style="opacity:0.9;">${safeReason}</small>`;
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 450); }, 2800);
+}
+
+let lastKumeBulkUndoSnapshot = null;
+
+function applyXpMutationsBatch(changes, options = {}) {
+    if (!Array.isArray(changes) || changes.length === 0) {
+        return { appliedCount: 0, totalPos: 0, totalNeg: 0, totalArtmayan: 0, skippedCount: 0 };
+    }
+
+    const batchIso = new Date().toISOString();
+    const obsDateStr = new Date().toLocaleString('tr-TR');
+    const todayIso = batchIso.slice(0, 10);
+    const addObservation = !!options.addObservation;
+    const className = options.className || (document.getElementById('class-filter')?.value || '');
+    const undoEntries = [];
+
+    let appliedCount = 0;
+    let skippedCount = 0;
+    let totalPos = 0;
+    let totalNeg = 0;
+    let totalArtmayan = 0;
+
+    changes.forEach(item => {
+        const amt = parseInt(item.deltaXp, 10) || 0;
+        const useArtmayan = !!(item.asArtmayan || options.asArtmayan) && amt < 0;
+        if (amt === 0 && !item.obsText) return;
+
+        const idx = (typeof item.studentIdx === 'number' && item.studentIdx >= 0 && studentData[item.studentIdx])
+            ? item.studentIdx
+            : findStudentIndexForGroupMember(item.name, item.no, className);
+
+        if (idx === -1 || !studentData[idx]) {
+            skippedCount++;
+            return;
+        }
+
+        const student = studentData[idx];
+        let actualDeltaXp = 0;
+        let addedLog = null;
+        let artmayanAdded = 0;
+        let addedArtmayanLog = null;
+
+        if (useArtmayan) {
+            artmayanAdded = Math.abs(amt);
+            const curArt = parseInt(student.artmayanNot, 10);
+            student.artmayanNot = (isNaN(curArt) ? 0 : curArt) + artmayanAdded;
+            if (!Array.isArray(student.artmayanLogs)) student.artmayanLogs = [];
+            addedArtmayanLog = { tarih: obsDateStr, miktar: artmayanAdded, sebep: item.reason || 'Küme Değerlendirmesi' };
+            student.artmayanLogs.unshift(addedArtmayanLog);
+            totalArtmayan += artmayanAdded;
+        } else if (amt !== 0) {
+            actualDeltaXp = amt;
+            const cur = parseInt(student.xp, 10);
+            student.xp = (isNaN(cur) ? 0 : cur) + amt;
+            if (!Array.isArray(student.xpLogs)) student.xpLogs = [];
+            addedLog = { reason: item.reason || 'Küme Değerlendirmesi', amount: amt, date: batchIso };
+            student.xpLogs.push(addedLog);
+            if (amt > 0) totalPos += amt;
+            else totalNeg += amt;
+        }
+
+        let addedObs = null;
+        const defaultObs = useArtmayan
+            ? `-${artmayanAdded} Artmayan (-) — ${item.reason || 'Küme Değerlendirmesi'}`
+            : `${amt > 0 ? '+' : ''}${amt} XP — ${item.reason || 'Küme Değerlendirmesi'}`;
+        const obsNote = item.obsText || (addObservation ? defaultObs : '');
+        if (obsNote) {
+            if (!Array.isArray(student.gozlemler)) student.gozlemler = [];
+            student.gozlemler.unshift({ tarih: obsDateStr, not: obsNote });
+            addedObs = obsNote;
+        }
+
+        undoEntries.push({
+            studentIdx: idx,
+            name: student.adSoyad,
+            no: student.no || '',
+            deltaXp: actualDeltaXp,
+            artmayanAdded,
+            addedArtmayanLog,
+            addedLog,
+            addedObs
+        });
+        appliedCount++;
+    });
+
+    const clusterUndoUpdates = [];
+    if (appliedCount > 0 && Array.isArray(options.clusterUpdates) && options.clusterUpdates.length > 0) {
+        const safeClass = className ? className.replace(/\//g, '_') : '';
+        const classGroups = (safeClass && typeof groupData === 'object' && groupData && Array.isArray(groupData[safeClass]))
+            ? groupData[safeClass]
+            : null;
+        const cards = (typeof document !== 'undefined')
+            ? Array.from(document.querySelectorAll('#groups-container .group-card'))
+            : [];
+
+        options.clusterUpdates.forEach(cu => {
+            if (!cu || !cu.title) return;
+            const targetTitle = String(cu.title).trim();
+            const card = cards.find((c, idx) => getCardClusterMeta(c, classGroups, idx).title === targetTitle);
+            const gObj = classGroups ? classGroups.find(g => g && String(g.title || '').trim() === targetTitle) : null;
+
+            const prevMeta = card
+                ? getCardClusterMeta(card, classGroups, 0)
+                : {
+                    title: targetTitle,
+                    stars: Math.max(0, parseInt(gObj?.stars, 10) || 0),
+                    evalCount: Math.max(0, parseInt(gObj?.evalCount, 10) || 0),
+                    fullTeamBonuses: Math.max(0, parseInt(gObj?.fullTeamBonuses, 10) || 0),
+                    lastEvalDate: gObj?.lastEvalDate || ''
+                };
+
+            const nextMeta = {
+                stars: Math.max(0, prevMeta.stars + (parseInt(cu.deltaStars, 10) || 0)),
+                evalCount: Math.max(0, prevMeta.evalCount + (parseInt(cu.deltaEval, 10) || 0)),
+                fullTeamBonuses: Math.max(0, prevMeta.fullTeamBonuses + (parseInt(cu.deltaFullBonus, 10) || 0)),
+                lastEvalDate: todayIso
+            };
+
+            if (card) setCardClusterMeta(card, nextMeta);
+            if (gObj) {
+                gObj.stars = nextMeta.stars;
+                gObj.evalCount = nextMeta.evalCount;
+                gObj.fullTeamBonuses = nextMeta.fullTeamBonuses;
+                gObj.lastEvalDate = nextMeta.lastEvalDate;
+            }
+
+            clusterUndoUpdates.push({
+                title: targetTitle,
+                prevStars: prevMeta.stars,
+                prevEvalCount: prevMeta.evalCount,
+                prevFullTeamBonuses: prevMeta.fullTeamBonuses,
+                prevLastEvalDate: prevMeta.lastEvalDate
+            });
+        });
+    }
+
+    if (appliedCount > 0) {
+        const snapshot = {
+            className,
+            batchIso,
+            obsDateStr,
+            entries: undoEntries,
+            clusterUpdates: clusterUndoUpdates
+        };
+        pushKumeBulkUndoSnapshot(snapshot);
+        if (typeof renderStudentTable === 'function') renderStudentTable();
+        syncGroupXpBadges();
+        if (typeof saveData === 'function') saveData();
+    }
+
+    return { appliedCount, skippedCount, totalPos, totalNeg, totalArtmayan };
+}
+
+function addXPByName(name, amount, reason = 'Küme / Grup Etkinliği') {
+    const selectedClass = document.getElementById('class-filter')?.value || '';
+    const idx = findStudentIndexForGroupMember(name, '', selectedClass);
     if (idx !== -1) {
         const cur = parseInt(studentData[idx].xp, 10);
         const amt = parseInt(amount, 10) || 0;
         studentData[idx].xp = (isNaN(cur) ? 0 : cur) + amt;
-        if (!studentData[idx].xpLogs) studentData[idx].xpLogs = [];
-        studentData[idx].xpLogs.push({ reason: 'Küme / Grup Etkinliği', amount: amt, date: new Date().toISOString() });
+        if (!Array.isArray(studentData[idx].xpLogs)) studentData[idx].xpLogs = [];
+        studentData[idx].xpLogs.push({ reason: reason || 'Küme / Grup Etkinliği', amount: amt, date: new Date().toISOString() });
 
-        renderStudentTable();
-        document.querySelectorAll('.group-card li').forEach(li => {
-            const nameSpan = li.querySelector('.student-name-text');
-            if (nameSpan && (nameSpan.getAttribute('data-name') === name)) {
-                const badge = li.querySelector('.xp-badge');
-                if (badge) badge.textContent = studentData[idx].xp + ' XP';
-            }
-        });
-        saveData();
+        if (typeof renderStudentTable === 'function') renderStudentTable();
+        syncGroupXpBadges();
+        if (typeof saveData === 'function') saveData();
+        showKumeXpToast(studentData[idx].adSoyad || name, amt, reason || 'Küme / Grup Etkinliği');
     }
 }
 
+const KUME_DUTY_CODES = ['PK', 'VA', 'AR', 'HI'];
+const KUME_DUTY_PRESETS = {
+    ALL: {
+        code: 'ALL',
+        label: 'Genel Küme Görevi',
+        doneReason: 'Küme Görevlerini Tamamladı',
+        failReason: 'Küme Görev İhlali / Aksama'
+    },
+    PK: {
+        code: 'PK',
+        label: 'Proje Koordinatörü (PK)',
+        doneReason: '[PK] Öğretmenle İletişimi Sağladı',
+        failReason: '[PK] İletişim & Koordinasyon Aksadı'
+    },
+    VA: {
+        code: 'VA',
+        label: 'Veri Analisti (VA)',
+        doneReason: '[VA] Raporlama & Ödev Kontrolü Tamam',
+        failReason: '[VA] Rapor / Ödev Kontrolü Eksik'
+    },
+    AR: {
+        code: 'AR',
+        label: 'Ar-Ge Sorumlusu (AR)',
+        doneReason: '[AR] Ders Ekipmanlarını Tamamladı',
+        failReason: '[AR] Ders Ekipmanları / Malzeme Eksik'
+    },
+    HI: {
+        code: 'HI',
+        label: 'Halkla İlişkiler (HI)',
+        doneReason: '[HI] Laboratuvar & Ders Sessizliği Uyumu',
+        failReason: '[HI] Lab Düzeni / Ders Sessizliği İhlali'
+    }
+};
+
 let currentGroupBtn = null;
+let currentGroupEvalMembers = [];
+let currentGroupEvalRoleMode = null; // null | 'done' | 'fail'
+let currentGroupEvalDutyKey = 'ALL'; // 'ALL' | 'PK' | 'VA' | 'AR' | 'HI'
+let groupEvalTargetMode = 'team'; // 'team' | 'owner'
+
+function _readEvalIntInput(id, fallback) {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    const raw = String(el.value ?? '').trim();
+    if (raw === '') return fallback;
+    const parsed = parseInt(raw, 10);
+    return isNaN(parsed) ? fallback : parsed;
+}
+
+function getCommonGroupEvalRates() {
+    return {
+        officerDone: _readEvalIntInput('group-eval-rate-officer-done', 5),
+        memberDone: _readEvalIntInput('group-eval-rate-member-done', 2),
+        officerFail: _readEvalIntInput('group-eval-rate-officer-fail', -2),
+        memberFail: _readEvalIntInput('group-eval-rate-member-fail', -1)
+    };
+}
+
+function getEffectiveGroupEvalDutyRates(dutyKey = 'ALL') {
+    const base = getCommonGroupEvalRates();
+    if (!KUME_DUTY_CODES.includes(dutyKey)) return base;
+
+    const readOverride = (suffix, defVal) => {
+        const el = document.getElementById(`eval-custom-${dutyKey}-${suffix}`);
+        if (!el) return defVal;
+        const raw = String(el.value ?? '').trim();
+        if (raw === '') return defVal;
+        const parsed = parseInt(raw, 10);
+        return isNaN(parsed) ? defVal : parsed;
+    };
+    return {
+        officerDone: readOverride('od', base.officerDone),
+        memberDone: readOverride('md', base.memberDone),
+        officerFail: readOverride('of', base.officerFail),
+        memberFail: readOverride('mf', base.memberFail)
+    };
+}
+
+function hasAnyGroupEvalDutyOverrides() {
+    return KUME_DUTY_CODES.some(code => ['od', 'md', 'of', 'mf'].some(sfx => {
+        const el = document.getElementById(`eval-custom-${code}-${sfx}`);
+        return !!(el && String(el.value ?? '').trim() !== '');
+    }));
+}
+
+function saveGroupEvalRatePrefs() {
+    const existing = readKumeLocalJson(getKumePrefsStorageKey(), {});
+    const prefs = (existing && typeof existing === 'object') ? Object.assign({}, existing) : {};
+    const common = getCommonGroupEvalRates();
+    prefs.officerDone = common.officerDone;
+    prefs.memberDone = common.memberDone;
+    prefs.officerFail = common.officerFail;
+    prefs.memberFail = common.memberFail;
+    prefs.evalTargetMode = groupEvalTargetMode;
+
+    const overrides = {};
+    KUME_DUTY_CODES.forEach(code => {
+        const row = {};
+        ['od', 'md', 'of', 'mf'].forEach(sfx => {
+            const el = document.getElementById(`eval-custom-${code}-${sfx}`);
+            const raw = el ? String(el.value ?? '').trim() : '';
+            if (raw !== '') {
+                const parsed = parseInt(raw, 10);
+                if (!isNaN(parsed)) row[sfx] = parsed;
+            }
+        });
+        if (Object.keys(row).length > 0) overrides[code] = row;
+    });
+    prefs.dutyOverrides = overrides;
+    writeKumeLocalJson(getKumePrefsStorageKey(), prefs);
+
+    // Toplu modal kutularıyla senkron tut (varsa)
+    const mirrorMap = [
+        ['bulk-xp-officer-done', common.officerDone],
+        ['bulk-xp-member-done', common.memberDone],
+        ['bulk-xp-officer-fail', common.officerFail],
+        ['bulk-xp-member-fail', common.memberFail]
+    ];
+    mirrorMap.forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = String(val);
+    });
+}
+
+function loadGroupEvalRatePrefs() {
+    const prefs = readKumeLocalJson(getKumePrefsStorageKey(), null);
+    const setIfNum = (id, v, fallback) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const val = (typeof v === 'number' && !isNaN(v)) ? v : fallback;
+        el.value = String(val);
+    };
+    if (prefs && typeof prefs === 'object') {
+        setIfNum('group-eval-rate-officer-done', prefs.officerDone, 5);
+        setIfNum('group-eval-rate-member-done', prefs.memberDone, 2);
+        setIfNum('group-eval-rate-officer-fail', prefs.officerFail, -2);
+        setIfNum('group-eval-rate-member-fail', prefs.memberFail, -1);
+
+        const overrides = (prefs.dutyOverrides && typeof prefs.dutyOverrides === 'object') ? prefs.dutyOverrides : {};
+        KUME_DUTY_CODES.forEach(code => {
+            const row = overrides[code] || {};
+            ['od', 'md', 'of', 'mf'].forEach(sfx => {
+                const el = document.getElementById(`eval-custom-${code}-${sfx}`);
+                if (!el) return;
+                el.value = (typeof row[sfx] === 'number' && !isNaN(row[sfx])) ? String(row[sfx]) : '';
+            });
+        });
+
+        const mode = (prefs.evalTargetMode === 'owner') ? 'owner' : 'team';
+        setGroupEvalTargetMode(mode, { skipSave: true });
+    } else {
+        setIfNum('group-eval-rate-officer-done', 5, 5);
+        setIfNum('group-eval-rate-member-done', 2, 2);
+        setIfNum('group-eval-rate-officer-fail', -2, -2);
+        setIfNum('group-eval-rate-member-fail', -1, -1);
+        setGroupEvalTargetMode('team', { skipSave: true });
+    }
+    syncGroupEvalDutyButtonLabels();
+}
+
+function syncGroupEvalDutyButtonLabels() {
+    const common = getCommonGroupEvalRates();
+    const fmt = (n) => (n > 0 ? `+${n}` : String(n));
+
+    // Göreve özel boş input placeholder'larını ortak değerlere eşitle
+    KUME_DUTY_CODES.forEach(code => {
+        const phMap = { od: common.officerDone, md: common.memberDone, of: common.officerFail, mf: common.memberFail };
+        Object.keys(phMap).forEach(sfx => {
+            const el = document.getElementById(`eval-custom-${code}-${sfx}`);
+            if (el) el.placeholder = String(phMap[sfx]);
+        });
+    });
+
+    ['ALL', ...KUME_DUTY_CODES].forEach(code => {
+        const r = getEffectiveGroupEvalDutyRates(code);
+        const doneEl = document.getElementById(`duty-rate-${code}-done`);
+        const failEl = document.getElementById(`duty-rate-${code}-fail`);
+        const ownerOnly = (groupEvalTargetMode === 'owner' && code !== 'ALL');
+        if (doneEl) doneEl.textContent = ownerOnly ? fmt(r.officerDone) : `${fmt(r.officerDone)}/${fmt(r.memberDone)}`;
+        if (failEl) failEl.textContent = ownerOnly ? fmt(r.officerFail) : `${fmt(r.officerFail)}/${fmt(r.memberFail)}`;
+    });
+
+    const toggleBtn = document.getElementById('btn-group-eval-custom-toggle');
+    if (toggleBtn) {
+        const hasCustom = hasAnyGroupEvalDutyOverrides();
+        toggleBtn.innerHTML = hasCustom
+            ? '<i class="fas fa-sliders-h"></i> Göreve Özel <span style="color:#4f46e5;">(Aktif)</span>'
+            : '<i class="fas fa-sliders-h"></i> Göreve Özel';
+    }
+
+    if (currentGroupEvalRoleMode === 'done' || currentGroupEvalRoleMode === 'fail') {
+        const xpInput = document.getElementById('group-eval-xp');
+        const r = getEffectiveGroupEvalDutyRates(currentGroupEvalDutyKey);
+        if (xpInput) {
+            xpInput.placeholder = currentGroupEvalRoleMode === 'done'
+                ? `${currentGroupEvalDutyKey}: ${fmt(r.officerDone)} / ${fmt(r.memberDone)}`
+                : `${currentGroupEvalDutyKey}: ${fmt(r.officerFail)} / ${fmt(r.memberFail)}`;
+        }
+    }
+}
+
+function clearGroupEvalPresetHighlights() {
+    document.querySelectorAll('#group-eval-quick-box .kume-duty-preset-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#group-eval-rubric-chips .kume-quick-chip').forEach(b => b.classList.remove('active'));
+}
+
+function onGroupEvalRateInput() {
+    saveGroupEvalRatePrefs();
+    syncGroupEvalDutyButtonLabels();
+    renderGroupEvalMembersList();
+}
+
+function resetGroupEvalRates() {
+    const defaults = [
+        ['group-eval-rate-officer-done', 5],
+        ['group-eval-rate-member-done', 2],
+        ['group-eval-rate-officer-fail', -2],
+        ['group-eval-rate-member-fail', -1]
+    ];
+    defaults.forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = String(val);
+    });
+    saveGroupEvalRatePrefs();
+    syncGroupEvalDutyButtonLabels();
+    renderGroupEvalMembersList();
+}
+
+function resetGroupEvalDutyOverrides() {
+    KUME_DUTY_CODES.forEach(code => {
+        ['od', 'md', 'of', 'mf'].forEach(sfx => {
+            const el = document.getElementById(`eval-custom-${code}-${sfx}`);
+            if (el) el.value = '';
+        });
+    });
+    saveGroupEvalRatePrefs();
+    syncGroupEvalDutyButtonLabels();
+    renderGroupEvalMembersList();
+}
+
+function toggleGroupEvalCustomPanel() {
+    const panel = document.getElementById('group-eval-custom-panel');
+    const btn = document.getElementById('btn-group-eval-custom-toggle');
+    if (!panel) return;
+    const isHidden = (panel.style.display === 'none' || !panel.style.display);
+    panel.style.display = isHidden ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', isHidden);
+}
+
+function setGroupEvalTargetMode(mode, options = {}) {
+    groupEvalTargetMode = (mode === 'owner') ? 'owner' : 'team';
+    const teamBtn = document.getElementById('group-eval-mode-team');
+    const ownerBtn = document.getElementById('group-eval-mode-owner');
+    if (teamBtn) teamBtn.classList.toggle('active', groupEvalTargetMode === 'team');
+    if (ownerBtn) ownerBtn.classList.toggle('active', groupEvalTargetMode === 'owner');
+
+    if (groupEvalTargetMode === 'owner' && currentGroupEvalRoleMode && KUME_DUTY_CODES.includes(currentGroupEvalDutyKey)) {
+        const hasOwner = currentGroupEvalMembers.some(m => m.roleMeta && m.roleMeta.code === currentGroupEvalDutyKey);
+        if (hasOwner) {
+            currentGroupEvalMembers.forEach(m => {
+                m.selected = !!(m.roleMeta && m.roleMeta.code === currentGroupEvalDutyKey);
+            });
+        }
+    }
+
+    syncGroupEvalDutyButtonLabels();
+    renderGroupEvalMembersList();
+    if (!options.skipSave) saveGroupEvalRatePrefs();
+}
+
 function setGroupEvalStar(val) {
-    document.getElementById('group-eval-star-val').value = val;
+    const starInput = document.getElementById('group-eval-star-val');
+    if (starInput) starInput.value = val;
     document.querySelectorAll('#group-eval-stars i').forEach(el => {
-        if (parseInt(el.getAttribute('data-val')) <= val) el.className = 'fas fa-star';
+        if (parseInt(el.getAttribute('data-val'), 10) <= val) el.className = 'fas fa-star';
         else el.className = 'far fa-star';
     });
 }
+
 function openGroupEvalModal(btn) {
     currentGroupBtn = btn;
-    const title = btn.closest('.group-card').querySelector('.group-title-input').value;
-    document.getElementById('group-eval-title').textContent = title;
-    setGroupEvalStar(0); document.getElementById('group-eval-xp').value = '10';
-    document.getElementById('group-eval-modal').style.display = 'flex';
+    currentGroupEvalRoleMode = null;
+    currentGroupEvalDutyKey = 'ALL';
+    const card = btn ? btn.closest('.group-card') : null;
+    if (!card) return;
+
+    const selectedClass = document.getElementById('class-filter')?.value || '';
+    const titleInput = card.querySelector('.group-title-input');
+    const title = titleInput ? titleInput.value : 'Küme';
+    const titleEl = document.getElementById('group-eval-title');
+    if (titleEl) titleEl.textContent = title;
+
+    currentGroupEvalMembers = extractGroupCardMembers(card, selectedClass);
+    currentGroupEvalMembers.forEach(m => { m.selected = true; });
+
+    clearGroupEvalPresetHighlights();
+    const customPanel = document.getElementById('group-eval-custom-panel');
+    const customBtn = document.getElementById('btn-group-eval-custom-toggle');
+    if (customPanel) customPanel.style.display = 'none';
+    if (customBtn) customBtn.classList.remove('active');
+
+    setGroupEvalStar(0);
+    const xpInput = document.getElementById('group-eval-xp');
+    const reasonInput = document.getElementById('group-eval-reason');
+    const obsCheck = document.getElementById('group-eval-add-obs');
+    const artmayanCheck = document.getElementById('group-eval-as-artmayan');
+    if (xpInput) {
+        xpInput.value = '10';
+        xpInput.placeholder = 'XP';
+        xpInput.oninput = () => {
+            currentGroupEvalRoleMode = null;
+            currentGroupEvalDutyKey = 'ALL';
+            clearGroupEvalPresetHighlights();
+            renderGroupEvalMembersList();
+        };
+    }
+    if (reasonInput) reasonInput.value = 'Küme Toplu Etkinlik Puanı';
+    if (obsCheck) obsCheck.checked = false;
+    if (artmayanCheck) artmayanCheck.checked = false;
+
+    loadGroupEvalRatePrefs();
+    renderGroupEvalMembersList();
+
+    const modal = document.getElementById('group-eval-modal');
+    if (modal) modal.style.display = 'flex';
 }
-function saveGroupEval() {
-    if (!currentGroupBtn) return;
-    const amtStr = document.getElementById('group-eval-xp').value;
-    const stars = parseInt(document.getElementById('group-eval-star-val').value);
-    const amount = parseInt(amtStr); if (isNaN(amount)) return alert("Geçerli bir XP girin.");
 
-    const names = Array.from(currentGroupBtn.closest('.group-card').querySelectorAll('li .student-name-text')).map(s => s.getAttribute('data-name'));
-    const reason = 'Küme Toplu Etkinlik Puanı' + (stars > 0 ? ` (${stars} Yıldız)` : '');
+function computeGroupEvalMemberDelta(member) {
+    const asArtmayan = !!document.getElementById('group-eval-as-artmayan')?.checked;
+    if (!member || !member.selected) {
+        return { active: false, deltaXp: 0, asArtmayan: false, isDutyOfficer: false };
+    }
 
-    names.forEach(name => {
-        const idx = studentData.findIndex(s => s.adSoyad === name);
-        if (idx !== -1) {
-            if (!studentData[idx].xp) studentData[idx].xp = 0;
-            studentData[idx].xp += amount;
-            if (!studentData[idx].xpLogs) studentData[idx].xpLogs = [];
-            studentData[idx].xpLogs.push({ reason: reason, amount: amount, date: new Date().toISOString() });
+    if (currentGroupEvalRoleMode === 'done' || currentGroupEvalRoleMode === 'fail') {
+        const isDone = currentGroupEvalRoleMode === 'done';
+        const dutyKey = currentGroupEvalDutyKey || 'ALL';
+        const rates = getEffectiveGroupEvalDutyRates(dutyKey);
+        const isDutyOfficer = (dutyKey === 'ALL')
+            ? !!(member.roleMeta && member.roleMeta.isOfficer)
+            : !!(member.roleMeta && member.roleMeta.code === dutyKey);
+        const deltaXp = isDone
+            ? (isDutyOfficer ? rates.officerDone : rates.memberDone)
+            : (isDutyOfficer ? rates.officerFail : rates.memberFail);
+        return {
+            active: true,
+            deltaXp,
+            asArtmayan: asArtmayan && deltaXp < 0,
+            isDutyOfficer
+        };
+    }
 
-            if (stars > 0) {
-                if (!studentData[idx].gozlemler) studentData[idx].gozlemler = [];
-                studentData[idx].gozlemler.unshift({ tarih: new Date().toLocaleString('tr-TR'), not: `Grup çalışmasında değerlendirildi: ${stars} Yıldız.` });
+    const amtRaw = String(document.getElementById('group-eval-xp')?.value ?? '').trim();
+    const amount = parseInt(amtRaw, 10);
+    if (isNaN(amount)) {
+        return { active: false, deltaXp: 0, asArtmayan: false, isDutyOfficer: false };
+    }
+    return {
+        active: true,
+        deltaXp: amount,
+        asArtmayan: asArtmayan && amount < 0,
+        isDutyOfficer: false
+    };
+}
+
+function renderGroupEvalMembersList() {
+    const listEl = document.getElementById('group-eval-members-list');
+    if (!listEl) return;
+    if (currentGroupEvalMembers.length === 0) {
+        listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted); padding:6px;">Bu kümede henüz öğrenci bulunmuyor.</div>';
+        return;
+    }
+
+    listEl.innerHTML = currentGroupEvalMembers.map((m, idx) => {
+        const badgeCls = m.roleMeta ? m.roleMeta.cls : 'kume-role-u';
+        const roleCode = m.roleMeta ? m.roleMeta.code : 'Ü';
+        const notInListWarn = m.studentIdx === -1 ? '<span style="color:#f59e0b; font-size:10px; font-weight:700;">(Liste dışı)</span>' : '';
+        const calc = computeGroupEvalMemberDelta(m);
+        let previewHtml = '';
+        if (calc.active && calc.deltaXp !== 0) {
+            if (calc.asArtmayan) {
+                previewHtml = `<span class="kume-row-xp-preview is-down">Artmayan +${Math.abs(calc.deltaXp)}</span>`;
+            } else {
+                const cls = calc.deltaXp > 0 ? 'is-up' : 'is-down';
+                previewHtml = `<span class="kume-row-xp-preview ${cls}">${m.currentXp} → ${m.currentXp + calc.deltaXp} XP</span>`;
             }
         }
-    });
+        return `
+            <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); cursor:pointer;">
+                <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                    <input type="checkbox" class="group-eval-member-cb" data-idx="${idx}" ${m.selected ? 'checked' : ''}
+                        onchange="toggleSingleGroupEvalMember(${idx}, this.checked)"
+                        style="width:16px; height:16px; accent-color:#8b5cf6; cursor:pointer; flex-shrink:0;">
+                    <span class="kume-role-badge ${badgeCls}" title="${_kumeEscAttr(m.role)}">${roleCode}</span>
+                    <span style="font-size:12.5px; font-weight:600; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        ${m.no ? _kumeEscHtml(m.no) + ' - ' : ''}${_kumeEscHtml(m.name)}
+                    </span>
+                    ${notInListWarn}
+                </div>
+                <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                    ${previewHtml}
+                    <span class="xp-badge" style="font-size:10px;">${m.currentXp} XP</span>
+                </div>
+            </label>
+        `;
+    }).join('');
+}
 
-    renderStudentTable();
-    document.querySelectorAll('.group-card li').forEach(li => {
-        const nameSpan = li.querySelector('.student-name-text');
-        if (nameSpan) { const student = studentData.find(s => s.adSoyad === nameSpan.getAttribute('data-name')); if (student) li.querySelector('.xp-badge').textContent = (student.xp || 0) + ' XP'; }
+function toggleSingleGroupEvalMember(idx, checked) {
+    if (currentGroupEvalMembers[idx]) {
+        currentGroupEvalMembers[idx].selected = !!checked;
+        renderGroupEvalMembersList();
+    }
+}
+
+function toggleGroupEvalMembers(mode) {
+    currentGroupEvalMembers.forEach(m => {
+        if (mode === 'all') m.selected = true;
+        else if (mode === 'none') m.selected = false;
+        else if (mode === 'officers') m.selected = !!(m.roleMeta && m.roleMeta.isOfficer);
+        else if (['PK', 'VA', 'AR', 'HI', 'Ü'].includes(mode)) {
+            m.selected = !!(m.roleMeta && m.roleMeta.code === mode);
+        }
     });
-    saveData(); document.getElementById('group-eval-modal').style.display = 'none';
-    alert(`Kümeye ${amount} XP ve ${stars} yıldız başarıyla eklendi.`);
+    renderGroupEvalMembersList();
+}
+
+function setGroupEvalPreset(amount, reason, btnEl = null) {
+    currentGroupEvalRoleMode = null;
+    currentGroupEvalDutyKey = 'ALL';
+    clearGroupEvalPresetHighlights();
+    if (btnEl && btnEl.classList) btnEl.classList.add('active');
+
+    const xpInput = document.getElementById('group-eval-xp');
+    const reasonInput = document.getElementById('group-eval-reason');
+    if (xpInput) {
+        xpInput.value = String(amount);
+        xpInput.placeholder = 'XP';
+    }
+    if (reasonInput) reasonInput.value = reason || 'Küme Değerlendirmesi';
+    renderGroupEvalMembersList();
+}
+
+function applyGroupEvalDutyPreset(dutyKey, state, btnEl = null) {
+    const resolvedKey = KUME_DUTY_PRESETS[dutyKey] ? dutyKey : 'ALL';
+    const resolvedState = (state === 'done' || state === 'fail') ? state : 'done';
+    const preset = KUME_DUTY_PRESETS[resolvedKey];
+
+    currentGroupEvalDutyKey = resolvedKey;
+    currentGroupEvalRoleMode = resolvedState;
+
+    clearGroupEvalPresetHighlights();
+    const targetBtn = btnEl || (typeof document.querySelector === 'function'
+        ? document.querySelector(`#group-eval-quick-box [data-duty-btn="${resolvedKey}:${resolvedState}"]`)
+        : null);
+    if (targetBtn && targetBtn.classList) targetBtn.classList.add('active');
+
+    if (groupEvalTargetMode === 'owner' && resolvedKey !== 'ALL') {
+        const owners = currentGroupEvalMembers.filter(m => m.roleMeta && m.roleMeta.code === resolvedKey);
+        if (owners.length > 0) {
+            currentGroupEvalMembers.forEach(m => {
+                m.selected = !!(m.roleMeta && m.roleMeta.code === resolvedKey);
+            });
+        } else if (typeof alert === 'function') {
+            alert(`Bu kümede "${preset.label}" rolünde öğrenci bulunamadı. Seçili üyeler korundu.`);
+        }
+    } else if (!currentGroupEvalMembers.some(m => m.selected)) {
+        currentGroupEvalMembers.forEach(m => { m.selected = true; });
+    }
+
+    const reasonInput = document.getElementById('group-eval-reason');
+    if (reasonInput) {
+        reasonInput.value = resolvedState === 'done' ? preset.doneReason : preset.failReason;
+    }
+    const xpInput = document.getElementById('group-eval-xp');
+    if (xpInput) xpInput.value = '';
+
+    syncGroupEvalDutyButtonLabels();
+    renderGroupEvalMembersList();
+}
+
+function applyGroupEvalRolePreset(state) {
+    applyGroupEvalDutyPreset('ALL', state, null);
+}
+
+function saveGroupEval() {
+    if (!currentGroupBtn) return;
+    const card = currentGroupBtn.closest('.group-card');
+    const title = (card?.querySelector('.group-title-input')?.value || '').trim() || 'Küme';
+    const stars = parseInt(document.getElementById('group-eval-star-val')?.value || '0', 10) || 0;
+    const addObs = !!document.getElementById('group-eval-add-obs')?.checked;
+    const asArtmayan = !!document.getElementById('group-eval-as-artmayan')?.checked;
+    const customReason = (document.getElementById('group-eval-reason')?.value || '').trim();
+
+    const selectedMembers = currentGroupEvalMembers.filter(m => m.selected);
+    if (selectedMembers.length === 0) {
+        return alert('Lütfen puan uygulanacak en az bir öğrenci seçin.');
+    }
+
+    const changes = [];
+    if (currentGroupEvalRoleMode === 'done' || currentGroupEvalRoleMode === 'fail') {
+        const isDone = currentGroupEvalRoleMode === 'done';
+        const preset = KUME_DUTY_PRESETS[currentGroupEvalDutyKey] || KUME_DUTY_PRESETS.ALL;
+        const fallbackReason = isDone ? preset.doneReason : preset.failReason;
+
+        selectedMembers.forEach(m => {
+            const calc = computeGroupEvalMemberDelta(m);
+            const deltaXp = calc.deltaXp;
+            const roleTag = m.roleMeta ? m.roleMeta.code : 'Ü';
+            const reasonPrefix = customReason || fallbackReason;
+            const fullReason = `${reasonPrefix} [${roleTag}] (${title})${stars > 0 ? ` (${stars} Yıldız)` : ''}`;
+            const obsText = stars > 0
+                ? `Grup çalışmasında değerlendirildi (${title}): ${stars} Yıldız · ${deltaXp > 0 ? '+' : ''}${deltaXp} XP (${reasonPrefix}).`
+                : '';
+            changes.push({
+                studentIdx: m.studentIdx,
+                no: m.no,
+                name: m.name,
+                deltaXp,
+                asArtmayan: asArtmayan && deltaXp < 0,
+                reason: fullReason,
+                obsText
+            });
+        });
+    } else {
+        const amtStr = document.getElementById('group-eval-xp')?.value;
+        const amount = parseInt(amtStr, 10);
+        if (isNaN(amount)) return alert('Geçerli bir XP girin.');
+        const baseReason = customReason || 'Küme Toplu Etkinlik Puanı';
+        const fullReason = `${baseReason} (${title})${stars > 0 ? ` (${stars} Yıldız)` : ''}`;
+
+        selectedMembers.forEach(m => {
+            const obsText = stars > 0
+                ? `Grup çalışmasında değerlendirildi (${title}): ${stars} Yıldız${amount !== 0 ? ` · ${amount > 0 ? '+' : ''}${amount} XP` : ''}.`
+                : '';
+            changes.push({
+                studentIdx: m.studentIdx,
+                no: m.no,
+                name: m.name,
+                deltaXp: amount,
+                asArtmayan: asArtmayan && amount < 0,
+                reason: fullReason,
+                obsText
+            });
+        });
+    }
+
+    const res = applyXpMutationsBatch(changes, {
+        addObservation: addObs,
+        clusterUpdates: [{ title, deltaStars: stars > 0 ? stars : 0, deltaEval: 1, deltaFullBonus: 0 }]
+    });
+    const modal = document.getElementById('group-eval-modal');
+    if (modal) modal.style.display = 'none';
+
+    if (res.appliedCount > 0) {
+        const netXp = res.totalPos + res.totalNeg;
+        const detail = res.totalArtmayan > 0
+            ? `${customReason || 'Küme Değerlendirmesi'} · Artmayan +${res.totalArtmayan}`
+            : (customReason || 'Küme Değerlendirmesi');
+        showKumeXpToast(`${title} (${res.appliedCount} Öğrenci)`, netXp, detail);
+    } else {
+        alert('Seçilen öğrenciler ana öğrenci listesinde bulunamadığı için XP işlenemedi.');
+    }
 }
 
 let currentObsStudentIndex = -1;
@@ -2521,6 +3701,839 @@ function applyKumeExcelToSystem() {
 }
 
 
+// ============================================================================
+// ⚡ SINIF GENELİ TOPLU KÜME PUANLAMA & GÖREV KONTROLÜ MODÜLÜ (FAZ 2)
+// ============================================================================
+
+let kumeBulkActiveMode = 'task'; // 'task' | 'rubric'
+let kumeBulkQuickActionMode = 'done'; // 'done' | 'fail' | 'exempt'
+let kumeBulkRubricRoleRule = false;
+let kumeBulkClusters = [];
+
+function saveKumeBulkPrefs() {
+    const readVal = (id, def) => {
+        const el = document.getElementById(id);
+        return el ? el.value : def;
+    };
+    const safeInt = (v, def) => {
+        const p = parseInt(v, 10);
+        return isNaN(p) ? def : p;
+    };
+    const teamCb = document.getElementById('bulk-xp-team-bonus-enabled');
+    const existing = readKumeLocalJson(getKumePrefsStorageKey(), {});
+    const base = (existing && typeof existing === 'object') ? existing : {};
+    const prefs = Object.assign({}, base, {
+        officerDone: safeInt(readVal('bulk-xp-officer-done', 5), 5),
+        memberDone: safeInt(readVal('bulk-xp-member-done', 2), 2),
+        officerFail: safeInt(readVal('bulk-xp-officer-fail', -2), -2),
+        memberFail: safeInt(readVal('bulk-xp-member-fail', -1), -1),
+        teamBonusEnabled: teamCb ? !!teamCb.checked : true,
+        teamBonusVal: Math.max(0, safeInt(readVal('bulk-xp-team-bonus-val', 3), 3)),
+        reasonSelectVal: readVal('kume-bulk-task-reason-select', 'Küme Görevi Kontrolü'),
+        reasonCustomText: readVal('kume-bulk-task-reason-custom', '')
+    });
+    writeKumeLocalJson(getKumePrefsStorageKey(), prefs);
+}
+
+function loadKumeBulkPrefs() {
+    const prefs = readKumeLocalJson(getKumePrefsStorageKey(), null);
+    if (!prefs || typeof prefs !== 'object') return;
+    const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el && v !== undefined && v !== null) el.value = String(v);
+    };
+    setVal('bulk-xp-officer-done', prefs.officerDone);
+    setVal('bulk-xp-member-done', prefs.memberDone);
+    setVal('bulk-xp-officer-fail', prefs.officerFail);
+    setVal('bulk-xp-member-fail', prefs.memberFail);
+    setVal('bulk-xp-team-bonus-val', prefs.teamBonusVal);
+    const teamCb = document.getElementById('bulk-xp-team-bonus-enabled');
+    if (teamCb && typeof prefs.teamBonusEnabled === 'boolean') teamCb.checked = prefs.teamBonusEnabled;
+    if (prefs.reasonSelectVal) {
+        setVal('kume-bulk-task-reason-select', prefs.reasonSelectVal);
+        setVal('kume-bulk-task-reason-custom', prefs.reasonCustomText || '');
+        const customInput = document.getElementById('kume-bulk-task-reason-custom');
+        if (customInput) customInput.style.display = (prefs.reasonSelectVal === 'custom') ? 'block' : 'none';
+    }
+}
+
+function renderKumeBulkHistoryBanner(selectedClass) {
+    const banner = document.getElementById('kume-bulk-history-banner');
+    const undoBtn = document.getElementById('btn-kume-bulk-undo');
+    const stack = getKumeBulkUndoStack();
+
+    if (undoBtn) {
+        if (stack.length > 0) {
+            undoBtn.style.display = 'inline-flex';
+            undoBtn.innerHTML = `<i class="fas fa-undo"></i> Son İşlemi Geri Al (${stack.length})`;
+        } else {
+            undoBtn.style.display = 'none';
+        }
+    }
+
+    if (!banner) return;
+    if (stack.length === 0) {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+        return;
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const sameClassSnap = stack.find(s => s && s.className === selectedClass) || stack[0];
+    const isSameClass = sameClassSnap && sameClassSnap.className === selectedClass;
+    const isToday = sameClassSnap && typeof sameClassSnap.batchIso === 'string' && sameClassSnap.batchIso.slice(0, 10) === todayIso;
+
+    let timeText = '';
+    try {
+        timeText = new Date(sameClassSnap.batchIso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+        timeText = sameClassSnap.obsDateStr || '';
+    }
+
+    const count = Array.isArray(sameClassSnap.entries) ? sameClassSnap.entries.length : 0;
+    if (isSameClass && isToday) {
+        banner.className = 'kume-bulk-history-banner';
+        banner.style.display = 'flex';
+        banner.innerHTML = `
+            <div>
+                <strong>⚠️ Çift Puanlama Uyarısı:</strong>
+                <span><strong>${_kumeEscHtml(selectedClass)}</strong> için bugün <strong>${_kumeEscHtml(timeText)}</strong> saatinde toplu puanlama yapılmış (${count} öğrenci).</span>
+            </div>
+            <button type="button" class="btn" onclick="undoLastKumeBulkXP()" style="background:#fff1f2; color:#be123c; border:1px solid #fda4af; padding:4px 10px; font-size:11.5px; font-weight:700;">
+                <i class="fas fa-undo"></i> Geri Al
+            </button>
+        `;
+    } else {
+        banner.className = 'kume-bulk-history-banner is-info';
+        banner.style.display = 'flex';
+        banner.innerHTML = `
+            <div>
+                <i class="fas fa-history" style="color:#2563eb;"></i>
+                <span>Son kayıtlı işlem: <strong>${_kumeEscHtml(sameClassSnap.className || 'Genel')}</strong> (${count} öğrenci · ${_kumeEscHtml(timeText)})</span>
+            </div>
+            <button type="button" class="btn" onclick="undoLastKumeBulkXP()" style="background:#fff1f2; color:#be123c; border:1px solid #fda4af; padding:4px 10px; font-size:11.5px; font-weight:700;">
+                <i class="fas fa-undo"></i> Son İşlemi Geri Al (${stack.length})
+            </button>
+        `;
+    }
+}
+
+function openKumeBulkXPModal() {
+    const classFilter = document.getElementById('class-filter');
+    let selectedClass = classFilter ? classFilter.value : '';
+
+    if (!selectedClass && classFilter && classFilter.options.length > 1) {
+        for (let i = 0; i < classFilter.options.length; i++) {
+            if (classFilter.options[i].value) {
+                classFilter.selectedIndex = i;
+                selectedClass = classFilter.options[i].value;
+                if (typeof loadClassGroups === 'function') loadClassGroups(selectedClass);
+                break;
+            }
+        }
+    }
+
+    if (!selectedClass) {
+        alert('Lütfen önce işlem yapılacak sınıfı seçiniz veya sisteme öğrenci yükleyiniz!');
+        if (classFilter) classFilter.focus();
+        return;
+    }
+
+    const container = document.getElementById('groups-container');
+    const cards = container ? Array.from(container.querySelectorAll('.group-card')) : [];
+    if (cards.length === 0) {
+        alert('Bu sınıfta henüz küme oluşturulmamış! Önce "Otomatik Grupla" veya "Manuel Küme Ekle" ile küme oluşturunuz.');
+        return;
+    }
+
+    kumeBulkClusters = cards.map((card, cIdx) => {
+        const titleInput = card.querySelector('.group-title-input');
+        const title = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : `${cIdx + 1}. Küme`;
+        const members = extractGroupCardMembers(card, selectedClass);
+        return { idx: cIdx, title, members };
+    });
+
+    const totalMembers = kumeBulkClusters.reduce((sum, c) => sum + c.members.length, 0);
+    if (totalMembers === 0) {
+        alert('Kümelerde puanlanacak öğrenci bulunamadı. Lütfen önce kümelere öğrenci ekleyiniz.');
+        return;
+    }
+
+    const classBadge = document.getElementById('kume-bulk-class-badge');
+    if (classBadge) classBadge.textContent = selectedClass;
+
+    const addObsCb = document.getElementById('kume-bulk-add-obs');
+    if (addObsCb) addObsCb.checked = false;
+    const artmayanCb = document.getElementById('kume-bulk-as-artmayan');
+    if (artmayanCb) artmayanCb.checked = false;
+
+    loadKumeBulkPrefs();
+    renderKumeBulkHistoryBanner(selectedClass);
+
+    kumeBulkRubricRoleRule = false;
+    setKumeBulkQuickActionMode('done');
+    kumeBulkActiveMode = 'task';
+    switchKumeBulkMode('task');
+
+    const modal = document.getElementById('kume-bulk-xp-modal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeKumeBulkXPModal() {
+    const modal = document.getElementById('kume-bulk-xp-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+function switchKumeBulkMode(mode) {
+    kumeBulkActiveMode = (mode === 'rubric') ? 'rubric' : 'task';
+
+    const tabTask = document.getElementById('kume-bulk-tab-task');
+    const tabRubric = document.getElementById('kume-bulk-tab-rubric');
+    const panelTask = document.getElementById('kume-bulk-task-controls');
+    const panelRubric = document.getElementById('kume-bulk-rubric-controls');
+
+    if (tabTask) tabTask.classList.toggle('active', kumeBulkActiveMode === 'task');
+    if (tabRubric) tabRubric.classList.toggle('active', kumeBulkActiveMode === 'rubric');
+    if (panelTask) panelTask.style.display = kumeBulkActiveMode === 'task' ? 'block' : 'none';
+    if (panelRubric) panelRubric.style.display = kumeBulkActiveMode === 'rubric' ? 'block' : 'none';
+
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function setKumeBulkQuickActionMode(mode) {
+    kumeBulkQuickActionMode = (mode === 'fail' || mode === 'exempt') ? mode : 'done';
+    ['done', 'fail', 'exempt'].forEach(m => {
+        const btn = document.getElementById(`kume-quick-mode-${m}`);
+        if (btn) btn.classList.toggle('active', m === kumeBulkQuickActionMode);
+    });
+    const icon = kumeBulkQuickActionMode === 'done' ? '✓' : (kumeBulkQuickActionMode === 'fail' ? '✗' : '🚫');
+    document.querySelectorAll('.kume-quick-dir-badge').forEach(span => {
+        span.textContent = icon;
+    });
+}
+
+function applyRoleKumeBulkQuickAction(roleCode) {
+    setRoleKumeBulkTaskState(roleCode, kumeBulkQuickActionMode);
+}
+
+function onKumeBulkReasonSelectChange(val) {
+    const customInput = document.getElementById('kume-bulk-task-reason-custom');
+    if (customInput) {
+        customInput.style.display = (val === 'custom') ? 'block' : 'none';
+        if (val === 'custom') customInput.focus();
+    }
+    saveKumeBulkPrefs();
+}
+
+function getKumeBulkTaskReason() {
+    const sel = document.getElementById('kume-bulk-task-reason-select');
+    const customInput = document.getElementById('kume-bulk-task-reason-custom');
+    if (!sel) return 'Küme Görevi Kontrolü';
+    if (sel.value === 'custom') {
+        return (customInput && customInput.value.trim()) ? customInput.value.trim() : 'Küme Görevi Kontrolü';
+    }
+    return sel.value || 'Küme Görevi Kontrolü';
+}
+
+function getKumeBulkTaskRates() {
+    const readInt = (id, def) => {
+        const el = document.getElementById(id);
+        if (!el) return def;
+        const parsed = parseInt(el.value, 10);
+        return isNaN(parsed) ? def : parsed;
+    };
+    const bonusCb = document.getElementById('bulk-xp-team-bonus-enabled');
+    const teamBonusEnabled = bonusCb ? !!bonusCb.checked : true;
+    const teamBonusVal = Math.max(0, readInt('bulk-xp-team-bonus-val', 3));
+    return {
+        officerDone: readInt('bulk-xp-officer-done', 5),
+        memberDone: readInt('bulk-xp-member-done', 2),
+        officerFail: readInt('bulk-xp-officer-fail', -2),
+        memberFail: readInt('bulk-xp-member-fail', -1),
+        teamBonusEnabled,
+        teamBonusVal
+    };
+}
+
+function computeClusterTeamBonusInfo(cluster, rates) {
+    const members = Array.isArray(cluster?.members) ? cluster.members : [];
+    const eligible = members.filter(m => m.taskState !== 'exempt');
+    const scoredActive = eligible.filter(m => m.studentIdx !== -1);
+    const isFullTeam = !!(
+        rates &&
+        rates.teamBonusEnabled &&
+        rates.teamBonusVal > 0 &&
+        scoredActive.length >= 2 &&
+        eligible.length > 0 &&
+        eligible.every(m => m.taskState === 'done')
+    );
+    return {
+        isFullTeam,
+        bonusPerMember: isFullTeam ? rates.teamBonusVal : 0,
+        activeCount: scoredActive.length,
+        exemptCount: members.length - eligible.length
+    };
+}
+
+function computeKumeRowPreview(member, bonusInfo, rates, rubricState) {
+    const cur = parseInt(member.currentXp, 10) || 0;
+    if (kumeBulkActiveMode === 'task') {
+        if (member.taskState === 'exempt') {
+            return { html: '<span class="kume-row-xp-preview is-exempt">Muaf (0 XP)</span>' };
+        }
+        if (member.taskState === 'neutral') {
+            return { html: '' };
+        }
+        const isOfficer = !!(member.roleMeta && member.roleMeta.isOfficer);
+        let delta = 0;
+        if (member.taskState === 'done') {
+            delta = (isOfficer ? rates.officerDone : rates.memberDone) + (bonusInfo.isFullTeam ? bonusInfo.bonusPerMember : 0);
+        } else if (member.taskState === 'fail') {
+            delta = isOfficer ? rates.officerFail : rates.memberFail;
+        }
+        if (delta === 0) return { html: '' };
+        const cls = delta > 0 ? 'is-up' : 'is-down';
+        return { html: `<span class="kume-row-xp-preview ${cls}">${cur} → ${cur + delta} XP</span>` };
+    } else {
+        if (!member.selected) return { html: '' };
+        const isOfficer = !!(member.roleMeta && member.roleMeta.isOfficer);
+        const delta = rubricState.roleRule ? (isOfficer ? -2 : -1) : rubricState.amount;
+        if (!delta) return { html: '' };
+        if (rubricState.asArtmayan && delta < 0) {
+            return { html: `<span class="kume-row-xp-preview is-down">Artmayan +${Math.abs(delta)}</span>` };
+        }
+        const cls = delta > 0 ? 'is-up' : 'is-down';
+        return { html: `<span class="kume-row-xp-preview ${cls}">${cur} → ${cur + delta} XP</span>` };
+    }
+}
+
+function renderKumeBulkGrid() {
+    const grid = document.getElementById('kume-bulk-cards-grid');
+    if (!grid) return;
+
+    if (kumeBulkClusters.length === 0) {
+        grid.innerHTML = '<div style="padding:20px; text-align:center; color:var(--text-muted);">Küme bulunamadı.</div>';
+        return;
+    }
+
+    const rates = getKumeBulkTaskRates();
+    const rubricState = {
+        roleRule: kumeBulkRubricRoleRule,
+        amount: parseInt(document.getElementById('kume-bulk-rubric-amount')?.value || '0', 10) || 0,
+        asArtmayan: !!document.getElementById('kume-bulk-as-artmayan')?.checked
+    };
+
+    grid.innerHTML = kumeBulkClusters.map((cluster, cIdx) => {
+        const codeLabel = `K-${String(cIdx + 1).padStart(2, '0')}`;
+        const bonusInfo = computeClusterTeamBonusInfo(cluster, rates);
+        let headerRightHtml = '';
+        let teamBadgeHtml = '';
+
+        if (kumeBulkActiveMode === 'task') {
+            if (bonusInfo.isFullTeam) {
+                teamBadgeHtml = `<span class="kume-team-bonus-badge" title="Tüm aktif üyeler yaptı — herkese +${bonusInfo.bonusPerMember} XP & kümeye ⭐ 1">🏆 Tam Küme +${bonusInfo.bonusPerMember}!</span>`;
+            }
+            headerRightHtml = `
+                <div class="kume-bulk-chip-row">
+                    <button type="button" class="kume-quick-chip chip-green" style="padding:3px 7px; font-size:10.5px;" onclick="setClusterKumeBulkTaskState(${cIdx}, 'done')" title="Bu kümedeki herkesi Yaptı işaretle">Küme ✓</button>
+                    <button type="button" class="kume-quick-chip" style="padding:3px 7px; font-size:10.5px; background:rgba(239,68,68,0.12); color:#dc2626; border:1px solid rgba(239,68,68,0.35);" onclick="setClusterKumeBulkTaskState(${cIdx}, 'fail')" title="Bu kümedeki herkesi Yapmadı işaretle">Küme ✗</button>
+                    <button type="button" class="kume-quick-chip chip-blue" style="padding:3px 7px; font-size:10.5px;" onclick="setClusterKumeBulkTaskState(${cIdx}, 'officers-done')" title="Bu kümedeki görevlileri Yaptı işaretle">Görevli ✓</button>
+                    <button type="button" class="kume-quick-chip" style="padding:3px 7px; font-size:10.5px;" onclick="setClusterKumeBulkTaskState(${cIdx}, 'neutral')" title="Bu kümeyi sıfırla">Sıfırla</button>
+                </div>
+            `;
+        } else {
+            const selectedInCluster = cluster.members.filter(m => m.selected).length;
+            const allSelected = cluster.members.length > 0 && selectedInCluster === cluster.members.length;
+            headerRightHtml = `
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; cursor:pointer; color:var(--secondary);">
+                    <input type="checkbox" ${allSelected ? 'checked' : ''} onchange="toggleClusterKumeBulkSelection(${cIdx}, this.checked)" style="width:15px; height:15px; accent-color:#4f46e5; cursor:pointer;">
+                    <span>Tümü (${selectedInCluster}/${cluster.members.length})</span>
+                </label>
+            `;
+        }
+
+        const rowsHtml = cluster.members.map((m, mIdx) => {
+            const badgeCls = m.roleMeta ? m.roleMeta.cls : 'kume-role-u';
+            const roleCode = m.roleMeta ? m.roleMeta.code : 'Ü';
+            const notFoundBadge = m.studentIdx === -1 ? '<span style="color:#f59e0b; font-size:10px; font-weight:700;">(Liste dışı)</span>' : '';
+            const safeName = _kumeEscHtml(m.name);
+            const safeNo = m.no ? _kumeEscHtml(m.no) + ' - ' : '';
+            const preview = computeKumeRowPreview(m, bonusInfo, rates, rubricState);
+
+            if (kumeBulkActiveMode === 'task') {
+                const stateCls = m.taskState === 'done'
+                    ? 'state-done'
+                    : (m.taskState === 'fail' ? 'state-fail' : (m.taskState === 'exempt' ? 'state-exempt' : ''));
+                return `
+                    <div class="kume-bulk-student-row ${stateCls}">
+                        <div style="display:flex; align-items:center; gap:7px; min-width:0; flex:1;">
+                            <span class="kume-role-badge ${badgeCls}" title="${_kumeEscAttr(m.role)}">${roleCode}</span>
+                            <div style="min-width:0;">
+                                <div style="font-size:12px; font-weight:600; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${safeNo}${safeName}">
+                                    ${safeNo}${safeName} ${notFoundBadge}
+                                </div>
+                                <div style="font-size:10px; color:var(--text-muted); display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                                    <span>${_kumeEscHtml(m.role)} · <strong>${m.currentXp} XP</strong></span>
+                                    ${preview.html}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="task-state-group">
+                            <button type="button" class="task-state-btn done ${m.taskState === 'done' ? 'active' : ''}" onclick="setStudentKumeBulkTaskState(${cIdx}, ${mIdx}, 'done')" title="Görevini Yaptı">✓</button>
+                            <button type="button" class="task-state-btn neutral ${m.taskState === 'neutral' ? 'active' : ''}" onclick="setStudentKumeBulkTaskState(${cIdx}, ${mIdx}, 'neutral')" title="İşlem Yok (Nötr)">—</button>
+                            <button type="button" class="task-state-btn fail ${m.taskState === 'fail' ? 'active' : ''}" onclick="setStudentKumeBulkTaskState(${cIdx}, ${mIdx}, 'fail')" title="Görevini Yapmadı">✗</button>
+                            <button type="button" class="task-state-btn exempt ${m.taskState === 'exempt' ? 'active' : ''}" onclick="setStudentKumeBulkTaskState(${cIdx}, ${mIdx}, 'exempt')" title="Muaf / İzinli (0 XP, tam küme bonusunu engellemez)">🚫</button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const selCls = m.selected ? 'state-selected' : '';
+                return `
+                    <label class="kume-bulk-student-row ${selCls}" style="cursor:pointer;">
+                        <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                            <input type="checkbox" ${m.selected ? 'checked' : ''} onchange="toggleStudentKumeBulkSelection(${cIdx}, ${mIdx}, this.checked)" style="width:16px; height:16px; accent-color:#4f46e5; cursor:pointer; flex-shrink:0;">
+                            <span class="kume-role-badge ${badgeCls}" title="${_kumeEscAttr(m.role)}">${roleCode}</span>
+                            <div style="min-width:0;">
+                                <div style="font-size:12px; font-weight:600; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                    ${safeNo}${safeName} ${notFoundBadge}
+                                </div>
+                                <div style="font-size:10px; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
+                                    <span>${_kumeEscHtml(m.role)}</span>
+                                    ${preview.html}
+                                </div>
+                            </div>
+                        </div>
+                        <span class="xp-badge" style="font-size:10px; flex-shrink:0;">${m.currentXp} XP</span>
+                    </label>
+                `;
+            }
+        }).join('');
+
+        return `
+            <div class="kume-bulk-card">
+                <div class="kume-bulk-card-header">
+                    <div style="display:flex; align-items:center; gap:7px; min-width:0; flex-wrap:wrap;">
+                        <span style="background:var(--primary, #1e293b); color:#fff; font-size:10.5px; font-weight:800; padding:3px 7px; border-radius:6px;">${codeLabel}</span>
+                        <strong style="font-size:13.5px; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_kumeEscHtml(cluster.title)}</strong>
+                        ${teamBadgeHtml}
+                    </div>
+                    ${headerRightHtml}
+                </div>
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    ${rowsHtml || '<div style="font-size:11.5px; color:var(--text-muted); padding:6px;">Öğrenci yok.</div>'}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function setStudentKumeBulkTaskState(cIdx, mIdx, state) {
+    const member = kumeBulkClusters[cIdx]?.members?.[mIdx];
+    if (!member) return;
+    member.taskState = state;
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function setClusterKumeBulkTaskState(cIdx, action) {
+    const cluster = kumeBulkClusters[cIdx];
+    if (!cluster) return;
+    cluster.members.forEach(m => {
+        if (action === 'done') m.taskState = 'done';
+        else if (action === 'fail') m.taskState = 'fail';
+        else if (action === 'exempt') m.taskState = 'exempt';
+        else if (action === 'neutral') m.taskState = 'neutral';
+        else if (action === 'officers-done' && m.roleMeta && m.roleMeta.isOfficer) m.taskState = 'done';
+    });
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function setAllKumeBulkTaskState(state) {
+    kumeBulkClusters.forEach(c => c.members.forEach(m => { m.taskState = state; }));
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function setRoleKumeBulkTaskState(roleCode, state) {
+    kumeBulkClusters.forEach(c => {
+        c.members.forEach(m => {
+            if (!m.roleMeta) return;
+            if (roleCode === 'officers' && m.roleMeta.isOfficer) m.taskState = state;
+            else if (m.roleMeta.code === roleCode) m.taskState = state;
+        });
+    });
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function toggleStudentKumeBulkSelection(cIdx, mIdx, checked) {
+    const member = kumeBulkClusters[cIdx]?.members?.[mIdx];
+    if (!member) return;
+    member.selected = !!checked;
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function toggleClusterKumeBulkSelection(cIdx, checked) {
+    const cluster = kumeBulkClusters[cIdx];
+    if (!cluster) return;
+    cluster.members.forEach(m => { m.selected = !!checked; });
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function selectKumeBulkRubricTargets(filter) {
+    kumeBulkClusters.forEach(c => {
+        c.members.forEach(m => {
+            if (filter === 'all') m.selected = true;
+            else if (filter === 'none') m.selected = false;
+            else if (filter === 'officers') m.selected = !!(m.roleMeta && m.roleMeta.isOfficer);
+            else if (m.roleMeta) m.selected = (m.roleMeta.code === filter);
+        });
+    });
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function selectKumeBulkRubricPreset(btn, amount, reason) {
+    kumeBulkRubricRoleRule = false;
+    document.querySelectorAll('#kume-bulk-rubric-controls .kume-rubric-btn').forEach(b => b.classList.remove('selected'));
+    if (btn) btn.classList.add('selected');
+    const amtEl = document.getElementById('kume-bulk-rubric-amount');
+    const reasonEl = document.getElementById('kume-bulk-rubric-reason');
+    if (amtEl) {
+        amtEl.placeholder = '±XP';
+        amtEl.value = String(amount);
+    }
+    if (reasonEl) reasonEl.value = reason || '';
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function selectKumeBulkRubricRoleRule(btn) {
+    kumeBulkRubricRoleRule = true;
+    document.querySelectorAll('#kume-bulk-rubric-controls .kume-rubric-btn').forEach(b => b.classList.remove('selected'));
+    if (btn) btn.classList.add('selected');
+    const amtEl = document.getElementById('kume-bulk-rubric-amount');
+    const reasonEl = document.getElementById('kume-bulk-rubric-reason');
+    if (amtEl) {
+        amtEl.value = '';
+        amtEl.placeholder = '-2 / -1';
+    }
+    if (reasonEl) reasonEl.value = 'Küme Kuralı İhlali';
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function onKumeBulkRubricAmountInput() {
+    kumeBulkRubricRoleRule = false;
+    document.querySelectorAll('#kume-bulk-rubric-controls .kume-rubric-btn').forEach(b => b.classList.remove('selected'));
+    const amtEl = document.getElementById('kume-bulk-rubric-amount');
+    if (amtEl) amtEl.placeholder = '±XP';
+    renderKumeBulkGrid();
+    updateKumeBulkSummary();
+}
+
+function buildKumeBulkPendingChanges() {
+    const changes = [];
+    const clusterUpdates = [];
+    let fullTeamCount = 0;
+
+    if (kumeBulkActiveMode === 'task') {
+        const rates = getKumeBulkTaskRates();
+        const baseReason = getKumeBulkTaskReason();
+        kumeBulkClusters.forEach(cluster => {
+            const bonusInfo = computeClusterTeamBonusInfo(cluster, rates);
+            let clusterAppliedDoneOrFail = 0;
+            if (bonusInfo.isFullTeam) fullTeamCount++;
+
+            cluster.members.forEach(m => {
+                if (m.taskState === 'neutral' || m.taskState === 'exempt') return;
+                const isOfficer = !!(m.roleMeta && m.roleMeta.isOfficer);
+                const roleTag = m.roleMeta ? m.roleMeta.code : 'Ü';
+                let deltaXp = 0;
+                let statusLabel = '';
+                if (m.taskState === 'done') {
+                    const baseAmt = isOfficer ? rates.officerDone : rates.memberDone;
+                    const bonusAmt = bonusInfo.isFullTeam ? bonusInfo.bonusPerMember : 0;
+                    deltaXp = baseAmt + bonusAmt;
+                    statusLabel = isOfficer ? 'Görevini Yaptı' : 'Göreve Uyum Sağladı';
+                    if (bonusAmt > 0) statusLabel += ` + Tam Küme Bonusu (+${bonusAmt})`;
+                } else if (m.taskState === 'fail') {
+                    deltaXp = isOfficer ? rates.officerFail : rates.memberFail;
+                    statusLabel = isOfficer ? 'Görevini Yapmadı' : 'Göreve Uymadı';
+                }
+                if (deltaXp !== 0) {
+                    changes.push({
+                        studentIdx: m.studentIdx,
+                        no: m.no,
+                        name: m.name,
+                        deltaXp,
+                        asArtmayan: false,
+                        reason: `${baseReason} [${roleTag}]: ${statusLabel} (${cluster.title})`
+                    });
+                    if (m.studentIdx !== -1) clusterAppliedDoneOrFail++;
+                }
+            });
+
+            if (clusterAppliedDoneOrFail > 0) {
+                clusterUpdates.push({
+                    title: cluster.title,
+                    deltaStars: bonusInfo.isFullTeam ? 1 : 0,
+                    deltaEval: 1,
+                    deltaFullBonus: bonusInfo.isFullTeam ? 1 : 0
+                });
+            }
+        });
+    } else {
+        const amt = parseInt(document.getElementById('kume-bulk-rubric-amount')?.value || '0', 10) || 0;
+        const asArtmayan = !!document.getElementById('kume-bulk-as-artmayan')?.checked;
+        const baseReason = (document.getElementById('kume-bulk-rubric-reason')?.value || '').trim() || 'Küme Toplu Rubrik';
+
+        kumeBulkClusters.forEach(cluster => {
+            let clusterScored = 0;
+            cluster.members.forEach(m => {
+                if (!m.selected) return;
+                const isOfficer = !!(m.roleMeta && m.roleMeta.isOfficer);
+                const deltaXp = kumeBulkRubricRoleRule ? (isOfficer ? -2 : -1) : amt;
+                if (deltaXp === 0) return;
+
+                const roleTag = m.roleMeta ? m.roleMeta.code : 'Ü';
+                changes.push({
+                    studentIdx: m.studentIdx,
+                    no: m.no,
+                    name: m.name,
+                    deltaXp,
+                    asArtmayan: asArtmayan && deltaXp < 0,
+                    reason: `${baseReason} [${roleTag}] (${cluster.title})`
+                });
+                if (m.studentIdx !== -1) clusterScored++;
+            });
+
+            if (clusterScored > 0) {
+                clusterUpdates.push({
+                    title: cluster.title,
+                    deltaStars: 0,
+                    deltaEval: 1,
+                    deltaFullBonus: 0
+                });
+            }
+        });
+    }
+    return { changes, clusterUpdates, fullTeamCount };
+}
+
+function updateKumeBulkSummary() {
+    const bar = document.getElementById('kume-bulk-summary-bar');
+    if (!bar) return;
+
+    const { changes, fullTeamCount } = buildKumeBulkPendingChanges();
+    const exemptTotal = kumeBulkClusters.reduce((s, c) => s + c.members.filter(m => m.taskState === 'exempt').length, 0);
+
+    if (changes.length === 0) {
+        if (kumeBulkActiveMode === 'rubric') {
+            const selectedCount = kumeBulkClusters.reduce((s, c) => s + c.members.filter(m => m.selected).length, 0);
+            const amt = parseInt(document.getElementById('kume-bulk-rubric-amount')?.value || '0', 10) || 0;
+            if (selectedCount > 0 && !kumeBulkRubricRoleRule && amt === 0) {
+                bar.innerHTML = `<span style="color:#f59e0b;">${selectedCount} öğrenci seçildi — geçerli bir XP değeri girin (0 dışında).</span>`;
+                return;
+            }
+            bar.innerHTML = '<span style="color:var(--text-muted);">Puanlamak için öğrencileri seçin ve yukarıdan bir rubrik seçin.</span>';
+        } else if (exemptTotal > 0) {
+            bar.innerHTML = `<span style="color:#d97706;">🚫 ${exemptTotal} öğrenci Muaf (0 XP) · Diğer öğrenciler Nötr.</span>`;
+        } else {
+            bar.innerHTML = '<span style="color:var(--text-muted);">Henüz işlem seçilmedi (Tüm öğrenciler Nötr).</span>';
+        }
+        return;
+    }
+
+    let posCount = 0, posSum = 0, negCount = 0, negSum = 0, artCount = 0, artSum = 0, unregisteredCount = 0;
+    changes.forEach(ch => {
+        if (ch.studentIdx === -1) unregisteredCount++;
+        if (ch.asArtmayan && ch.deltaXp < 0) {
+            artCount++;
+            artSum += Math.abs(ch.deltaXp);
+        } else if (ch.deltaXp > 0) {
+            posCount++; posSum += ch.deltaXp;
+        } else if (ch.deltaXp < 0) {
+            negCount++; negSum += ch.deltaXp;
+        }
+    });
+
+    const parts = [];
+    if (posCount > 0) parts.push(`<span style="color:#10b981;">✅ ${posCount} Öğrenci (+${posSum} XP)</span>`);
+    if (negCount > 0) parts.push(`<span style="color:#ef4444;">❌ ${negCount} Öğrenci (${negSum} XP)</span>`);
+    if (artCount > 0) parts.push(`<span style="color:#e11d48;">📉 ${artCount} Öğrenci (Artmayan +${artSum})</span>`);
+    if (fullTeamCount > 0) parts.push(`<span style="color:#059669;">🏆 ${fullTeamCount} Tam Küme Bonusu</span>`);
+    if (exemptTotal > 0 && kumeBulkActiveMode === 'task') parts.push(`<span style="color:#d97706;">🚫 ${exemptTotal} Muaf</span>`);
+    if (unregisteredCount > 0) parts.push(`<span style="color:#f59e0b;">⚠️ ${unregisteredCount} liste dışı atlanacak</span>`);
+
+    bar.innerHTML = parts.join(' &nbsp;·&nbsp; ');
+}
+
+function applyKumeBulkXP(keepOpen = false) {
+    const { changes, clusterUpdates, fullTeamCount } = buildKumeBulkPendingChanges();
+    if (changes.length === 0) {
+        return alert(kumeBulkActiveMode === 'task'
+            ? 'Lütfen puan uygulanacak en az bir öğrenci için "Yaptı" veya "Yapmadı" seçiniz.'
+            : 'Lütfen en az bir öğrenci seçiniz ve 0 dışında bir XP değeri veya Küme Kuralı belirleyiniz.');
+    }
+
+    const selectedClass = document.getElementById('class-filter')?.value || '';
+    const addObs = !!document.getElementById('kume-bulk-add-obs')?.checked;
+    const res = applyXpMutationsBatch(changes, {
+        addObservation: addObs,
+        className: selectedClass,
+        clusterUpdates
+    });
+
+    if (res.appliedCount === 0) {
+        return alert('Seçilen öğrenciler ana öğrenci listesinde (studentData) bulunamadığı için XP işlenemedi.');
+    }
+
+    const netXp = res.totalPos + res.totalNeg;
+    const summaryLabel = `${res.appliedCount} Öğrenci` + (res.skippedCount > 0 ? ` (${res.skippedCount} atlandı)` : '');
+    const detailParts = [];
+    if (res.totalPos > 0 || res.totalNeg < 0) detailParts.push(`+${res.totalPos} XP / ${res.totalNeg} XP`);
+    if (res.totalArtmayan > 0) detailParts.push(`Artmayan +${res.totalArtmayan}`);
+    if (fullTeamCount > 0) detailParts.push(`🏆 ${fullTeamCount} Tam Küme`);
+    const detailText = detailParts.join(' · ') || 'Puanlama tamamlandı';
+
+    if (keepOpen) {
+        // Güncel XP'leri modal satırlarına yansıt ve işlenen satırları sıfırla (Muaf kalanları koru)
+        kumeBulkClusters.forEach(c => {
+            c.members.forEach(m => {
+                if (m.studentIdx !== -1 && studentData[m.studentIdx]) {
+                    m.currentXp = parseInt(studentData[m.studentIdx].xp, 10) || 0;
+                }
+                if (kumeBulkActiveMode === 'task') {
+                    if (m.taskState === 'done' || m.taskState === 'fail') m.taskState = 'neutral';
+                } else {
+                    m.selected = false;
+                }
+            });
+        });
+        renderKumeBulkHistoryBanner(selectedClass);
+        renderKumeBulkGrid();
+        updateKumeBulkSummary();
+    } else {
+        renderKumeBulkHistoryBanner(selectedClass);
+        closeKumeBulkXPModal();
+    }
+
+    showKumeXpToast(summaryLabel, netXp, detailText);
+}
+
+function undoLastKumeBulkXP() {
+    const stack = getKumeBulkUndoStack();
+    const snap = stack[0];
+    if (!snap || !Array.isArray(snap.entries) || snap.entries.length === 0) {
+        return alert('Geri alınacak bir toplu puanlama işlemi bulunamadı.');
+    }
+    if (!confirm(`${snap.className ? snap.className + ' — ' : ''}Son toplu puanlama işlemindeki ${snap.entries.length} öğrenci kaydını geri almak istiyor musunuz?`)) {
+        return;
+    }
+
+    popKumeBulkUndoSnapshot();
+    let revertedCount = 0;
+
+    snap.entries.forEach(entry => {
+        let idx = entry.studentIdx;
+        if (idx < 0 || !studentData[idx] || studentData[idx].adSoyad !== entry.name) {
+            idx = findStudentIndexForGroupMember(entry.name, entry.no, snap.className);
+        }
+        if (idx === -1 || !studentData[idx]) return;
+
+        const student = studentData[idx];
+        const delta = parseInt(entry.deltaXp, 10) || 0;
+        if (delta !== 0) {
+            const cur = parseInt(student.xp, 10) || 0;
+            student.xp = cur - delta;
+        }
+
+        if (entry.addedLog && Array.isArray(student.xpLogs)) {
+            for (let i = student.xpLogs.length - 1; i >= 0; i--) {
+                const l = student.xpLogs[i];
+                if (l && l.date === snap.batchIso && l.amount === entry.addedLog.amount && l.reason === entry.addedLog.reason) {
+                    student.xpLogs.splice(i, 1);
+                    break;
+                }
+            }
+        }
+
+        if (entry.artmayanAdded > 0) {
+            const curArt = parseInt(student.artmayanNot, 10) || 0;
+            student.artmayanNot = Math.max(0, curArt - entry.artmayanAdded);
+            if (Array.isArray(student.artmayanLogs)) {
+                const aIdx = student.artmayanLogs.findIndex(a =>
+                    a && a.tarih === snap.obsDateStr && a.miktar === entry.artmayanAdded
+                    && (!entry.addedArtmayanLog || a.sebep === entry.addedArtmayanLog.sebep)
+                );
+                if (aIdx !== -1) student.artmayanLogs.splice(aIdx, 1);
+            }
+        }
+
+        if (entry.addedObs && Array.isArray(student.gozlemler)) {
+            const obsIdx = student.gozlemler.findIndex(g => g && g.tarih === snap.obsDateStr && g.not === entry.addedObs);
+            if (obsIdx !== -1) student.gozlemler.splice(obsIdx, 1);
+        }
+        revertedCount++;
+    });
+
+    if (Array.isArray(snap.clusterUpdates) && snap.clusterUpdates.length > 0) {
+        const currentClass = document.getElementById('class-filter')?.value || '';
+        const safeSnapClass = snap.className ? snap.className.replace(/\//g, '_') : '';
+        const classGroups = (safeSnapClass && typeof groupData === 'object' && groupData && Array.isArray(groupData[safeSnapClass]))
+            ? groupData[safeSnapClass]
+            : null;
+        const cards = (currentClass === snap.className && typeof document !== 'undefined')
+            ? Array.from(document.querySelectorAll('#groups-container .group-card'))
+            : [];
+
+        snap.clusterUpdates.forEach(cu => {
+            if (!cu || !cu.title) return;
+            const prevMeta = {
+                stars: cu.prevStars || 0,
+                evalCount: cu.prevEvalCount || 0,
+                fullTeamBonuses: cu.prevFullTeamBonuses || 0,
+                lastEvalDate: cu.prevLastEvalDate || ''
+            };
+            const card = cards.find((c, idx) => getCardClusterMeta(c, classGroups, idx).title === cu.title);
+            if (card) setCardClusterMeta(card, prevMeta);
+            const gObj = classGroups ? classGroups.find(g => g && String(g.title || '').trim() === cu.title) : null;
+            if (gObj) {
+                gObj.stars = prevMeta.stars;
+                gObj.evalCount = prevMeta.evalCount;
+                gObj.fullTeamBonuses = prevMeta.fullTeamBonuses;
+                gObj.lastEvalDate = prevMeta.lastEvalDate;
+            }
+        });
+    }
+
+    const activeClass = document.getElementById('class-filter')?.value || '';
+    renderKumeBulkHistoryBanner(activeClass);
+
+    if (typeof renderStudentTable === 'function') renderStudentTable();
+    syncGroupXpBadges();
+    if (typeof saveData === 'function') saveData();
+
+    const modal = document.getElementById('kume-bulk-xp-modal');
+    if (modal && modal.style.display !== 'none') {
+        kumeBulkClusters.forEach(c => {
+            c.members.forEach(m => {
+                if (m.studentIdx !== -1 && studentData[m.studentIdx]) {
+                    m.currentXp = parseInt(studentData[m.studentIdx].xp, 10) || 0;
+                }
+            });
+        });
+        renderKumeBulkGrid();
+        updateKumeBulkSummary();
+    }
+    showKumeXpToast(`${revertedCount} Öğrenci Geri Alındı`, 0, 'Son toplu puanlama iptal edildi');
+}
+
 // Global Window Bağlantıları
 if (typeof window !== 'undefined') {
     window.downloadKumeExcelTemplate = downloadKumeExcelTemplate;
@@ -2532,4 +4545,50 @@ if (typeof window !== 'undefined') {
     window.addExcelStudentRow = addExcelStudentRow;
     window.updateExcelStatsBadge = updateExcelStatsBadge;
     window.KUME_EXCEL_TEMPLATE_BASE64 = KUME_EXCEL_TEMPLATE_BASE64;
+
+    window.onGroupRoleChange = onGroupRoleChange;
+    window.removeStudentFromGroupUI = removeStudentFromGroupUI;
+    window.removeGroupCardUI = removeGroupCardUI;
+    window.openStudentXpLogsByName = openStudentXpLogsByName;
+    window.renderKumeLeaderboard = renderKumeLeaderboard;
+    window.setKumeLeaderboardSort = setKumeLeaderboardSort;
+    window.shareKumeLeaderboard = shareKumeLeaderboard;
+
+    window.syncGroupXpBadges = syncGroupXpBadges;
+    window.addXPByName = addXPByName;
+    window.openGroupEvalModal = openGroupEvalModal;
+    window.addXPToGroup = openGroupEvalModal;
+    window.setGroupEvalStar = setGroupEvalStar;
+    window.toggleSingleGroupEvalMember = toggleSingleGroupEvalMember;
+    window.toggleGroupEvalMembers = toggleGroupEvalMembers;
+    window.setGroupEvalPreset = setGroupEvalPreset;
+    window.applyGroupEvalRolePreset = applyGroupEvalRolePreset;
+    window.applyGroupEvalDutyPreset = applyGroupEvalDutyPreset;
+    window.setGroupEvalTargetMode = setGroupEvalTargetMode;
+    window.toggleGroupEvalCustomPanel = toggleGroupEvalCustomPanel;
+    window.onGroupEvalRateInput = onGroupEvalRateInput;
+    window.resetGroupEvalRates = resetGroupEvalRates;
+    window.resetGroupEvalDutyOverrides = resetGroupEvalDutyOverrides;
+    window.saveGroupEval = saveGroupEval;
+
+    window.saveKumeBulkPrefs = saveKumeBulkPrefs;
+    window.openKumeBulkXPModal = openKumeBulkXPModal;
+    window.closeKumeBulkXPModal = closeKumeBulkXPModal;
+    window.switchKumeBulkMode = switchKumeBulkMode;
+    window.setKumeBulkQuickActionMode = setKumeBulkQuickActionMode;
+    window.applyRoleKumeBulkQuickAction = applyRoleKumeBulkQuickAction;
+    window.onKumeBulkReasonSelectChange = onKumeBulkReasonSelectChange;
+    window.setStudentKumeBulkTaskState = setStudentKumeBulkTaskState;
+    window.setClusterKumeBulkTaskState = setClusterKumeBulkTaskState;
+    window.setAllKumeBulkTaskState = setAllKumeBulkTaskState;
+    window.setRoleKumeBulkTaskState = setRoleKumeBulkTaskState;
+    window.toggleStudentKumeBulkSelection = toggleStudentKumeBulkSelection;
+    window.toggleClusterKumeBulkSelection = toggleClusterKumeBulkSelection;
+    window.selectKumeBulkRubricTargets = selectKumeBulkRubricTargets;
+    window.selectKumeBulkRubricPreset = selectKumeBulkRubricPreset;
+    window.selectKumeBulkRubricRoleRule = selectKumeBulkRubricRoleRule;
+    window.onKumeBulkRubricAmountInput = onKumeBulkRubricAmountInput;
+    window.updateKumeBulkSummary = updateKumeBulkSummary;
+    window.applyKumeBulkXP = applyKumeBulkXP;
+    window.undoLastKumeBulkXP = undoLastKumeBulkXP;
 }

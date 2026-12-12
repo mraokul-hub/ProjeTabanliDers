@@ -652,6 +652,7 @@ DEĞERLENDİRME & ÇIKIŞ BİLETLERİ:
             });
 
             renderStudentTable();
+            if (typeof window.syncGroupXpBadges === 'function') window.syncGroupXpBadges();
             saveData();
 
             const isNegative = amount < 0;
@@ -679,6 +680,7 @@ DEĞERLENDİRME & ÇIKIŞ BİLETLERİ:
             studentData[index].xpLogs.push({ reason: reason, amount: amt, date: new Date().toISOString() });
 
             renderStudentTable();
+            if (typeof window.syncGroupXpBadges === 'function') window.syncGroupXpBadges();
             saveData();
 
             // Anında Geri Bildirim (Dopamin Etkisi - Toast Animasyonu)
