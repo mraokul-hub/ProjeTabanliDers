@@ -6,6 +6,10 @@
 (function () {
     'use strict';
 
+    const escapeFn = window.escapeHTML || function (s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
+
     /**
      * Sınıf bilgisinden (örn: "8/A", "12-C", "4-B") kademe seviyesini (grade_level) ayıklar.
      * @param {string|number} sinif 
