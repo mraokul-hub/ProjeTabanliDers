@@ -6653,6 +6653,143 @@
             </div>
         </div>
 
+
+    <!-- VAK: Test / Giriş, Profil Düzenleme ve Bağlantı Merkezi Modalları -->
+    <div id="vak-assessment-modal" class="modal"
+        style="display:none; position:fixed; z-index:100000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:center; justify-content:center; padding:15px;">
+        <div
+            style="background:var(--card-bg); border-radius:14px; border:1px solid var(--border); max-width:760px; width:100%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 25px 50px rgba(0,0,0,0.35); overflow:hidden;">
+            <div
+                style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--tab-bg);">
+                <h4 style="margin:0; font-size:15px; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                    <i class="fas fa-brain" style="color:#0284c7;"></i> VAK Öğrenme Stili Testi / Giriş
+                </h4>
+                <button type="button" class="action-btn" onclick="closeModal('vak-assessment-modal')"
+                    style="background:none; border:none; font-size:18px; cursor:pointer; color:var(--text-muted);"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <select id="vak-modal-student-select" onchange="VakEngine.onVakModalStudentChange()"
+                    style="flex:1; min-width:220px; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--input-bg); color:var(--text-main); font-size:12.5px; font-weight:600;"></select>
+                <span id="vak-modal-tier-badge"
+                    style="background:rgba(2,132,199,0.12); color:#0284c7; padding:4px 10px; border-radius:12px; font-weight:700; font-size:11.5px;"></span>
+            </div>
+            <div id="vak-modal-questions-box" style="flex:1; overflow-y:auto; padding:16px 20px;"></div>
+            <div
+                style="padding:12px 20px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:var(--tab-bg);">
+                <div style="display:flex; gap:12px; font-size:12px; font-weight:700;">
+                    <span style="color:#3b82f6;">G: <span id="vak-modal-live-v">%0</span></span>
+                    <span style="color:#8b5cf6;">İ: <span id="vak-modal-live-a">%0</span></span>
+                    <span style="color:#f59e0b;">K: <span id="vak-modal-live-k">%0</span></span>
+                    <span id="vak-modal-live-dom" style="color:var(--text-muted);">Seçim bekleniyor...</span>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn btn-clear" onclick="closeModal('vak-assessment-modal')"
+                        style="padding:8px 14px; font-size:12px;">İptal</button>
+                    <button type="button" class="btn" onclick="VakEngine.saveVakFromModal()"
+                        style="background:#0284c7; color:#fff; padding:8px 14px; font-size:12px; font-weight:700;"><i
+                            class="fas fa-save"></i> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="vak-edit-modal" class="modal"
+        style="display:none; position:fixed; z-index:100000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:center; justify-content:center; padding:15px;">
+        <div
+            style="background:var(--card-bg); border-radius:14px; border:1px solid var(--border); max-width:520px; width:100%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 25px 50px rgba(0,0,0,0.35); overflow:hidden;">
+            <div
+                style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--tab-bg);">
+                <h4 style="margin:0; font-size:15px; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                    <i class="fas fa-edit" style="color:#d97706;"></i> VAK Profilini Düzenle
+                </h4>
+                <button type="button" class="action-btn" onclick="closeModal('vak-edit-modal')"
+                    style="background:none; border:none; font-size:18px; cursor:pointer; color:var(--text-muted);"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div style="flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px;">
+                <div id="vak-edit-student-title" style="font-weight:700; font-size:13px; color:var(--text-main);"></div>
+                <div>
+                    <label style="font-size:11px; font-weight:700;">BASKIN ÖĞRENME STİLİ:</label>
+                    <select id="vak-edit-style-select"
+                        style="width:100%; padding:7px; border-radius:6px; border:1px solid var(--border); font-size:12.5px;">
+                        <option value="Görsel">Görsel</option>
+                        <option value="İşitsel">İşitsel</option>
+                        <option value="Kinestetik">Kinestetik</option>
+                        <option value="Çoklu / Hibrit">Çoklu / Hibrit</option>
+                    </select>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+                    <div>
+                        <label style="font-size:11px; font-weight:700; color:#3b82f6;">GÖRSEL %:</label>
+                        <input type="number" id="vak-edit-v-input" min="0" max="100"
+                            style="width:100%; padding:7px; border-radius:6px; border:1px solid var(--border); font-size:12.5px;">
+                    </div>
+                    <div>
+                        <label style="font-size:11px; font-weight:700; color:#8b5cf6;">İŞİTSEL %:</label>
+                        <input type="number" id="vak-edit-a-input" min="0" max="100"
+                            style="width:100%; padding:7px; border-radius:6px; border:1px solid var(--border); font-size:12.5px;">
+                    </div>
+                    <div>
+                        <label style="font-size:11px; font-weight:700; color:#f59e0b;">KİNESTETİK %:</label>
+                        <input type="number" id="vak-edit-k-input" min="0" max="100"
+                            style="width:100%; padding:7px; border-radius:6px; border:1px solid var(--border); font-size:12.5px;">
+                    </div>
+                </div>
+                <div>
+                    <label style="font-size:11px; font-weight:700;">ÖĞRETMEN NOTU:</label>
+                    <textarea id="vak-edit-note-input" rows="3"
+                        style="width:100%; padding:7px; border-radius:6px; border:1px solid var(--border); font-size:12.5px;"></textarea>
+                </div>
+            </div>
+            <div
+                style="padding:12px 20px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:var(--tab-bg);">
+                <button type="button" class="btn btn-clear" onclick="closeModal('vak-edit-modal')"
+                    style="padding:8px 14px; font-size:12px;">İptal</button>
+                <button type="button" class="btn" onclick="VakEngine.saveVakEditFromModal()"
+                    style="background:#d97706; color:#fff; padding:8px 14px; font-size:12px; font-weight:700;"><i
+                        class="fas fa-save"></i> Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="vak-link-hub-modal" class="modal"
+        style="display:none; position:fixed; z-index:100000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:center; justify-content:center; padding:15px;">
+        <div
+            style="background:var(--card-bg); border-radius:14px; border:1px solid var(--border); max-width:520px; width:100%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 25px 50px rgba(0,0,0,0.35); overflow:hidden;">
+            <div
+                style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--tab-bg);">
+                <h4 style="margin:0; font-size:15px; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                    <i class="fas fa-link" style="color:#10b981;"></i> Modüllere Bağlantı Kur
+                </h4>
+                <button type="button" class="action-btn" onclick="closeModal('vak-link-hub-modal')"
+                    style="background:none; border:none; font-size:18px; cursor:pointer; color:var(--text-muted);"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div style="padding:20px; display:flex; flex-direction:column; gap:10px;">
+                <div id="vak-link-student-title" style="font-weight:700; font-size:13px; color:var(--text-main);"></div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <button type="button" class="btn btn-clear" onclick="VakEngine.linkToGrouping()"
+                        style="padding:10px; font-size:12px;"><i class="fas fa-users"></i> Kümeleme</button>
+                    <button type="button" class="btn btn-clear" onclick="VakEngine.linkToStrategy()"
+                        style="padding:10px; font-size:12px;"><i class="fas fa-chess"></i> Strateji</button>
+                    <button type="button" class="btn btn-clear" onclick="VakEngine.linkToLgsCoaching()"
+                        style="padding:10px; font-size:12px;"><i class="fas fa-user-graduate"></i> LGS Koçluk</button>
+                    <button type="button" class="btn btn-clear" onclick="VakEngine.linkToYksCoaching()"
+                        style="padding:10px; font-size:12px;"><i class="fas fa-graduation-cap"></i> YKS Koçluk</button>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; border-top:1px solid var(--border); padding-top:10px;">
+                    <button type="button" class="btn" onclick="VakEngine.sendVakWhatsApp()"
+                        style="background:#25d366; color:#fff; padding:10px; font-size:12px; font-weight:700;"><i
+                            class="fab fa-whatsapp"></i> Veliye WhatsApp</button>
+                    <button type="button" class="btn" onclick="VakEngine.sendVakBip()"
+                        style="background:linear-gradient(135deg, #00B2FF, #0077B6); color:#fff; padding:10px; font-size:12px; font-weight:700;"><i
+                            class="fas fa-comment-dots"></i> Veliye BiP</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
         <!-- ============================================================ -->
         <!-- MODAL: Mentorluk Görüşmesi Düzenleme (Mentorship Edit CRUD)   -->
         <!-- ============================================================ -->
