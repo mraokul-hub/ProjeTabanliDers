@@ -100,7 +100,7 @@
 
     </script>
 
-    <link rel="stylesheet" href="css/main.css?v=5">
+    <link rel="stylesheet" href="css/main.css?v=6">
 </head>
 
 
@@ -3034,299 +3034,369 @@
         </div>
 
         <div id="group-eval-modal"
-            style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.78); z-index:2500; padding:15px; box-sizing:border-box; overflow-y:auto; align-items:center; justify-content:center;">
-            <div class="container"
-                style="max-width:580px; width:100%; max-height:90vh; overflow-y:auto; margin: auto; position:relative; background:var(--card-bg); border-radius:var(--radius); padding:24px; box-shadow:0 25px 50px rgba(0,0,0,0.4); border:1px solid var(--border);">
-                <button class="action-btn btn-delete"
-                    onclick="document.getElementById('group-eval-modal').style.display='none'"
-                    style="position:absolute; top:18px; right:18px; font-size:18px;"><i
-                        class="fas fa-times"></i></button>
-                <h3 style="margin-top:0; color:var(--primary); display:flex; align-items:center; gap:8px;">
-                    <i class="fas fa-users-cog" style="color:var(--accent);"></i> Grubu Değerlendir &amp; Puanla
-                </h3>
-                <p id="group-eval-title"
-                    style="font-weight:800; color:var(--secondary); margin:0 0 14px 0; font-size:15px;"></p>
-
-                <!-- Küme Üye Seçimi -->
-                <div class="kume-bulk-panel-box" style="margin-bottom:12px;">
-                    <div
-                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                        <span style="font-size:12px; font-weight:800; color:var(--text-main);">
-                            <i class="fas fa-user-check" style="color:#10b981;"></i> Puanlanacak Öğrenciler:
-                        </span>
-                        <div class="kume-bulk-chip-row" id="group-eval-member-chips">
-                            <button type="button" class="kume-quick-chip chip-green"
-                                onclick="toggleGroupEvalMembers('all')">Tümü</button>
-                            <button type="button" class="kume-quick-chip chip-blue"
-                                onclick="toggleGroupEvalMembers('officers')">Görevliler</button>
-                            <button type="button" class="kume-quick-chip"
-                                onclick="toggleGroupEvalMembers('PK')" title="Sadece Proje Koordinatörü">PK</button>
-                            <button type="button" class="kume-quick-chip"
-                                onclick="toggleGroupEvalMembers('VA')" title="Sadece Veri Analisti">VA</button>
-                            <button type="button" class="kume-quick-chip"
-                                onclick="toggleGroupEvalMembers('AR')" title="Sadece Ar-Ge Sorumlusu">AR</button>
-                            <button type="button" class="kume-quick-chip"
-                                onclick="toggleGroupEvalMembers('HI')" title="Sadece Halkla İlişkiler">HI</button>
-                            <button type="button" class="kume-quick-chip"
-                                onclick="toggleGroupEvalMembers('Ü')" title="Sadece Üyeler">Üyeler</button>
-                            <button type="button" class="kume-quick-chip"
-                                onclick="toggleGroupEvalMembers('none')">Hiçbiri</button>
-                        </div>
+            style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.78); z-index:2500; padding:14px; box-sizing:border-box; overflow-y:auto; align-items:center; justify-content:center;">
+            <div class="ge-modal-shell">
+                <!-- Başlık -->
+                <div class="ge-modal-header">
+                    <div>
+                        <h3 style="margin:0; color:var(--primary); display:flex; align-items:center; gap:8px; font-size:17px;">
+                            <i class="fas fa-users-cog" style="color:var(--accent);"></i> Grubu Değerlendir &amp; Puanla
+                        </h3>
+                        <p id="group-eval-title"
+                            style="font-weight:800; color:var(--secondary); margin:4px 0 0 0; font-size:14px;"></p>
                     </div>
-                    <div id="group-eval-members-list"
-                        style="display:flex; flex-direction:column; gap:4px; max-height:175px; overflow-y:auto;"></div>
+                    <button type="button" class="action-btn btn-delete" onclick="closeGroupEvalModal()"
+                        style="font-size:18px; flex-shrink:0;" title="Kapat"><i class="fas fa-times"></i></button>
                 </div>
 
-                <!-- Hızlı Görev Kuralı & Rubrik Kısayolları -->
-                <div class="kume-bulk-panel-box" id="group-eval-quick-box" style="margin-bottom:12px;">
-                    <div class="kume-eval-mode-bar">
-                        <span style="font-size:11.5px; font-weight:800; color:var(--text-muted); text-transform:uppercase;">
-                            Hızlı Görev &amp; Rubrik Seçimi
-                        </span>
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                            <div class="kume-eval-target-switch" role="group" aria-label="Görev hedef modu">
-                                <button type="button" id="group-eval-mode-team" class="kume-eval-target-btn active"
-                                    onclick="setGroupEvalTargetMode('team')"
-                                    title="Görev seçilince seçili tüm küme üyelerine Görevli/Üye kuralı uygulanır">Küme Kuralı</button>
-                                <button type="button" id="group-eval-mode-owner" class="kume-eval-target-btn"
-                                    onclick="setGroupEvalTargetMode('owner')"
-                                    title="A/B/C/D görevine basınca otomatik sadece o görevin sahibi seçilir">🎯 Sadece Görevli</button>
+                <!-- Kaydırılabilir Gövde -->
+                <div class="ge-modal-body">
+                    <!-- ADIM 1: NASIL PUAN VERİLECEK? -->
+                    <div class="kume-bulk-panel-box" id="group-eval-quick-box" style="margin-bottom:12px;">
+                        <div class="ge-section-label">
+                            <span>1. Nasıl Puan Verilecek?</span>
+                        </div>
+
+                        <div class="ge-step-tabs" role="tablist">
+                            <button type="button" id="ge-tab-duty" class="ge-step-tab active" role="tab"
+                                onclick="switchGroupEvalTab('duty')">
+                                <i class="fas fa-clipboard-check"></i> Görev Kontrolü
+                            </button>
+                            <button type="button" id="ge-tab-rubric" class="ge-step-tab" role="tab"
+                                onclick="switchGroupEvalTab('rubric')">
+                                <i class="fas fa-tags"></i> Ders Rubriği
+                            </button>
+                            <button type="button" id="ge-tab-free" class="ge-step-tab" role="tab"
+                                onclick="switchGroupEvalTab('free')">
+                                <i class="fas fa-pen"></i> Serbest Puan
+                            </button>
+                        </div>
+
+                        <!-- SEKME 1: GÖREV KONTROLÜ -->
+                        <div id="ge-panel-duty">
+                            <!-- Tek Satır Oran Özeti + Açılır Oran Ayarı -->
+                            <div class="ge-rates-summary-bar">
+                                <span id="ge-rates-summary-text">
+                                    Oranlar: <strong>Görevli +5 / -2</strong> · <strong>Üye +2 / -1</strong>
+                                </span>
+                                <button type="button" id="btn-group-eval-custom-toggle" class="kume-quick-chip"
+                                    style="padding:4px 9px; font-size:11px;" onclick="toggleGroupEvalCustomPanel()"
+                                    title="Ortak veya göreve özel Görevli / Üye puanlarını değiştir">
+                                    <i class="fas fa-sliders-h"></i> Oranları Değiştir
+                                </button>
                             </div>
-                            <button type="button" id="btn-group-eval-custom-toggle" class="kume-quick-chip"
-                                style="padding:4px 8px; font-size:11px;" onclick="toggleGroupEvalCustomPanel()"
-                                title="Her görev (PK, VA, AR, HI) için ayrı +/- XP değeri tanımla">
-                                <i class="fas fa-sliders-h"></i> Göreve Özel
+
+                            <!-- Açılır / Kapanır Oran Düzenleme Paneli (Başlangıçta Kapalı) -->
+                            <div id="group-eval-custom-panel" class="kume-eval-custom-panel" style="display:none;">
+                                <div class="kume-eval-rates-bar" style="margin-bottom:10px;">
+                                    <div class="kume-eval-rate-field is-pos">
+                                        <label for="group-eval-rate-officer-done">Görevli (+XP)</label>
+                                        <input type="number" id="group-eval-rate-officer-done" value="5" oninput="onGroupEvalRateInput()">
+                                    </div>
+                                    <div class="kume-eval-rate-field is-pos">
+                                        <label for="group-eval-rate-member-done">Üye (+XP)</label>
+                                        <input type="number" id="group-eval-rate-member-done" value="2" oninput="onGroupEvalRateInput()">
+                                    </div>
+                                    <div class="kume-eval-rate-field is-neg">
+                                        <label for="group-eval-rate-officer-fail">Görevli (-XP)</label>
+                                        <input type="number" id="group-eval-rate-officer-fail" value="-2" oninput="onGroupEvalRateInput()">
+                                    </div>
+                                    <div class="kume-eval-rate-field is-neg">
+                                        <label for="group-eval-rate-member-fail">Üye (-XP)</label>
+                                        <input type="number" id="group-eval-rate-member-fail" value="-1" oninput="onGroupEvalRateInput()">
+                                    </div>
+                                    <button type="button" class="kume-quick-chip" onclick="resetGroupEvalRates()"
+                                        style="padding:5px 8px; font-size:11px; height:29px;"
+                                        title="Kurallar'daki varsayılan +5/+2 ve -2/-1 oranlarına sıfırla">↺</button>
+                                </div>
+
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+                                    <span style="font-size:11px; font-weight:800; color:var(--primary);">
+                                        Göreve Özel Puanlar (Boş bırakılanlar üstteki ortak oranı kullanır)
+                                    </span>
+                                    <button type="button" class="kume-quick-chip" style="padding:2px 7px; font-size:10px;"
+                                        onclick="resetGroupEvalDutyOverrides()">Özel Puanları Temizle</button>
+                                </div>
+                                <table class="kume-eval-custom-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Görev</th>
+                                            <th style="color:#059669;">Görevli +</th>
+                                            <th style="color:#10b981;">Üye +</th>
+                                            <th style="color:#dc2626;">Görevli -</th>
+                                            <th style="color:#ef4444;">Üye -</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>🔴 A) PK · İletişim</td>
+                                            <td><input type="number" id="eval-custom-PK-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-PK-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-PK-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-PK-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
+                                        </tr>
+                                        <tr>
+                                            <td>🔵 B) VA · Rapor/Ödev</td>
+                                            <td><input type="number" id="eval-custom-VA-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-VA-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-VA-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-VA-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
+                                        </tr>
+                                        <tr>
+                                            <td>🟡 C) AR · Ekipman</td>
+                                            <td><input type="number" id="eval-custom-AR-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-AR-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-AR-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-AR-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
+                                        </tr>
+                                        <tr>
+                                            <td>🟣 D) HI · Lab/Sessizlik</td>
+                                            <td><input type="number" id="eval-custom-HI-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-HI-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-HI-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
+                                            <td><input type="number" id="eval-custom-HI-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Genel Küme Görevi Satırı + Geçici Sadece Görevli Kısayolu -->
+                            <div class="kume-bulk-chip-row" style="margin-bottom:8px; justify-content:space-between;">
+                                <div class="kume-bulk-chip-row">
+                                    <button type="button" class="kume-quick-chip chip-green kume-duty-preset-btn" data-duty-btn="ALL:done"
+                                        onclick="applyGroupEvalDutyPreset('ALL', 'done', this)">
+                                        <i class="fas fa-check-circle"></i> Genel Küme Görevi Yaptı (<span id="duty-rate-ALL-done">+5/+2</span>)
+                                    </button>
+                                    <button type="button" class="kume-quick-chip chip-red kume-duty-preset-btn" data-duty-btn="ALL:fail"
+                                        onclick="applyGroupEvalDutyPreset('ALL', 'fail', this)">
+                                        <i class="fas fa-times-circle"></i> Genel Küme Görevi Yapmadı (<span id="duty-rate-ALL-fail">-2/-1</span>)
+                                    </button>
+                                </div>
+                                <div class="kume-eval-target-switch" role="group" aria-label="Anlık hedef kapsamı">
+                                    <button type="button" id="group-eval-mode-team" class="kume-eval-target-btn active"
+                                        onclick="setGroupEvalTargetMode('team')"
+                                        title="Varsayılan: Görevli ve kümedeki diğer tüm Üyeler puanlanır">Tüm Küme</button>
+                                    <button type="button" id="group-eval-mode-owner" class="kume-eval-target-btn"
+                                        onclick="setGroupEvalTargetMode('owner')"
+                                        title="Yalnızca bu oturum için seçimi o görevin Görevlisine daraltır">👤 Sadece Görevli</button>
+                                </div>
+                            </div>
+
+                            <!-- A / B / C / D Görev Matrisi -->
+                            <div class="kume-duty-grid">
+                                <div class="kume-duty-card duty-pk" id="duty-card-PK">
+                                    <div class="kume-duty-title">
+                                        <span>🔴 A) Proje Koordinatörü (PK)</span>
+                                        <span class="ge-duty-missing-note" id="duty-missing-PK" style="display:none;">Bu kümede PK yok</span>
+                                    </div>
+                                    <div class="kume-duty-sub">Grubun öğretmenle iletişimini sağlar</div>
+                                    <div class="kume-duty-actions">
+                                        <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="PK:done"
+                                            onclick="applyGroupEvalDutyPreset('PK', 'done', this)">
+                                            <span>✓ Yaptı</span><span class="kume-duty-rate-pill" id="duty-rate-PK-done">+5/+2</span>
+                                        </button>
+                                        <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="PK:fail"
+                                            onclick="applyGroupEvalDutyPreset('PK', 'fail', this)">
+                                            <span>✗ Yapmadı</span><span class="kume-duty-rate-pill" id="duty-rate-PK-fail">-2/-1</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="kume-duty-card duty-va" id="duty-card-VA">
+                                    <div class="kume-duty-title">
+                                        <span>🔵 B) Veri Analisti (VA)</span>
+                                        <span class="ge-duty-missing-note" id="duty-missing-VA" style="display:none;">Bu kümede VA yok</span>
+                                    </div>
+                                    <div class="kume-duty-sub">Raporlama yapar &amp; ödev kontrolü yapar</div>
+                                    <div class="kume-duty-actions">
+                                        <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="VA:done"
+                                            onclick="applyGroupEvalDutyPreset('VA', 'done', this)">
+                                            <span>✓ Yaptı</span><span class="kume-duty-rate-pill" id="duty-rate-VA-done">+5/+2</span>
+                                        </button>
+                                        <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="VA:fail"
+                                            onclick="applyGroupEvalDutyPreset('VA', 'fail', this)">
+                                            <span>✗ Yapmadı</span><span class="kume-duty-rate-pill" id="duty-rate-VA-fail">-2/-1</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="kume-duty-card duty-ar" id="duty-card-AR">
+                                    <div class="kume-duty-title">
+                                        <span>🟡 C) Ar-Ge Sorumlusu (AR)</span>
+                                        <span class="ge-duty-missing-note" id="duty-missing-AR" style="display:none;">Bu kümede AR yok</span>
+                                    </div>
+                                    <div class="kume-duty-sub">Ders ekipmanlarını tamamlamasını sağlar</div>
+                                    <div class="kume-duty-actions">
+                                        <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="AR:done"
+                                            onclick="applyGroupEvalDutyPreset('AR', 'done', this)">
+                                            <span>✓ Yaptı</span><span class="kume-duty-rate-pill" id="duty-rate-AR-done">+5/+2</span>
+                                        </button>
+                                        <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="AR:fail"
+                                            onclick="applyGroupEvalDutyPreset('AR', 'fail', this)">
+                                            <span>✗ Yapmadı</span><span class="kume-duty-rate-pill" id="duty-rate-AR-fail">-2/-1</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="kume-duty-card duty-hi" id="duty-card-HI">
+                                    <div class="kume-duty-title">
+                                        <span>🟣 D) Halkla İlişkiler (HI)</span>
+                                        <span class="ge-duty-missing-note" id="duty-missing-HI" style="display:none;">Bu kümede HI yok</span>
+                                    </div>
+                                    <div class="kume-duty-sub">Lab ve ders sessizliğine uyumu sağlar</div>
+                                    <div class="kume-duty-actions">
+                                        <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="HI:done"
+                                            onclick="applyGroupEvalDutyPreset('HI', 'done', this)">
+                                            <span>✓ Yaptı</span><span class="kume-duty-rate-pill" id="duty-rate-HI-done">+5/+2</span>
+                                        </button>
+                                        <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="HI:fail"
+                                            onclick="applyGroupEvalDutyPreset('HI', 'fail', this)">
+                                            <span>✗ Yapmadı</span><span class="kume-duty-rate-pill" id="duty-rate-HI-fail">-2/-1</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SEKME 2: DERS RUBRİĞİ -->
+                        <div id="ge-panel-rubric" style="display:none;">
+                            <div class="ge-rubric-hint">
+                                <i class="fas fa-info-circle" style="color:#2563eb;"></i>
+                                Seçili öğrencilerin hepsine <strong>aynı sabit puan</strong> verilir; Görevli / Üye ayrımı yoktur.
+                            </div>
+                            <div class="kume-bulk-chip-row" id="group-eval-rubric-chips">
+                                <button type="button" class="kume-quick-chip chip-green"
+                                    onclick="setGroupEvalPreset(5, 'Derse Hazırlıklı Gelme', this)">+5 Hazırlıklı</button>
+                                <button type="button" class="kume-quick-chip chip-green"
+                                    onclick="setGroupEvalPreset(5, 'Günün Sorusu', this)">+5 Günün Sorusu</button>
+                                <button type="button" class="kume-quick-chip chip-blue"
+                                    onclick="setGroupEvalPreset(10, 'Etkin Katılım / Cevap', this)">+10 Katılım</button>
+                                <button type="button" class="kume-quick-chip chip-blue"
+                                    onclick="setGroupEvalPreset(15, 'Ödev / İşbirliği', this)">+15 İşbirliği</button>
+                                <button type="button" class="kume-quick-chip chip-amber"
+                                    onclick="setGroupEvalPreset(20, 'Yenilikçi Fikir / Üstün Performans', this)">+20 Üstün Perf.</button>
+                                <button type="button" class="kume-quick-chip chip-red"
+                                    onclick="setGroupEvalPreset(-5, 'Hazırlıksız Gelme', this)">-5 Hazırlıksız</button>
+                                <button type="button" class="kume-quick-chip chip-red"
+                                    onclick="setGroupEvalPreset(-10, 'Dersi Bölme', this)">-10 Dersi Bölme</button>
+                                <button type="button" class="kume-quick-chip chip-red"
+                                    onclick="setGroupEvalPreset(-15, 'Ödev Teslim Etmeme', this)">-15 Ödev Yok</button>
+                                <button type="button" class="kume-quick-chip chip-red"
+                                    onclick="setGroupEvalPreset(-20, 'Ciddi Kural İhlali', this)">-20 Kural İhlali</button>
+                            </div>
+                        </div>
+
+                        <!-- SEKME 3: SERBEST PUAN -->
+                        <div id="ge-panel-free" style="display:none;">
+                            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                                <div class="generic-input-group" style="margin-bottom:0; width:150px;">
+                                    <label for="group-eval-xp" style="font-size:12px; font-weight:700;">XP Tutarı:</label>
+                                    <input type="number" id="group-eval-xp" value="" placeholder="Örn: 5, -3, 0"
+                                        oninput="onGroupEvalFreeXpInput()"
+                                        style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text-main); font-weight:800; box-sizing:border-box;">
+                                </div>
+                                <div style="font-size:11.5px; color:var(--text-muted); flex:1; min-width:200px; line-height:1.45;">
+                                    Seçili öğrencilerin tamamına bu tutar işlenir. XP vermeden yalnızca <strong>⭐ Yıldız</strong> veya <strong>Gözlem</strong> kaydetmek için <strong>0</strong> girebilirsiniz.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ADIM 2: KİME NE KADAR GİDECEK? -->
+                    <div class="kume-bulk-panel-box" style="margin-bottom:12px;">
+                        <div class="ge-section-label">
+                            <span><i class="fas fa-user-check" style="color:#10b981;"></i> 2. Kime Ne Kadar Gidecek?</span>
+                            <div class="kume-bulk-chip-row" id="group-eval-member-chips">
+                                <button type="button" class="kume-quick-chip chip-green active" data-member-filter="all"
+                                    onclick="toggleGroupEvalMembers('all')">Tümü</button>
+                                <button type="button" class="kume-quick-chip chip-blue" data-member-filter="officers"
+                                    onclick="toggleGroupEvalMembers('officers')">Görevliler</button>
+                                <button type="button" class="kume-quick-chip" data-member-filter="PK"
+                                    onclick="toggleGroupEvalMembers('PK')" title="Sadece Proje Koordinatörü">PK</button>
+                                <button type="button" class="kume-quick-chip" data-member-filter="VA"
+                                    onclick="toggleGroupEvalMembers('VA')" title="Sadece Veri Analisti">VA</button>
+                                <button type="button" class="kume-quick-chip" data-member-filter="AR"
+                                    onclick="toggleGroupEvalMembers('AR')" title="Sadece Ar-Ge Sorumlusu">AR</button>
+                                <button type="button" class="kume-quick-chip" data-member-filter="HI"
+                                    onclick="toggleGroupEvalMembers('HI')" title="Sadece Halkla İlişkiler">HI</button>
+                                <button type="button" class="kume-quick-chip" data-member-filter="Ü"
+                                    onclick="toggleGroupEvalMembers('Ü')" title="Sadece Üyeler">Üyeler</button>
+                                <button type="button" class="kume-quick-chip" data-member-filter="none"
+                                    onclick="toggleGroupEvalMembers('none')">Hiçbiri</button>
+                            </div>
+                        </div>
+                        <div id="group-eval-members-list"
+                            style="display:flex; flex-direction:column; gap:5px; max-height:210px; overflow-y:auto;"></div>
+                    </div>
+
+                    <!-- ADIM 3: EK SEÇENEKLER (ORTAK) -->
+                    <div class="ge-extras-box">
+                        <div class="ge-section-label" style="margin-bottom:0;">
+                            <span>3. Ek Seçenekler (Tüm Yöntemlerde Ortak)</span>
+                        </div>
+                        <div class="ge-extras-top">
+                            <div>
+                                <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Yıldız (1-5):</label>
+                                <div style="font-size:21px; color:var(--yellow); cursor:pointer; white-space:nowrap;" id="group-eval-stars"
+                                    title="Aynı yıldıza tekrar tıklayarak sıfırlayabilirsiniz">
+                                    <i class="far fa-star" data-val="1" onclick="setGroupEvalStar(1)"></i>
+                                    <i class="far fa-star" data-val="2" onclick="setGroupEvalStar(2)"></i>
+                                    <i class="far fa-star" data-val="3" onclick="setGroupEvalStar(3)"></i>
+                                    <i class="far fa-star" data-val="4" onclick="setGroupEvalStar(4)"></i>
+                                    <i class="far fa-star" data-val="5" onclick="setGroupEvalStar(5)"></i>
+                                </div>
+                                <input type="hidden" id="group-eval-star-val" value="0">
+                            </div>
+                            <div class="generic-input-group" style="margin-bottom:0;">
+                                <label for="group-eval-reason" style="font-size:11.5px; font-weight:700;">Açıklama:</label>
+                                <input type="text" id="group-eval-reason" placeholder="Boş bırakılırsa seçilen işlemin adı kullanılır"
+                                    oninput="updateGroupEvalSummary()"
+                                    style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text-main); font-size:12.5px; box-sizing:border-box;">
+                            </div>
+                        </div>
+                        <div class="ge-extras-checks">
+                            <label style="display:flex; align-items:center; gap:7px; font-size:12px; font-weight:600; cursor:pointer; user-select:none;">
+                                <input type="checkbox" id="group-eval-add-obs" onchange="updateGroupEvalSummary()"
+                                    style="width:15px; height:15px; accent-color:#8b5cf6;">
+                                <span>Gözlem geçmişine de not düş</span>
+                            </label>
+                            <label class="kume-artmayan-toggle" style="padding:5px 9px; font-size:11.5px;">
+                                <input type="checkbox" id="group-eval-as-artmayan" onchange="renderGroupEvalMembersList(); updateGroupEvalSummary()">
+                                <span>Negatif puanı XP yerine <strong>Artmayan (-)</strong> hanesine işle</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sabit Alt Özet & Buton Çubuğu -->
+                <div class="ge-modal-footer">
+                    <div id="group-eval-summary-box" class="ge-summary-box is-empty">
+                        ⚠️ Önce bir işlem ve en az 1 öğrenci seçin.
+                    </div>
+                    <div class="ge-footer-actions">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="btn" onclick="closeGroupEvalModal()"
+                                style="background:var(--tab-bg); color:var(--text-main); border:1px solid var(--border); padding:9px 14px; font-size:12.5px;">
+                                Kapat
+                            </button>
+                            <button type="button" id="btn-group-eval-undo" class="btn" onclick="undoLastKumeBulkXP()"
+                                style="display:none; background:#fff1f2; color:#be123c; border:1px solid #fda4af; padding:9px 12px; font-size:12px; font-weight:700;">
+                                <i class="fas fa-undo"></i> Son İşlemi Geri Al
+                            </button>
+                        </div>
+                        <div class="ge-footer-actions-right">
+                            <button type="button" id="btn-group-eval-keep" class="btn ge-btn-keep" onclick="saveGroupEval(true)" disabled
+                                style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:#fff; padding:9px 14px; font-size:12.5px; display:inline-flex; align-items:center; gap:6px;"
+                                title="Puanları uygular, işlem seçimini sıfırlar ve art arda başka işlem için pencereyi açık bırakır">
+                                <i class="fas fa-forward"></i> Uygula ve Açık Kal
+                            </button>
+                            <button type="button" id="btn-group-eval-save" class="btn btn-purple ge-btn-save" onclick="saveGroupEval(false)" disabled
+                                style="padding:9px 18px; font-size:13px; display:inline-flex; align-items:center; gap:7px;">
+                                <i class="fas fa-save"></i> Uygula ve Kaydet
                             </button>
                         </div>
                     </div>
-
-                    <!-- Değiştirilebilir Ortak Görev Katsayıları -->
-                    <div class="kume-eval-rates-bar">
-                        <div class="kume-eval-rate-field is-pos">
-                            <label for="group-eval-rate-officer-done">Görevli (+XP)</label>
-                            <input type="number" id="group-eval-rate-officer-done" value="5" oninput="onGroupEvalRateInput()">
-                        </div>
-                        <div class="kume-eval-rate-field is-pos">
-                            <label for="group-eval-rate-member-done">Üye (+XP)</label>
-                            <input type="number" id="group-eval-rate-member-done" value="2" oninput="onGroupEvalRateInput()">
-                        </div>
-                        <div class="kume-eval-rate-field is-neg">
-                            <label for="group-eval-rate-officer-fail">Görevli (-XP)</label>
-                            <input type="number" id="group-eval-rate-officer-fail" value="-2" oninput="onGroupEvalRateInput()">
-                        </div>
-                        <div class="kume-eval-rate-field is-neg">
-                            <label for="group-eval-rate-member-fail">Üye (-XP)</label>
-                            <input type="number" id="group-eval-rate-member-fail" value="-1" oninput="onGroupEvalRateInput()">
-                        </div>
-                        <button type="button" class="kume-quick-chip" onclick="resetGroupEvalRates()"
-                            style="padding:5px 8px; font-size:11px; height:29px;"
-                            title="Kurallar'daki varsayılan +5/+2 ve -2/-1 puanlarına sıfırla">↺</button>
-                    </div>
-
-                    <!-- Açılır/Kapanır Göreve Özel Katsayı Tablosu -->
-                    <div id="group-eval-custom-panel" class="kume-eval-custom-panel" style="display:none;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
-                            <span style="font-size:11px; font-weight:800; color:var(--primary);">
-                                Göreve Özel Puanlar (Boş bırakılanlar üstteki ortak oranı kullanır)
-                            </span>
-                            <button type="button" class="kume-quick-chip" style="padding:2px 7px; font-size:10px;"
-                                onclick="resetGroupEvalDutyOverrides()">Özel Puanları Temizle</button>
-                        </div>
-                        <table class="kume-eval-custom-table">
-                            <thead>
-                                <tr>
-                                    <th>Görev</th>
-                                    <th style="color:#059669;">G.+XP</th>
-                                    <th style="color:#10b981;">Ü.+XP</th>
-                                    <th style="color:#dc2626;">G.-XP</th>
-                                    <th style="color:#ef4444;">Ü.-XP</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>🔴 A) PK · İletişim</td>
-                                    <td><input type="number" id="eval-custom-PK-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-PK-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-PK-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-PK-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
-                                </tr>
-                                <tr>
-                                    <td>🔵 B) VA · Rapor/Ödev</td>
-                                    <td><input type="number" id="eval-custom-VA-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-VA-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-VA-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-VA-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
-                                </tr>
-                                <tr>
-                                    <td>🟡 C) AR · Ekipman</td>
-                                    <td><input type="number" id="eval-custom-AR-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-AR-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-AR-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-AR-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
-                                </tr>
-                                <tr>
-                                    <td>🟣 D) HI · Lab/Sessizlik</td>
-                                    <td><input type="number" id="eval-custom-HI-od" placeholder="5" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-HI-md" placeholder="2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-HI-of" placeholder="-2" oninput="onGroupEvalRateInput()"></td>
-                                    <td><input type="number" id="eval-custom-HI-mf" placeholder="-1" oninput="onGroupEvalRateInput()"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Genel Küme Hızlı Kural Butonları -->
-                    <div class="kume-bulk-chip-row" style="margin-bottom:8px;">
-                        <button type="button" class="kume-quick-chip chip-green kume-duty-preset-btn" data-duty-btn="ALL:done"
-                            onclick="applyGroupEvalDutyPreset('ALL', 'done', this)">
-                            <i class="fas fa-check-circle"></i> Tüm Görevler (<span id="duty-rate-ALL-done">+5/+2</span>)
-                        </button>
-                        <button type="button" class="kume-quick-chip chip-red kume-duty-preset-btn" data-duty-btn="ALL:fail"
-                            onclick="applyGroupEvalDutyPreset('ALL', 'fail', this)">
-                            <i class="fas fa-times-circle"></i> Küme Görev İhlali (<span id="duty-rate-ALL-fail">-2/-1</span>)
-                        </button>
-                    </div>
-
-                    <!-- A / B / C / D Görev Matrisi -->
-                    <div class="kume-duty-grid">
-                        <div class="kume-duty-card duty-pk">
-                            <div class="kume-duty-title">
-                                <span>🔴 A) Proje Koordinatörü (PK)</span>
-                            </div>
-                            <div class="kume-duty-sub">Grubun öğretmenle iletişimini sağlar</div>
-                            <div class="kume-duty-actions">
-                                <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="PK:done"
-                                    onclick="applyGroupEvalDutyPreset('PK', 'done', this)">
-                                    <span>✓ İletişim</span><span class="kume-duty-rate-pill" id="duty-rate-PK-done">+5/+2</span>
-                                </button>
-                                <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="PK:fail"
-                                    onclick="applyGroupEvalDutyPreset('PK', 'fail', this)">
-                                    <span>✗ Aksadı</span><span class="kume-duty-rate-pill" id="duty-rate-PK-fail">-2/-1</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="kume-duty-card duty-va">
-                            <div class="kume-duty-title">
-                                <span>🔵 B) Veri Analisti (VA)</span>
-                            </div>
-                            <div class="kume-duty-sub">Raporlama yapar &amp; ödev kontrolü yapar</div>
-                            <div class="kume-duty-actions">
-                                <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="VA:done"
-                                    onclick="applyGroupEvalDutyPreset('VA', 'done', this)">
-                                    <span>✓ Rapor/Ödev</span><span class="kume-duty-rate-pill" id="duty-rate-VA-done">+5/+2</span>
-                                </button>
-                                <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="VA:fail"
-                                    onclick="applyGroupEvalDutyPreset('VA', 'fail', this)">
-                                    <span>✗ Eksik</span><span class="kume-duty-rate-pill" id="duty-rate-VA-fail">-2/-1</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="kume-duty-card duty-ar">
-                            <div class="kume-duty-title">
-                                <span>🟡 C) Ar-Ge Sorumlusu (AR)</span>
-                            </div>
-                            <div class="kume-duty-sub">Ders ekipmanlarını tamamlamasını sağlar</div>
-                            <div class="kume-duty-actions">
-                                <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="AR:done"
-                                    onclick="applyGroupEvalDutyPreset('AR', 'done', this)">
-                                    <span>✓ Ekipman Tam</span><span class="kume-duty-rate-pill" id="duty-rate-AR-done">+5/+2</span>
-                                </button>
-                                <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="AR:fail"
-                                    onclick="applyGroupEvalDutyPreset('AR', 'fail', this)">
-                                    <span>✗ Eksik</span><span class="kume-duty-rate-pill" id="duty-rate-AR-fail">-2/-1</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="kume-duty-card duty-hi">
-                            <div class="kume-duty-title">
-                                <span>🟣 D) Halkla İlişkiler (HI)</span>
-                            </div>
-                            <div class="kume-duty-sub">Lab ve ders sessizliğine uyumu sağlar</div>
-                            <div class="kume-duty-actions">
-                                <button type="button" class="kume-duty-btn is-pos kume-duty-preset-btn" data-duty-btn="HI:done"
-                                    onclick="applyGroupEvalDutyPreset('HI', 'done', this)">
-                                    <span>✓ Uyumlu</span><span class="kume-duty-rate-pill" id="duty-rate-HI-done">+5/+2</span>
-                                </button>
-                                <button type="button" class="kume-duty-btn is-neg kume-duty-preset-btn" data-duty-btn="HI:fail"
-                                    onclick="applyGroupEvalDutyPreset('HI', 'fail', this)">
-                                    <span>✗ İhlal</span><span class="kume-duty-rate-pill" id="duty-rate-HI-fail">-2/-1</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Genel Ders Rubriği -->
-                    <div class="kume-eval-divider-title">Genel Ders Rubriği (&plusmn; XP)</div>
-                    <div class="kume-bulk-chip-row" id="group-eval-rubric-chips">
-                        <button type="button" class="kume-quick-chip chip-green"
-                            onclick="setGroupEvalPreset(5, 'Derse Hazırlıklı Gelme', this)">+5 Hazırlıklı</button>
-                        <button type="button" class="kume-quick-chip chip-green"
-                            onclick="setGroupEvalPreset(5, 'Günün Sorusu', this)">+5 Günün Sorusu</button>
-                        <button type="button" class="kume-quick-chip chip-blue"
-                            onclick="setGroupEvalPreset(10, 'Etkin Katılım / Cevap', this)">+10 Katılım</button>
-                        <button type="button" class="kume-quick-chip chip-blue"
-                            onclick="setGroupEvalPreset(15, 'Ödev / İşbirliği', this)">+15 İşbirliği</button>
-                        <button type="button" class="kume-quick-chip"
-                            style="border-color:rgba(245,158,11,0.5); color:#d97706;"
-                            onclick="setGroupEvalPreset(20, 'Yenilikçi Fikir / Üstün Performans', this)">+20 Üstün
-                            Perf.</button>
-                        <button type="button" class="kume-quick-chip chip-red"
-                            onclick="setGroupEvalPreset(-5, 'Hazırlıksız Gelme', this)">-5 Hazırlıksız</button>
-                        <button type="button" class="kume-quick-chip chip-red"
-                            onclick="setGroupEvalPreset(-10, 'Dersi Bölme', this)">-10 Dersi Bölme</button>
-                        <button type="button" class="kume-quick-chip chip-red"
-                            onclick="setGroupEvalPreset(-15, 'Ödev Teslim Etmeme', this)">-15 Ödev Yok</button>
-                        <button type="button" class="kume-quick-chip chip-red"
-                            onclick="setGroupEvalPreset(-20, 'Ciddi Kural İhlali', this)">-20 Kural İhlali</button>
-                    </div>
                 </div>
-
-                <div style="display:grid; grid-template-columns:130px 1fr; gap:10px; margin-bottom:12px;">
-                    <div class="generic-input-group" style="margin-bottom:0;">
-                        <label style="font-size:12px; font-weight:700;">Grup Puanı (XP):</label>
-                        <input type="number" id="group-eval-xp" value="10"
-                            style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text-main); font-weight:700; box-sizing:border-box;">
-                    </div>
-                    <div class="generic-input-group" style="margin-bottom:0;">
-                        <label style="font-size:12px; font-weight:700;">Açıklama / Kategori:</label>
-                        <input type="text" id="group-eval-reason" placeholder="Örn: Küme Toplu Etkinlik Puanı"
-                            style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text-main); box-sizing:border-box;">
-                    </div>
-                </div>
-
-                <div
-                    style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-                    <div>
-                        <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Yıldız
-                            (1-5):</label>
-                        <div style="font-size:22px; color:var(--yellow); cursor:pointer;" id="group-eval-stars">
-                            <i class="far fa-star" data-val="1" onclick="setGroupEvalStar(1)"></i>
-                            <i class="far fa-star" data-val="2" onclick="setGroupEvalStar(2)"></i>
-                            <i class="far fa-star" data-val="3" onclick="setGroupEvalStar(3)"></i>
-                            <i class="far fa-star" data-val="4" onclick="setGroupEvalStar(4)"></i>
-                            <i class="far fa-star" data-val="5" onclick="setGroupEvalStar(5)"></i>
-                        </div>
-                        <input type="hidden" id="group-eval-star-val" value="0">
-                    </div>
-                    <label
-                        style="display:flex; align-items:center; gap:7px; font-size:12px; font-weight:600; cursor:pointer; user-select:none;">
-                        <input type="checkbox" id="group-eval-add-obs"
-                            style="width:15px; height:15px; accent-color:#8b5cf6;">
-                        <span>Gözlem geçmişine de not düş</span>
-                    </label>
-                </div>
-
-                <label class="kume-artmayan-toggle" style="margin-bottom:12px;">
-                    <input type="checkbox" id="group-eval-as-artmayan" onchange="renderGroupEvalMembersList()">
-                    <span>Negatif puanı XP'den düşmek yerine <strong>Artmayan (-)</strong> hanesine işle</span>
-                </label>
-
-                <button class="btn btn-purple" onclick="saveGroupEval()"
-                    style="width:100%; padding:12px; font-size:14px;"><i class="fas fa-save"></i> Seçili Üyelere Uygula
-                    ve Kaydet</button>
             </div>
         </div>
 
@@ -7722,7 +7792,7 @@
     <script src="js/ui-controller.js?v=6"></script>
     <script src="js/curriculum.js?v=6" onerror="this.onerror=null;this.src='js/curriculum1.js';"></script>
     <script src="js/ui-strategy.js?v=6"></script>
-    <script src="js/ui-students.js?v=10"></script>
+    <script src="js/ui-students.js?v=11"></script>
     <script src="js/ui-schedule.js?v=4"></script>
     <script src="js/ui-tracking.js?v=5"></script>
     <script src="js/ui-checklists.js?v=3"></script>

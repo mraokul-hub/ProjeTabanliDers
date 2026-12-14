@@ -3782,3 +3782,301 @@
                     grid-template-columns: repeat(2, 1fr);
                 }
             }
+
+            /* === GRUBU DEĞERLENDİR & PUANLA (3 SEKMELİ SADE TASARIM) === */
+            .kume-quick-chip.chip-amber {
+                border-color: rgba(245, 158, 11, 0.5);
+                color: #d97706;
+                background: rgba(245, 158, 11, 0.08);
+            }
+            .kume-quick-chip.chip-amber:hover,
+            .kume-quick-chip.chip-amber.active {
+                background: #d97706;
+                color: #ffffff;
+                border-color: #b45309;
+                box-shadow: 0 2px 6px rgba(217, 119, 6, 0.3);
+            }
+
+            .ge-modal-shell {
+                background: var(--modal-bg, #ffffff);
+                color: var(--text-main, #0f172a);
+                border-radius: 16px;
+                max-width: 740px;
+                width: 100%;
+                max-height: 92vh;
+                margin: auto;
+                position: relative;
+                box-shadow: 0 25px 55px rgba(0, 0, 0, 0.45);
+                border: 1px solid var(--border);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .ge-modal-header {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 18px 22px 12px 22px;
+                border-bottom: 1px solid var(--border);
+                flex-shrink: 0;
+            }
+            .ge-modal-body {
+                padding: 14px 22px;
+                overflow-y: auto;
+                flex: 1 1 auto;
+            }
+            .ge-modal-footer {
+                padding: 12px 22px 16px 22px;
+                border-top: 1px solid var(--border);
+                background: var(--modal-bg, #ffffff);
+                flex-shrink: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .ge-section-label {
+                font-size: 11px;
+                font-weight: 800;
+                color: var(--text-muted);
+                text-transform: uppercase;
+                letter-spacing: 0.4px;
+                margin-bottom: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+
+            .ge-step-tabs {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 6px;
+                margin-bottom: 12px;
+            }
+            .ge-step-tab {
+                border: 1.5px solid var(--border);
+                background: var(--bg);
+                color: var(--text-muted);
+                border-radius: 10px;
+                padding: 9px 10px;
+                font-size: 12px;
+                font-weight: 800;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                transition: all 0.15s ease;
+            }
+            .ge-step-tab:hover {
+                border-color: var(--secondary);
+                color: var(--text-main);
+            }
+            .ge-step-tab.active {
+                background: linear-gradient(135deg, #4f46e5, #7c3aed);
+                color: #ffffff;
+                border-color: transparent;
+                box-shadow: 0 3px 10px rgba(79, 70, 229, 0.28);
+            }
+
+            .ge-rates-summary-bar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+                background: var(--bg);
+                border: 1px solid var(--border);
+                border-radius: 9px;
+                padding: 7px 10px;
+                margin-bottom: 10px;
+                font-size: 11.5px;
+                color: var(--text-main);
+            }
+
+            .kume-duty-card.is-disabled {
+                opacity: 0.56;
+                background: var(--tab-bg);
+                border-style: dashed;
+            }
+            .kume-duty-card.is-disabled .kume-duty-btn {
+                cursor: not-allowed;
+                pointer-events: none;
+                filter: grayscale(0.75);
+            }
+            .ge-duty-missing-note {
+                font-size: 10px;
+                font-weight: 800;
+                color: var(--text-muted);
+                background: var(--bg);
+                border: 1px solid var(--border);
+                padding: 1px 6px;
+                border-radius: 6px;
+                white-space: nowrap;
+            }
+
+            .ge-rubric-hint {
+                font-size: 11.5px;
+                color: var(--text-muted);
+                background: rgba(59, 130, 246, 0.08);
+                border: 1px solid rgba(59, 130, 246, 0.22);
+                border-radius: 8px;
+                padding: 7px 10px;
+                margin-bottom: 10px;
+            }
+
+            .ge-member-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 7px 9px;
+                border-radius: 9px;
+                border: 1px solid var(--border);
+                background: var(--modal-bg, #ffffff);
+                cursor: pointer;
+                transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+            }
+            .ge-member-row.is-officer-target {
+                border-color: rgba(79, 70, 229, 0.45);
+                background: rgba(79, 70, 229, 0.05);
+            }
+            .ge-member-row.is-unchecked {
+                opacity: 0.55;
+                background: var(--bg);
+            }
+            .ge-role-impact-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                font-size: 10.5px;
+                font-weight: 800;
+                padding: 2px 7px;
+                border-radius: 999px;
+                white-space: nowrap;
+            }
+            .ge-role-impact-pill.is-pos {
+                background: rgba(16, 185, 129, 0.14);
+                color: #059669;
+            }
+            .ge-role-impact-pill.is-neg {
+                background: rgba(239, 68, 68, 0.14);
+                color: #dc2626;
+            }
+            .ge-role-impact-pill.is-neutral {
+                background: rgba(100, 116, 139, 0.14);
+                color: var(--text-muted);
+            }
+            .ge-role-impact-pill.is-warn {
+                background: rgba(245, 158, 11, 0.16);
+                color: #b45309;
+            }
+
+            .ge-extras-box {
+                background: var(--tab-bg);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 11px 13px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .ge-extras-top {
+                display: grid;
+                grid-template-columns: auto 1fr;
+                gap: 12px;
+                align-items: end;
+            }
+            .ge-extras-checks {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                align-items: center;
+            }
+
+            .ge-summary-box {
+                border-radius: 10px;
+                padding: 9px 12px;
+                font-size: 12px;
+                line-height: 1.45;
+                border: 1px solid var(--border);
+                background: var(--bg);
+                color: var(--text-main);
+            }
+            .ge-summary-box.is-ready {
+                background: rgba(16, 185, 129, 0.08);
+                border-color: rgba(16, 185, 129, 0.4);
+            }
+            .ge-summary-box.is-neg {
+                background: rgba(239, 68, 68, 0.08);
+                border-color: rgba(239, 68, 68, 0.38);
+            }
+            .ge-summary-box.is-empty {
+                background: rgba(245, 158, 11, 0.1);
+                border-color: rgba(245, 158, 11, 0.4);
+                color: var(--text-main);
+            }
+
+            .ge-footer-actions {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            .ge-footer-actions-right {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-left: auto;
+            }
+            .ge-btn-save:disabled,
+            .ge-btn-keep:disabled {
+                opacity: 0.48;
+                cursor: not-allowed;
+                transform: none !important;
+                box-shadow: none !important;
+            }
+
+            @media (max-width: 600px) {
+                #group-eval-modal {
+                    padding: 6px !important;
+                }
+                .ge-modal-shell {
+                    max-height: 96vh;
+                    border-radius: 12px;
+                }
+                .ge-modal-header {
+                    padding: 12px 14px 10px 14px;
+                }
+                .ge-modal-body {
+                    padding: 10px 14px;
+                }
+                .ge-modal-footer {
+                    padding: 10px 14px 12px 14px;
+                }
+                .ge-step-tabs {
+                    grid-template-columns: 1fr;
+                }
+                .kume-duty-grid {
+                    grid-template-columns: 1fr;
+                }
+                #group-eval-members-list {
+                    max-height: 28vh !important;
+                }
+                .ge-extras-top {
+                    grid-template-columns: 1fr;
+                }
+                .ge-footer-actions,
+                .ge-footer-actions-right {
+                    width: 100%;
+                }
+                .ge-footer-actions-right .btn {
+                    flex: 1;
+                    justify-content: center;
+                }
+            }
