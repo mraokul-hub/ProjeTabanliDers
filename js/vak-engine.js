@@ -10,6 +10,16 @@
         return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     };
 
+    function resolveStudent(ref) {
+        const list = Array.isArray(window.studentData) ? window.studentData : [];
+        if (ref && typeof ref === 'object') {
+            if (list.includes(ref)) return ref;
+            ref = ref.id || ref.no;
+        }
+        if (ref === null || ref === undefined || ref === '') return null;
+        return list.find(s => String(s.no) === String(ref) || String(s.id) === String(ref)) || null;
+    }
+
     /**
      * Sınıf bilgisinden (örn: "8/A", "12-C", "4-B") kademe seviyesini (grade_level) ayıklar.
      * @param {string|number} sinif 
@@ -506,9 +516,7 @@
         if (!vakResult || !studentNoOrId) return false;
         if (!Array.isArray(window.studentData)) return false;
 
-        const sIdx = window.studentData.findIndex(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        const sIdx = window.studentData.indexOf(resolveStudent(studentNoOrId));
 
         if (sIdx === -1) return false;
 
@@ -614,7 +622,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     let modalActiveGrade = 8;
     let modalActiveStudent = null;
 
-    function openVakAssessmentModal(studentNo = null) {
+    function openVakAssessmentModal(studentRef = null) {
         const modal = document.getElementById('vak-assessment-modal');
         if (!modal) return;
 
@@ -622,15 +630,15 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         if (select) {
             const list = Array.isArray(window.studentData) ? window.studentData : [];
             let html = '<option value="">-- Öğrenci Seçiniz --</option>';
-            list.forEach(s => {
-                const sName = (s.adSoyad || (s.ad ? (s.ad + ' ' + s.soyad) : '') || s.name || '').trim();
-                const sNo = s.no || '';
-                const sClass = s.sinif || '';
-                const sel = (studentNo && String(sNo) === String(studentNo)) ? 'selected' : '';
-                html += `<option value="${sNo}" data-class="${sClass}" data-name="${sName}" ${sel}>${sNo} - ${sName} (${sClass})</option>`;
+            const preselect = resolveStudent(studentRef);
+            list.forEach((s, idx) => {
+                const sName = escapeFn((s.adSoyad || (s.ad ? (s.ad + ' ' + s.soyad) : '') || s.name || '').trim());
+                const sNo = escapeFn(s.no || '');
+                const sClass = escapeFn(s.sinif || '');
+                const sel = (s === preselect) ? 'selected' : '';
+                html += `<option value="${idx}" ${sel}>${sNo} - ${sName} (${sClass})</option>`;
             });
             select.innerHTML = html;
-            if (studentNo) select.value = studentNo;
         }
 
         onVakModalStudentChange();
@@ -643,11 +651,8 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         const container = document.getElementById('vak-modal-questions-box');
         if (!select || !container) return;
 
-        const selNo = select.value;
-        const opt = select.options[select.selectedIndex];
-        const studentClass = opt ? (opt.getAttribute('data-class') || '8/A') : '8/A';
-
-        modalActiveStudent = (window.studentData || []).find(s => String(s.no) === String(selNo)) || null;
+        modalActiveStudent = select.value !== '' ? ((window.studentData || [])[Number(select.value)] || null) : null;
+        const studentClass = (modalActiveStudent && modalActiveStudent.sinif) || '8/A';
         modalActiveGrade = parseGradeLevel(studentClass);
 
         if (badgeEl) {
@@ -749,10 +754,14 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
             answers.push(checked.value);
         }
 
-        const student = (window.studentData || []).find(s => String(s.no) === String(select.value));
-        const assessment = calculateVakScores(answers, modalActiveGrade, student || { no: select.value });
+        const student = resolveStudent(modalActiveStudent);
+        if (!student) {
+            alert('Öğrenci kaydı bulunamadı.');
+            return;
+        }
+        const assessment = calculateVakScores(answers, modalActiveGrade, student);
 
-        const success = applyVakResultToStudent(select.value, assessment);
+        const success = applyVakResultToStudent(student, assessment);
 
         if (success) {
             const modal = document.getElementById('vak-assessment-modal');
@@ -766,6 +775,19 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // ─────────────────────────────────────────────────────────────
     // 5. RAPORLAMA, TABLO RENDER & SINIF ANALİZİ
     // ─────────────────────────────────────────────────────────────
+
+    let vakRowStudents = [];
+
+    function onVakTableClick(event) {
+        const btn = event.target.closest('[data-vak-action]');
+        if (!btn) return;
+        const student = vakRowStudents[Number(btn.getAttribute('data-vak-row'))];
+        if (!student) return;
+        const action = btn.getAttribute('data-vak-action');
+        if (action === 'print') printStudentVakReport(student);
+        else if (action === 'edit') openVakEditModal(student);
+        else if (action === 'link') openVakLinkHub(student);
+    }
 
     function renderVakReportsTable(selectedClass = '') {
         const tbody = document.getElementById('vak-reports-table-body');
@@ -814,8 +836,9 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
             return;
         }
 
+        vakRowStudents = filtered;
         let html = '';
-        filtered.forEach(s => {
+        filtered.forEach((s, rowIdx) => {
             const safeNo = escapeFn(s.no || '-');
             const safeName = escapeFn(s.adSoyad || '-');
             const safeClass = escapeFn(s.sinif || '-');
@@ -860,13 +883,13 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
                     </div>
                 </td>
                 <td style="padding:10px; text-align:right; white-space:nowrap;">
-                    <button class="btn btn-clear" onclick="VakEngine.printStudentVakReport('${safeNo}')" title="A4 Rapor Çıktısı Al" style="padding:5px 9px; font-size:11px; margin-right:4px;">
+                    <button class="btn btn-clear" type="button" data-vak-action="print" data-vak-row="${rowIdx}" title="A4 Rapor Çıktısı Al" style="padding:5px 9px; font-size:11px; margin-right:4px;">
                         <i class="fas fa-print" style="color:var(--primary);"></i> Çıktı
                     </button>
-                    <button class="btn btn-clear" onclick="VakEngine.openVakEditModal('${safeNo}')" title="Profili Düzenle / Editle" style="padding:5px 9px; font-size:11px; margin-right:4px;">
+                    <button class="btn btn-clear" type="button" data-vak-action="edit" data-vak-row="${rowIdx}" title="Profili Düzenle / Editle" style="padding:5px 9px; font-size:11px; margin-right:4px;">
                         <i class="fas fa-edit" style="color:#d97706;"></i> Editle
                     </button>
-                    <button class="btn btn-clear" onclick="VakEngine.openVakLinkHub('${safeNo}')" title="Modüllere Bağlantı Kur" style="padding:5px 9px; font-size:11px;">
+                    <button class="btn btn-clear" type="button" data-vak-action="link" data-vak-row="${rowIdx}" title="Modüllere Bağlantı Kur" style="padding:5px 9px; font-size:11px;">
                         <i class="fas fa-link" style="color:#10b981;"></i> Bağlan
                     </button>
                 </td>
@@ -874,6 +897,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         });
 
         tbody.innerHTML = html;
+        tbody.onclick = onVakTableClick;
     }
 
     function updateVakStatistics(list) {
@@ -906,9 +930,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // ─────────────────────────────────────────────────────────────
 
     function printStudentVakReport(studentNoOrId) {
-        const student = (window.studentData || []).find(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        const student = resolveStudent(studentNoOrId);
 
         if (!student) {
             alert('Yazdırılacak öğrenci kaydı bulunamadı.');
@@ -922,21 +944,23 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         const safeClass = escapeFn(student.sinif || `${grade}. Sınıf`);
 
         // Değerlendirme nesnesini al ya da üret
-        let details = student.vakDetails;
+        const details = student.vakDetails;
         if (!details || !details.vak_scores) {
-            const defaultKey = student.vak || 'Görsel';
-            details = calculateVakScores([defaultKey === 'Görsel' ? 'V' : (defaultKey === 'İşitsel' ? 'A' : 'K')], grade, student);
+            if (confirm(`${student.adSoyad || 'Bu öğrenci'} için henüz VAK değerlendirmesi yapılmamış. Rapor yalnızca test sonucuyla oluşturulabilir.\n\nŞimdi VAK testini açmak ister misiniz?`)) {
+                openVakAssessmentModal(student);
+            }
+            return;
         }
 
         const scores = details.vak_scores;
-        const insights = details.pedagogical_insights;
-        const recs = details.actionable_recommendations;
+        const insights = details.pedagogical_insights || {};
+        const recs = details.actionable_recommendations || {};
 
         const baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
         const targetUid = (window.currentUser && window.currentUser.uid) ? window.currentUser.uid : (window.activeWorkspaceUid || "");
             const uidParam = targetUid ? `&uid=${encodeURIComponent(targetUid)}` : "";
             const formLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(student.sinif || '')}&no=${encodeURIComponent(student.no || '')}&ad=${encodeURIComponent(student.adSoyad || '')}${uidParam}`;
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(formLink)}&color=0284c7`;
+        const qrDataJson = JSON.stringify(formLink).replace(/</g, '\\u003c');
 
         const printWin = window.open('', '_blank');
         const html = `<!DOCTYPE html>
@@ -981,7 +1005,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
             <h1>🧠 BİLİŞSEL VAK ÖĞRENME STİLİ GELİŞİM KARNESİ</h1>
             <p>T.C. MİLLÎ EĞİTİM BAKANLIĞI • PROJE VE KOÇLUK TABANLI DERS İŞLEME SİSTEMİ</p>
         </div>
-        <img src="${qrUrl}" alt="Doğrulama QR" style="width:75px; height:75px; border-radius:4px; border:1px solid #cbd5e1;">
+        <div id="vak-report-qr" title="Doğrulama QR" style="width:75px; height:75px; border-radius:4px; border:1px solid #cbd5e1; overflow:hidden;"></div>
     </div>
 
     <div class="student-info-grid">
@@ -1028,7 +1052,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
 
     <div class="section-box">
         <div class="section-title">📊 PEDAGOJİK DEĞERLENDİRME & BİLİŞSEL TEŞHİS (${stage})</div>
-        <p style="margin:0 0 8px 0; font-size:9pt; color:#334155;">${insights.summary}</p>
+        <p style="margin:0 0 8px 0; font-size:9pt; color:#334155;">${insights.summary || ''}</p>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
             <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:6px 10px;">
                 <strong style="color:#16a34a; font-size:8pt; display:block; margin-bottom:2px;">💪 Bilişsel Güçlü Yönler:</strong>
@@ -1074,7 +1098,14 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"><\/script>
     <script>
+        try {
+            var qr = qrcode(0, 'M');
+            qr.addData(${qrDataJson});
+            qr.make();
+            document.getElementById('vak-report-qr').innerHTML = qr.createSvgTag({ cellSize: 2, margin: 2, scalable: true });
+        } catch (e) {}
         window.onload = () => { setTimeout(() => { window.print(); }, 800); }
     <\/script>
 </body>
@@ -1088,19 +1119,17 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // 7. EDİTLEME / DÜZENLEME MODALI YÖNETİMİ
     // ─────────────────────────────────────────────────────────────
 
-    let activeEditStudentNo = null;
+    let activeEditStudent = null;
 
     function openVakEditModal(studentNoOrId) {
-        const student = (window.studentData || []).find(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        const student = resolveStudent(studentNoOrId);
 
         if (!student) {
             alert('Düzenlenecek öğrenci bulunamadı.');
             return;
         }
 
-        activeEditStudentNo = student.no;
+        activeEditStudent = student;
         const modal = document.getElementById('vak-edit-modal');
         if (!modal) return;
 
@@ -1122,9 +1151,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     }
 
     function saveVakEditFromModal() {
-        if (!activeEditStudentNo) return;
-
-        const student = (window.studentData || []).find(s => String(s.no) === String(activeEditStudentNo));
+        const student = resolveStudent(activeEditStudent);
         if (!student) return;
 
         const newStyle = document.getElementById('vak-edit-style-select')?.value || 'Görsel';
@@ -1159,7 +1186,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
             actionable_recommendations: generateActionableRecommendations(newStyle, grade)
         };
 
-        applyVakResultToStudent(student.no, updatedDetails);
+        applyVakResultToStudent(student, updatedDetails);
 
         const modal = document.getElementById('vak-edit-modal');
         if (modal) modal.style.display = 'none';
@@ -1172,19 +1199,17 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // 8. BAĞLANTI KURMA & DİĞER MODÜLLERLE ENTEGRASYON
     // ─────────────────────────────────────────────────────────────
 
-    let activeLinkStudentNo = null;
+    let activeLinkStudent = null;
 
     function openVakLinkHub(studentNoOrId) {
-        const student = (window.studentData || []).find(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        const student = resolveStudent(studentNoOrId);
 
         if (!student) {
             alert('Öğrenci bulunamadı.');
             return;
         }
 
-        activeLinkStudentNo = student.no;
+        activeLinkStudent = student;
         const modal = document.getElementById('vak-link-hub-modal');
         if (!modal) return;
 
@@ -1200,7 +1225,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         closeModal('vak-link-hub-modal');
         if (typeof window.openTab === 'function') {
             window.openTab('tab1');
-            const student = (window.studentData || []).find(s => String(s.no) === String(activeLinkStudentNo));
+            const student = resolveStudent(activeLinkStudent);
             if (student && student.sinif && document.getElementById('class-select')) {
                 document.getElementById('class-select').value = student.sinif;
                 if (typeof window.renderStudentTable === 'function') window.renderStudentTable();
@@ -1219,8 +1244,8 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         closeModal('vak-link-hub-modal');
         if (typeof window.openTab === 'function') {
             window.openTab('tab-kocluk');
-            const student = (window.studentData || []).find(s => String(s.no) === String(activeLinkStudentNo));
-            const existingKoc = (window.koclukData || []).find(k => String(k.studentNo) === String(activeLinkStudentNo));
+            const student = resolveStudent(activeLinkStudent);
+            const existingKoc = (window.koclukData || []).find(k => String(k.studentNo) === String(student && student.no));
             if (existingKoc && typeof window.openKoclukDetailModal === 'function') {
                 window.openKoclukDetailModal(existingKoc.id);
             } else if (typeof window.openAddKoclukModal === 'function') {
@@ -1233,7 +1258,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         closeModal('vak-link-hub-modal');
         if (typeof window.openTab === 'function') {
             window.openTab('tab-yks-kocluk');
-            const existingYks = (window.yksKoclukData || []).find(k => String(k.studentNo) === String(activeLinkStudentNo));
+            const existingYks = (window.yksKoclukData || []).find(k => String(k.studentNo) === String(student && student.no));
             if (existingYks && typeof window.openYksDetailModal === 'function') {
                 window.openYksDetailModal(existingYks.id);
             } else if (typeof window.openAddYksKoclukModal === 'function') {
@@ -1264,7 +1289,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     }
 
     async function sendVakWhatsApp() {
-        const student = (window.studentData || []).find(s => String(s.no) === String(activeLinkStudentNo));
+        const student = resolveStudent(activeLinkStudent);
         if (!student) return;
 
         const style = student.vak || 'Görsel';
@@ -1283,7 +1308,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     }
 
     async function sendVakBip() {
-        const student = (window.studentData || []).find(s => String(s.no) === String(activeLinkStudentNo));
+        const student = resolveStudent(activeLinkStudent);
         if (!student) return;
 
         const style = student.vak || 'Görsel';
