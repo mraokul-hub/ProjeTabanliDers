@@ -1142,9 +1142,9 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         const scores = details.vak_scores || {};
 
         document.getElementById('vak-edit-style-select').value = student.vak || 'Görsel';
-        document.getElementById('vak-edit-v-input').value = scores.visual_percentage || 50;
-        document.getElementById('vak-edit-a-input').value = scores.auditory_percentage || 30;
-        document.getElementById('vak-edit-k-input').value = scores.kinesthetic_percentage || 20;
+        document.getElementById('vak-edit-v-input').value = scores.visual_percentage ?? 50;
+        document.getElementById('vak-edit-a-input').value = scores.auditory_percentage ?? 30;
+        document.getElementById('vak-edit-k-input').value = scores.kinesthetic_percentage ?? 20;
         document.getElementById('vak-edit-note-input').value = details.teacherNote || '';
 
         modal.style.display = 'flex';
