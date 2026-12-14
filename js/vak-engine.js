@@ -1258,6 +1258,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         closeModal('vak-link-hub-modal');
         if (typeof window.openTab === 'function') {
             window.openTab('tab-yks-kocluk');
+            const student = resolveStudent(activeLinkStudent);
             const existingYks = (window.yksKoclukData || []).find(k => String(k.studentNo) === String(student && student.no));
             if (existingYks && typeof window.openYksDetailModal === 'function') {
                 window.openYksDetailModal(existingYks.id);
