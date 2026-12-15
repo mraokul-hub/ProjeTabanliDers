@@ -72,6 +72,65 @@ document.addEventListener('DOMContentLoaded', () => {
             window.SoruTakipUI = this;
         },
 
+        getHaftalikSubjectLabel(key) {
+            const map = {
+                matematik: 'Matematik',
+                turkce: 'Türkçe',
+                fen: 'Fen Bilimleri',
+                sosyal: 'Sosyal Bilgiler',
+                ingilizce: 'İngilizce',
+                din: 'Din Kültürü',
+                inkilap: 'T.C. İnkılap Tarihi'
+            };
+            const k = String(key || '').trim().toLowerCase();
+            return map[k] || (k ? k.charAt(0).toLocaleUpperCase('tr-TR') + k.slice(1) : 'Diğer');
+        },
+
+        // haftalik7 ({ d, y, b }) ve eski haftalik5 (sayı) kayıtlarını ortak yapıya çevirir
+        parseHaftalikDersler(entry) {
+            const items = [];
+            let toplamDogru = 0;
+            let toplamYanlis = 0;
+            let toplamBos = 0;
+            let toplamSoru = 0;
+            let hasBreakdown = false;
+
+            if (entry && entry.dersler && typeof entry.dersler === 'object') {
+                Object.entries(entry.dersler).forEach(([k, v]) => {
+                    const label = this.getHaftalikSubjectLabel(k);
+                    if (v && typeof v === 'object') {
+                        const d = Math.max(0, parseInt(v.d, 10) || 0);
+                        const y = Math.max(0, parseInt(v.y, 10) || 0);
+                        const b = Math.max(0, parseInt(v.b, 10) || 0);
+                        const total = d + y + b;
+                        items.push({ key: k, label, d, y, b, total, hasBreakdown: true });
+                        toplamDogru += d;
+                        toplamYanlis += y;
+                        toplamBos += b;
+                        toplamSoru += total;
+                        hasBreakdown = true;
+                    } else if (typeof v === 'number' && !isNaN(v)) {
+                        const total = Math.max(0, Math.floor(v));
+                        items.push({ key: k, label, d: 0, y: 0, b: 0, total, hasBreakdown: false });
+                        toplamSoru += total;
+                    }
+                });
+            }
+
+            if (hasBreakdown) {
+                if (typeof entry.toplamDogru === 'number' && !isNaN(entry.toplamDogru) && items.length === 0) {
+                    toplamDogru = entry.toplamDogru;
+                    toplamYanlis = Number(entry.toplamYanlis) || 0;
+                    toplamBos = Number(entry.toplamBos) || 0;
+                    toplamSoru = toplamDogru + toplamYanlis + toplamBos;
+                }
+            } else if (typeof entry?.toplamSoru === 'number' && !isNaN(entry.toplamSoru) && items.length === 0) {
+                toplamSoru = entry.toplamSoru;
+            }
+
+            return { items, toplamDogru, toplamYanlis, toplamBos, toplamSoru, hasBreakdown };
+        },
+
         // 21 Günlük Tek Ders Dönemi Belirleme (1 Sayfa = 21 Gün)
         set21DaysPeriod() {
             let startVal = this.startDateInput?.value;
@@ -1025,9 +1084,28 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         async processUnawardedXP(data, sid) {
             if (!data || !window.studentData || typeof window.saveData !== 'function') return;
             const updates = {};
-            let totalNewXp = 0;
+            let totalDeltaXp = 0;
 
             Object.entries(data).forEach(([key, entry]) => {
+                if (!entry || entry.mod === 'haftalik5') return;
+
+                // X1 Kararı: 7 günlük D/Y/B kayıtlarında (haftalik7) standart Growth Mindset XP (D*3 + Y*1) delta korumalı uygulanır
+                if (entry.mod === 'haftalik7') {
+                    const parsed = this.parseHaftalikDersler(entry);
+                    const targetXp = (parsed.toplamDogru * 3) + (parsed.toplamYanlis * 1);
+                    const prevAwarded = (entry.awardedXp !== undefined && entry.awardedXp !== null)
+                        ? (parseInt(entry.awardedXp, 10) || 0)
+                        : 0;
+                    const delta = targetXp - prevAwarded;
+
+                    if (delta !== 0 || !entry.xpAdded || entry.awardedXp === undefined) {
+                        totalDeltaXp += delta;
+                        updates[`soru_takip_forms/${window.currentUser.uid}/${sid}/${key}/awardedXp`] = targetXp;
+                        updates[`soru_takip_forms/${window.currentUser.uid}/${sid}/${key}/xpAdded`] = true;
+                    }
+                    return;
+                }
+
                 if (!entry.xpAdded) {
                     const dogru = parseInt(entry.dogru) || 0;
                     const yanlis = parseInt(entry.yanlis) || 0;
@@ -1044,31 +1122,29 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                     }
 
                     if (earned > 0) {
-                        totalNewXp += earned;
+                        totalDeltaXp += earned;
                     }
                     // Formun XP'si işlendi olarak işaretle
                     updates[`soru_takip_forms/${window.currentUser.uid}/${sid}/${key}/xpAdded`] = true;
                 }
             });
 
-            if (totalNewXp > 0) {
-                // Öğrencinin ana profilini bul ve XP ekle
+            if (Object.keys(updates).length > 0) {
                 const student = window.studentData.find(s => String(s.no) === String(sid));
-                if (student) {
-                    student.xp = (parseInt(student.xp) || 0) + Math.floor(totalNewXp);
-                    
-                    // 1. Ana veritabanına kaydet (Öğrenci tablosu için)
-                    window.saveData(); 
-                    
-                    // 2. Formları 'işlendi' olarak işaretle (Bir daha XP eklenmemesi için)
-                    await firebase.database().ref().update(updates);
-                    
-                    // 3. UI Bildirimi
+                if (student && totalDeltaXp !== 0) {
+                    student.xp = Math.max(0, (parseInt(student.xp) || 0) + Math.trunc(totalDeltaXp));
+                    window.saveData();
+                }
+
+                await firebase.database().ref().update(updates);
+
+                if (student && totalDeltaXp !== 0) {
                     if (typeof window.showStatus === 'function') {
-                        window.showStatus(`🎉 Tebrikler! Soru çözümlerinden ${Math.floor(totalNewXp)} XP eklendi!`, false);
+                        const msg = totalDeltaXp > 0
+                            ? `🎉 Tebrikler! Soru çözümlerinden +${Math.trunc(totalDeltaXp)} XP eklendi!`
+                            : `ℹ️ Aynı gün güncellemesiyle ${Math.trunc(totalDeltaXp)} XP düzeltildi.`;
+                        window.showStatus(msg, false);
                     }
-                    
-                    // Eğer öğrenci tablosu açıksa anlık güncelle
                     if (typeof window.renderStudentTable === 'function') {
                         window.renderStudentTable();
                     }
@@ -1107,20 +1183,60 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
 
             entries.forEach(entry => {
                 const hasFoto = Boolean(entry.fotoBase64);
+                const isHaftalik7 = entry.mod === 'haftalik7';
+                const isHaftalik5 = entry.mod === 'haftalik5';
                 const modBadge = {
+                    haftalik7       : '<span title="7 Günlük Veli Takip (D/Y/B)" style="font-size:0.74rem;background:#e0e7ff;color:#3730a3;padding:2px 7px;border-radius:6px;font-weight:700;white-space:nowrap;">📅 7 Günlük</span>',
+                    haftalik5       : '<span title="5 Günlük Veli Takip (Eski)" style="font-size:0.74rem;background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:6px;font-weight:700;white-space:nowrap;">📅 5 Günlük</span>',
                     elle            : '<span title="Elle Giriş"     style="font-size:1rem;">✍️</span>',
                     'elle+fotograf' : '<span title="Elle + Foto"    style="font-size:1rem;">✍️+📷</span>',
                     fotograf        : '<span title="Fotoğraflı"     style="font-size:1rem;">📷</span>',
                     omr             : '<span title="Kağıt Okutma"   style="font-size:1rem;">📄</span>',
                 }[entry.mod] || '';
 
-                // Kaynak + Konu birleştir ve güvenli kaçış uygula
-                const rawKonu = [entry.kaynak, entry.konu].filter(Boolean).join(' / ') || (entry.aciklama || '-');
-                const safeKonu = (typeof window.escapeHTML === 'function') ? window.escapeHTML(rawKonu) : rawKonu;
-                const safeTarih = (typeof window.escapeHTML === 'function') ? window.escapeHTML(entry.tarih || '-') : (entry.tarih || '-');
-                const safeDers = (typeof window.escapeHTML === 'function') ? window.escapeHTML(entry.ders || '-') : (entry.ders || '-');
+                const escFn = (typeof window.escapeHTML === 'function')
+                    ? window.escapeHTML
+                    : (s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+
+                let safeDers = escFn(entry.ders || '-');
+                let safeKonu = '';
+                let tipStr   = tipiBadge[entry.soruTipi] || '';
+                let dogruCell  = entry.dogru  ?? '-';
+                let yanlisCell = entry.yanlis ?? '-';
+                let bosCell    = entry.bos    ?? '-';
+
+                if (isHaftalik7) {
+                    const parsed = this.parseHaftalikDersler(entry);
+                    const acc = (parsed.toplamDogru + parsed.toplamYanlis) > 0
+                        ? Math.round((parsed.toplamDogru / (parsed.toplamDogru + parsed.toplamYanlis)) * 100)
+                        : null;
+                    safeDers = `📅 7 Günlük (${parsed.items.length} Ders)`;
+                    const dagilim = parsed.items
+                        .map(it => `${it.label}: ${it.d}D/${it.y}Y/${it.b}B`)
+                        .join(' · ');
+                    safeKonu = escFn(dagilim || '-');
+                    tipStr = `<span title="7 Günlük Toplam Soru & Başarı" style="font-size:0.75rem;background:#e0e7ff;color:#3730a3;padding:2px 7px;border-radius:12px;font-weight:700;white-space:nowrap;">📊 Toplam: ${parsed.toplamSoru}${acc !== null ? ' (%' + acc + ')' : ''}</span>`;
+                    dogruCell = parsed.toplamDogru;
+                    yanlisCell = parsed.toplamYanlis;
+                    bosCell = parsed.toplamBos;
+                } else if (isHaftalik5) {
+                    const parsed = this.parseHaftalikDersler(entry);
+                    safeDers = `📅 5 Günlük (${parsed.items.length} Ders)`;
+                    const dagilim = parsed.items
+                        .map(it => `${it.label}: ${it.total}`)
+                        .join(' · ');
+                    safeKonu = escFn(dagilim || '-');
+                    tipStr = `<span title="5 Günlük Toplam Soru" style="font-size:0.75rem;background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:12px;font-weight:700;white-space:nowrap;">📊 Toplam: ${parsed.toplamSoru}</span>`;
+                    dogruCell = '-';
+                    yanlisCell = '-';
+                    bosCell = '-';
+                } else {
+                    const rawKonu = [entry.kaynak, entry.konu].filter(Boolean).join(' / ') || (entry.aciklama || '-');
+                    safeKonu = escFn(rawKonu);
+                }
+
+                const safeTarih = escFn(entry.tarih || '-');
                 const safeId = (entry.id || '').replace(/['"\\]/g, '');
-                const tipStr  = tipiBadge[entry.soruTipi] || '';
                 const ogrStr  = entry.ogrSoru > 0 ? `<span style="color:#F97316;font-weight:700;">🙋 ${entry.ogrSoru}</span>` : '-';
 
                 const tr = document.createElement('tr');
@@ -1129,9 +1245,9 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                     <td>${safeDers}</td>
                     <td style="font-size:0.82rem;color:#374151;">${safeKonu}</td>
                     <td>${tipStr}</td>
-                    <td style="color:#10B981;font-weight:700;">${entry.dogru  ?? '-'}</td>
-                    <td style="color:#EF4444;font-weight:700;">${entry.yanlis ?? '-'}</td>
-                    <td style="color:#6B7280;font-weight:700;">${entry.bos    ?? '-'}</td>
+                    <td style="color:#10B981;font-weight:700;">${dogruCell}</td>
+                    <td style="color:#EF4444;font-weight:700;">${yanlisCell}</td>
+                    <td style="color:#6B7280;font-weight:700;">${bosCell}</td>
                     <td style="text-align:center;">${ogrStr}</td>
                     <td style="text-align:center;">${modBadge}
                         ${hasFoto
@@ -1200,43 +1316,77 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
 
             const entries = Object.values(data);
 
-            // ── A. Radar Grafik: Ders bazlı doğru/yanlış dağılımı ──
+            // ── A. Radar Grafik: Ders bazlı doğru/yanlış (7 Günlük D/Y/B doğrudan beslenir) ──
             const dersOzet = {};
+            let hasHaftalik5Radar = false;
             entries.forEach(e => {
+                if (!e) return;
+                if (e.mod === 'haftalik7') {
+                    const parsed = this.parseHaftalikDersler(e);
+                    parsed.items.forEach(it => {
+                        if (!dersOzet[it.label]) dersOzet[it.label] = { dogru: 0, yanlis: 0, haftalik5: 0 };
+                        dersOzet[it.label].dogru  += it.d;
+                        dersOzet[it.label].yanlis += it.y;
+                    });
+                    return;
+                }
+                if (e.mod === 'haftalik5' && e.dersler && typeof e.dersler === 'object') {
+                    Object.entries(e.dersler).forEach(([k, v]) => {
+                        const qty = parseInt(v, 10) || 0;
+                        const label = this.getHaftalikSubjectLabel(k);
+                        if (!dersOzet[label]) dersOzet[label] = { dogru: 0, yanlis: 0, haftalik5: 0 };
+                        dersOzet[label].haftalik5 += qty;
+                        if (qty > 0) hasHaftalik5Radar = true;
+                    });
+                    return;
+                }
                 if (!e.ders) return;
-                if (!dersOzet[e.ders]) dersOzet[e.ders] = { dogru: 0, yanlis: 0 };
+                if (!dersOzet[e.ders]) dersOzet[e.ders] = { dogru: 0, yanlis: 0, haftalik5: 0 };
                 dersOzet[e.ders].dogru  += (e.dogru  || 0);
                 dersOzet[e.ders].yanlis += (e.yanlis || 0);
             });
 
-            const dersLabels    = Object.keys(dersOzet);
-            const dogruValues   = dersLabels.map(d => dersOzet[d].dogru);
-            const yanlisValues  = dersLabels.map(d => dersOzet[d].yanlis);
+            const dersLabels      = Object.keys(dersOzet);
+            const dogruValues     = dersLabels.map(d => dersOzet[d].dogru);
+            const yanlisValues    = dersLabels.map(d => dersOzet[d].yanlis);
+            const haftalik5Values = dersLabels.map(d => dersOzet[d].haftalik5);
+
+            const radarDatasets = [
+                {
+                    label: 'Doğru',
+                    data: dogruValues,
+                    backgroundColor: 'rgba(16,185,129,0.15)',
+                    borderColor: '#10B981',
+                    pointBackgroundColor: '#10B981',
+                    borderWidth: 2,
+                },
+                {
+                    label: 'Yanlış',
+                    data: yanlisValues,
+                    backgroundColor: 'rgba(239,68,68,0.15)',
+                    borderColor: '#EF4444',
+                    pointBackgroundColor: '#EF4444',
+                    borderWidth: 2,
+                }
+            ];
+            if (hasHaftalik5Radar) {
+                radarDatasets.push({
+                    label: '5 Günlük Toplam Soru (Eski)',
+                    data: haftalik5Values,
+                    backgroundColor: 'rgba(79,70,229,0.16)',
+                    borderColor: '#4F46E5',
+                    pointBackgroundColor: '#4F46E5',
+                    borderWidth: 2,
+                });
+            }
 
             const radarCtx = document.getElementById('soru-takip-radar-chart');
-            if (radarCtx && dersLabels.length > 0) {
+            if (radarCtx && dersLabels.length > 0 && typeof Chart !== 'undefined') {
                 this.radarChart = new Chart(radarCtx, {
                     type: 'radar',
                     data: {
                         labels: dersLabels,
-                        datasets: [
-                            {
-                                label: 'Doğru',
-                                data: dogruValues,
-                                backgroundColor: 'rgba(16,185,129,0.15)',
-                                borderColor: '#10B981',
-                                pointBackgroundColor: '#10B981',
-                                borderWidth: 2,
-                            },
-                            {
-                                label: 'Yanlış',
-                                data: yanlisValues,
-                                backgroundColor: 'rgba(239,68,68,0.15)',
-                                borderColor: '#EF4444',
-                                pointBackgroundColor: '#EF4444',
-                                borderWidth: 2,
-                            }
-                        ]
+                        datasets: radarDatasets
                     },
                     options: {
                         responsive: true,
@@ -1247,34 +1397,63 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 });
             }
 
-            // ── B. Çizgi Grafik: Tarihe göre doğru trendi ──
+            // ── B. Çizgi Grafik: Tarihe göre günlük toplam doğru trendi ──
             const tarihOzet = {};
+            const tarih5GunOzet = {};
+            let hasHaftalik5Trend = false;
             entries
-                .filter(e => e.tarih)
+                .filter(e => e && e.tarih)
                 .sort((a, b) => new Date(a.tarih) - new Date(b.tarih))
                 .forEach(e => {
-                    tarihOzet[e.tarih] = (tarihOzet[e.tarih] || 0) + (e.dogru || 0);
+                    if (e.mod === 'haftalik7') {
+                        const parsed = this.parseHaftalikDersler(e);
+                        tarihOzet[e.tarih] = (tarihOzet[e.tarih] || 0) + parsed.toplamDogru;
+                        if (!(e.tarih in tarih5GunOzet)) tarih5GunOzet[e.tarih] = 0;
+                    } else if (e.mod === 'haftalik5') {
+                        const parsed = this.parseHaftalikDersler(e);
+                        tarih5GunOzet[e.tarih] = (tarih5GunOzet[e.tarih] || 0) + parsed.toplamSoru;
+                        if (!(e.tarih in tarihOzet)) tarihOzet[e.tarih] = 0;
+                        hasHaftalik5Trend = true;
+                    } else {
+                        tarihOzet[e.tarih] = (tarihOzet[e.tarih] || 0) + (e.dogru || 0);
+                        if (!(e.tarih in tarih5GunOzet)) tarih5GunOzet[e.tarih] = 0;
+                    }
                 });
 
-            const tarihLabels  = Object.keys(tarihOzet);
-            const tarihDogrular = Object.values(tarihOzet);
+            const tarihLabels    = Object.keys(tarihOzet).sort((a, b) => new Date(a) - new Date(b));
+            const tarihDogrular  = tarihLabels.map(t => tarihOzet[t] || 0);
+            const tarih5GunData  = tarihLabels.map(t => tarih5GunOzet[t] || 0);
+
+            const trendDatasets = [{
+                label: 'Günlük Toplam Doğru',
+                data: tarihDogrular,
+                borderColor: '#4F46E5',
+                backgroundColor: 'rgba(79,70,229,0.08)',
+                tension: 0.4,
+                fill: true,
+                pointBackgroundColor: '#4F46E5',
+                pointRadius: 4,
+            }];
+            if (hasHaftalik5Trend) {
+                trendDatasets.push({
+                    label: '5 Günlük Toplam Soru',
+                    data: tarih5GunData,
+                    borderColor: '#F97316',
+                    backgroundColor: 'rgba(249,115,22,0.10)',
+                    tension: 0.35,
+                    fill: false,
+                    pointBackgroundColor: '#F97316',
+                    pointRadius: 4,
+                });
+            }
 
             const trendCtx = document.getElementById('soru-takip-trend-chart');
-            if (trendCtx && tarihLabels.length > 1) {
+            if (trendCtx && tarihLabels.length > 1 && typeof Chart !== 'undefined') {
                 this.trendChart = new Chart(trendCtx, {
                     type: 'line',
                     data: {
                         labels: tarihLabels,
-                        datasets: [{
-                            label: 'Günlük Toplam Doğru',
-                            data: tarihDogrular,
-                            borderColor: '#4F46E5',
-                            backgroundColor: 'rgba(79,70,229,0.08)',
-                            tension: 0.4,
-                            fill: true,
-                            pointBackgroundColor: '#4F46E5',
-                            pointRadius: 4,
-                        }]
+                        datasets: trendDatasets
                     },
                     options: {
                         responsive: true,
@@ -1308,9 +1487,40 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             const dersOzet = {};
             let toplamKayit = 0;
             this.currentData.forEach(e => {
+                if (!e) return;
+                if (e.mod === 'haftalik7') {
+                    const parsed = this.parseHaftalikDersler(e);
+                    parsed.items.forEach(it => {
+                        if (!dersOzet[it.label]) dersOzet[it.label] = {
+                            dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
+                            temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
+                            gun: new Set()
+                        };
+                        dersOzet[it.label].dogru  += it.d;
+                        dersOzet[it.label].yanlis += it.y;
+                        dersOzet[it.label].bos    += it.b;
+                        if (e.tarih) dersOzet[it.label].gun.add(e.tarih);
+                    });
+                    toplamKayit++;
+                    return;
+                }
+                if (e.mod === 'haftalik5' && e.dersler && typeof e.dersler === 'object') {
+                    Object.entries(e.dersler).forEach(([k, v]) => {
+                        const label = this.getHaftalikSubjectLabel(k);
+                        if (!dersOzet[label]) dersOzet[label] = {
+                            dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
+                            temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
+                            gun: new Set()
+                        };
+                        dersOzet[label].haftalik5Soru += (parseInt(v, 10) || 0);
+                        if (e.tarih) dersOzet[label].gun.add(e.tarih);
+                    });
+                    toplamKayit++;
+                    return;
+                }
                 if (!e.ders) return;
                 if (!dersOzet[e.ders]) dersOzet[e.ders] = { 
-                    dogru: 0, yanlis: 0, bos: 0, 
+                    dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                     temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
                     gun: new Set() 
                 };
@@ -1333,20 +1543,34 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
 
             // Veri tablosu (prompt için okunabilir format)
             const dersTablosu = Object.entries(dersOzet).map(([ders, v]) => {
+                if (v.dogru + v.yanlis === 0 && v.haftalik5Soru > 0) {
+                    return `- ${ders}: 📅 5 Günlük Takip: ${v.haftalik5Soru} soru (${v.gun.size} gün)`;
+                }
                 const basari = v.dogru + v.yanlis > 0
                     ? Math.round((v.dogru / (v.dogru + v.yanlis)) * 100)
                     : 0;
                 let detay = `- ${ders}: ${v.dogru}D, ${v.yanlis}Y, ${v.bos}B → Başarı: %${basari}`;
-                detay += ` | (${v.temel} Temel, ${v.yeniNesil} LGS tarzı test)`;
+                if (v.temel > 0 || v.yeniNesil > 0) detay += ` | (${v.temel} Temel, ${v.yeniNesil} LGS tarzı test)`;
+                if (v.haftalik5Soru > 0) detay += ` | 📅 Eski Takip: +${v.haftalik5Soru} soru`;
                 if (v.ogrSoru > 0) detay += ` | 🙋 Öğretmene soracağı soru: ${v.ogrSoru}`;
                 return detay;
             }).join('\n');
 
             // Son 5 girişin tarihleri (trend için)
             const sonGirisler = [...this.currentData]
-                .filter(e => e.tarih && e.ders)
+                .filter(e => e && e.tarih && (e.ders || e.mod === 'haftalik7' || e.mod === 'haftalik5'))
                 .slice(0, 5)
-                .map(e => `  • ${e.tarih} | ${e.ders}: ${e.dogru ?? 0}D / ${e.yanlis ?? 0}Y`)
+                .map(e => {
+                    if (e.mod === 'haftalik7') {
+                        const p = this.parseHaftalikDersler(e);
+                        return `  • ${e.tarih} | 📅 7 Günlük Takip: ${p.toplamDogru}D / ${p.toplamYanlis}Y / ${p.toplamBos}B (Toplam ${p.toplamSoru})`;
+                    }
+                    if (e.mod === 'haftalik5') {
+                        const p = this.parseHaftalikDersler(e);
+                        return `  • ${e.tarih} | 📅 5 Günlük Takip: Toplam ${p.toplamSoru} soru`;
+                    }
+                    return `  • ${e.tarih} | ${e.ders}: ${e.dogru ?? 0}D / ${e.yanlis ?? 0}Y`;
+                })
                 .join('\n');
 
             // ── Prompt oluştur ──
@@ -1470,9 +1694,38 @@ Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
 
             const dersOzet = {};
             this.currentData.forEach(e => {
+                if (!e) return;
+                if (e.mod === 'haftalik7') {
+                    const parsed = this.parseHaftalikDersler(e);
+                    parsed.items.forEach(it => {
+                        if (!dersOzet[it.label]) dersOzet[it.label] = {
+                            dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
+                            temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
+                            gun: new Set()
+                        };
+                        dersOzet[it.label].dogru  += it.d;
+                        dersOzet[it.label].yanlis += it.y;
+                        dersOzet[it.label].bos    += it.b;
+                        if (e.tarih) dersOzet[it.label].gun.add(e.tarih);
+                    });
+                    return;
+                }
+                if (e.mod === 'haftalik5' && e.dersler && typeof e.dersler === 'object') {
+                    Object.entries(e.dersler).forEach(([k, v]) => {
+                        const label = this.getHaftalikSubjectLabel(k);
+                        if (!dersOzet[label]) dersOzet[label] = {
+                            dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
+                            temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
+                            gun: new Set()
+                        };
+                        dersOzet[label].haftalik5Soru += (parseInt(v, 10) || 0);
+                        if (e.tarih) dersOzet[label].gun.add(e.tarih);
+                    });
+                    return;
+                }
                 if (!e.ders) return;
                 if (!dersOzet[e.ders]) dersOzet[e.ders] = { 
-                    dogru: 0, yanlis: 0, bos: 0, 
+                    dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                     temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
                     gun: new Set() 
                 };
@@ -1489,8 +1742,13 @@ Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
             });
 
             const dersTablosu = Object.entries(dersOzet).map(([ders, v]) => {
+                if (v.dogru + v.yanlis === 0 && v.haftalik5Soru > 0) {
+                    return `- ${ders}: 📅 5 Günlük Takip: ${v.haftalik5Soru} soru (${v.gun.size} gün)`;
+                }
                 const basari = v.dogru + v.yanlis > 0 ? Math.round((v.dogru / (v.dogru + v.yanlis)) * 100) : 0;
-                let msj = `- ${ders}: ${v.dogru}D, ${v.yanlis}Y → Başarı: %${basari} (${v.temel} Temel, ${v.yeniNesil} LGS tarzı test)`;
+                let msj = `- ${ders}: ${v.dogru}D, ${v.yanlis}Y, ${v.bos}B → Başarı: %${basari}`;
+                if (v.temel > 0 || v.yeniNesil > 0) msj += ` (${v.temel} Temel, ${v.yeniNesil} LGS tarzı test)`;
+                if (v.haftalik5Soru > 0) msj += ` | 📅 Eski Takip: +${v.haftalik5Soru} soru`;
                 if (v.ogrSoru > 0) msj += ` | Öğretmene soracağı: ${v.ogrSoru} soru var.`;
                 return msj;
             }).join('\n');

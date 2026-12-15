@@ -928,11 +928,11 @@
                         </div>
                         <div class="form-group">
                             <label>Varsayılan XP Ödülü:</label>
-                            <input type="number" id="track-xp" value="10">
+                            <input type="number" id="track-xp" value="10" min="0" oninput="onTrackXpInput()">
                         </div>
                         <div class="form-group">
-                            <label>Varsayılan Ceza XP (Yapmayanlar):</label>
-                            <input type="number" id="track-penalty" value="5">
+                            <label>Varsayılan Ceza XP (Yapmayan / Getirmeyen):</label>
+                            <input type="number" id="track-penalty" value="5" min="0" oninput="onTrackPenaltyManualInput()">
                         </div>
                         <button id="track-add-btn" class="btn" onclick="addTrackingItem()" style="width:100%;"><i
                                 class="fas fa-check"></i>
@@ -2495,10 +2495,16 @@
                         <tbody id="eval-body"></tbody>
                     </table>
                 </div>
-                <div style="margin-top:20px; display:flex; justify-content:space-between; gap:10px;">
-                    <button class="btn btn-purple" id="finish-evaluation-btn" onclick="finishEvaluation()"
-                        style="background:var(--secondary);"><i class="fas fa-archive"></i> Değerlendirmeyi Bitir (Ödevi
-                        Eski Ödevlere (Pasife) Al)</button>
+                <div style="margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <button type="button" class="btn" id="apply-unmarked-penalties-btn" onclick="applyUnmarkedTrackingPenaltiesAction()"
+                            style="display:none; align-items:center; gap:6px; background:#dc2626; color:#ffffff; font-weight:700;">
+                            <i class="fas fa-minus-circle"></i> Eksiklere Ceza İşle
+                        </button>
+                        <button class="btn btn-purple" id="finish-evaluation-btn" onclick="finishEvaluation()"
+                            style="background:var(--secondary);"><i class="fas fa-archive"></i> Değerlendirmeyi Bitir (Ödevi
+                            Eski Ödevlere (Pasife) Al)</button>
+                    </div>
                     <button class="btn" onclick="closeEvaluation()">Kapat ve Kaydet</button>
                 </div>
             </div>
@@ -4765,10 +4771,10 @@
                                         style="width:100%; padding:5px 7px; font-size:11.5px; border-radius:6px; border:1px solid var(--border);">
                                 </div>
                             </div>
-                            <div style="display:flex; gap:6px;">
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                 <button type="button" class="btn" id="btn-period-this-week"
                                     style="flex:1; padding:4px 6px; font-size:10.5px; background:#e0e7ff; color:#3730a3; border:none; border-radius:5px; font-weight:700; cursor:pointer;">
-                                    Bu Hafta
+                                    Bu Hafta (7 Gün)
                                 </button>
                                 <button type="button" class="btn" id="btn-period-next-week"
                                     style="flex:1; padding:4px 6px; font-size:10.5px; background:#f1f5f9; color:#475569; border:none; border-radius:5px; font-weight:700; cursor:pointer;">
@@ -6645,14 +6651,6 @@
                             class="fas fa-times"></i></button>
                 </div>
                 <div style="flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px;">
-                    <input type="hidden" id="edit-hata-koc-id">
-                    <input type="hidden" id="edit-hata-id">
-
-                    <div style="display:grid; grid-template-columns: 1fr 2fr; gap:10px;">
-                        <div>
-                            <label style="font-size:11px; font-weight:700;">DERS:</label>
-                            <select id="edit-hata-ders"
-                                style="width:100%; padding:7px; border-radius:6px; border:1px solid var(--border); font-size:12.5px;">
                                 <option value="Matematik">📘 Matematik</option>
                                 <option value="Fen Bilimleri">🔬 Fen Bilimleri</option>
                                 <option value="Türkçe">📕 Türkçe</option>
@@ -7788,15 +7786,15 @@
     <!-- ============================================================ -->
     <script src="js/pdf-excel-parser.js?v=4"></script>
     <script src="js/app-config.js?v=8"></script>
-    <script src="js/db-services.js?v=10"></script>
+    <script src="js/db-services.js?v=11"></script>
     <script src="js/ui-controller.js?v=6"></script>
     <script src="js/curriculum.js?v=6" onerror="this.onerror=null;this.src='js/curriculum1.js';"></script>
     <script src="js/ui-strategy.js?v=6"></script>
     <script src="js/ui-students.js?v=11"></script>
     <script src="js/ui-schedule.js?v=4"></script>
-    <script src="js/ui-tracking.js?v=5"></script>
+    <script src="js/ui-tracking.js?v=6"></script>
     <script src="js/ui-checklists.js?v=3"></script>
-    <script src="js/ui-exams.js?v=9"></script>
+    <script src="js/ui-exams.js?v=10"></script>
 
     <!-- 10. İleri Çalışma Grupları & 11. Proje Grupları Modülleri -->
     <script src="js/ui-ileri-gruplar.js?v=3" onerror="this.onerror=null;this.src='ui-ileri-gruplar.js';"></script>
@@ -7805,7 +7803,7 @@
     <script src="js/auth.js?v=7"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-    <script src="js/ui-soru-takip.js?v=2"></script>
+    <script src="js/ui-soru-takip.js?v=4"></script>
     <script src="js/ui-kocluk.js?v=1"></script>
     <script src="js/ui-yks-kocluk.js?v=3"></script>
     <script src="js/vak-engine.js?v=1"></script>

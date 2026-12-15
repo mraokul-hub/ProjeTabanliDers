@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Soru Çözüm Takip Formu</title>
+    <title>Veli 7 Günlük (D/Y/B) Soru Çözüm Takip Sistemi</title>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -11,81 +11,115 @@
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
         :root {
             --primary: #4F46E5;
             --primary-hover: #4338CA;
+            --primary-soft: rgba(79, 70, 229, 0.08);
             --bg-color: #F3F4F6;
             --surface: #FFFFFF;
+            --surface-alt: #F8FAFC;
             --text-main: #111827;
             --text-muted: #6B7280;
             --border: #E5E7EB;
+            --border-strong: #CBD5E1;
             --success: #10B981;
+            --success-soft: rgba(16, 185, 129, 0.12);
             --error: #EF4444;
+            --error-soft: rgba(239, 68, 68, 0.1);
+            --slate: #64748B;
             --orange: #F97316;
+            --warning: #D97706;
+            --locked-bg: #F1F5F9;
+            --locked-border: #CBD5E1;
+            --locked-text: #64748B;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-main);
-            padding: 1rem;
+            padding: 0.75rem;
             display: flex;
             justify-content: center;
             align-items: flex-start;
             min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .container {
             background-color: var(--surface);
-            padding: 2rem;
+            padding: 1.2rem;
             border-radius: 16px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.07);
             width: 100%;
-            max-width: 480px;
+            max-width: 520px;
             margin: 0 auto;
+            transition: max-width 0.25s ease;
+        }
+
+        @media (min-width: 768px) {
+            body { padding: 1.25rem; }
+            .container { padding: 1.75rem 1.85rem; }
+            .container.wide-mode { max-width: 780px; }
+        }
+
+        @media (min-width: 1024px) {
+            body { padding: 1.5rem; }
+            .container.wide-mode { max-width: 1260px; }
         }
 
         h2 {
-            font-size: 1.4rem;
+            font-size: 1.35rem;
             color: var(--primary);
             text-align: center;
             margin-bottom: 0.25rem;
+            font-weight: 800;
         }
 
         p.subtitle {
             text-align: center;
             color: var(--text-muted);
-            margin-bottom: 1.5rem;
-            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            font-size: 0.88rem;
         }
 
-        /* ── Mod Sekmeleri ── */
+        /* ── Üst Ana Mod Sekmeleri ── */
         .mode-tabs {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 1.5rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 1.2rem;
             background: var(--bg-color);
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 5px;
         }
 
+        @media (min-width: 640px) {
+            .mode-tabs { grid-template-columns: repeat(4, 1fr); }
+        }
+
         .mode-tab-btn {
-            flex: 1;
-            padding: 0.6rem 0.5rem;
+            padding: 0.65rem 0.5rem;
             background: transparent;
             border: none;
-            border-radius: 7px;
-            font-family: 'Inter', sans-serif;
-            font-size: 0.82rem;
-            font-weight: 600;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 700;
             color: var(--text-muted);
             cursor: pointer;
             transition: all 0.2s;
-            width: auto;
+            width: 100%;
+            margin-top: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-height: 40px;
         }
 
         .mode-tab-btn.active {
@@ -95,9 +129,765 @@
         }
 
         .mode-panel { display: none; }
-        .mode-panel.active { display: block; }
+        .mode-panel.active { display: block; animation: fadeSlideIn 0.2s ease; }
 
-        /* ── GÖREV 1: Progress Bar (Wizard) ── */
+        /* ── 7 GÜNLÜK (D/Y/B) TAKİP SİSTEMİ STİLLERİ ── */
+        .w5-top-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 0.9rem;
+            padding: 0.6rem 0.85rem;
+            border-radius: 10px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            font-size: 0.78rem;
+        }
+
+        .w5-conn-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .w5-conn-badge.cloud { color: #059669; }
+        .w5-conn-badge.local { color: #4F46E5; }
+
+        .w5-demo-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .w5-mini-btn {
+            width: auto;
+            margin: 0;
+            padding: 0.38rem 0.72rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            border-radius: 7px;
+            border: 1px solid var(--border-strong);
+            background: #fff;
+            color: var(--text-main);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 32px;
+        }
+
+        .w5-mini-btn:hover { background: #EEF2FF; border-color: var(--primary); color: var(--primary); }
+        .w5-mini-btn.accent { background: #EEF2FF; border-color: #C7D2FE; color: var(--primary); }
+        .w5-mini-btn.danger { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+
+        /* Alt Görünüm Sekmeleri (Tüm Dersler | Ders Ders | Geçmiş Kayıtlar) */
+        .w5-subtabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 1rem;
+            background: #EEF2FF;
+            padding: 4px;
+            border-radius: 10px;
+        }
+
+        .w5-subtab-btn {
+            width: 100%;
+            margin: 0;
+            padding: 0.6rem 0.4rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: #4338CA;
+            cursor: pointer;
+            min-height: 42px;
+            transition: all 0.2s;
+        }
+
+        .w5-subtab-btn.active {
+            background: var(--primary);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+        }
+
+        /* Dönem Kontrol Çubuğu (Sabit 7 Gün: Pzt–Paz) */
+        .w5-period-bar {
+            background: var(--surface-alt);
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            padding: 0.85rem;
+            margin-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .w5-period-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .w5-period-title {
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .w5-period-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: var(--primary-soft);
+            color: var(--primary);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .w5-period-nav {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .w5-period-nav input[type="date"],
+        .w5-period-row input[type="date"] {
+            width: auto;
+            padding: 0.35rem 0.55rem;
+            font-size: 0.78rem;
+            border-radius: 7px;
+            min-height: 34px;
+        }
+
+        /* Özet KPI Kartları */
+        .w5-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 1rem;
+        }
+
+        @media (min-width: 640px) {
+            .w5-kpi-grid { grid-template-columns: repeat(4, 1fr); }
+        }
+
+        .w5-kpi-card {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.7rem 0.85rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .w5-kpi-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-muted);
+        }
+
+        .w5-kpi-val {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .w5-kpi-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* D/Y/B Renk Yardımcıları */
+        .c-d { color: #059669; font-weight: 700; }
+        .c-y { color: #DC2626; font-weight: 700; }
+        .c-b { color: #64748B; font-weight: 700; }
+
+        /* Kural Bilgi Şeridi */
+        .w5-lock-legend {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            font-size: 0.76rem;
+            margin-bottom: 0.9rem;
+            padding: 0.55rem 0.85rem;
+            border-radius: 9px;
+            background: #FFFBEB;
+            border: 1px solid #FDE68A;
+            color: #92400E;
+        }
+
+        .w5-dyb-legend-pills {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .w5-dyb-pill {
+            font-size: 0.7rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 6px;
+        }
+        .w5-dyb-pill.d { background: #D1FAE5; color: #065F46; }
+        .w5-dyb-pill.y { background: #FEE2E2; color: #991B1B; }
+        .w5-dyb-pill.b { background: #E2E8F0; color: #334155; }
+
+        /* Ders Çipleri (Ders Ders Modu) */
+        .w5-subject-chips {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .w5-subject-chip {
+            width: auto;
+            margin: 0;
+            padding: 0.55rem 0.85rem;
+            border-radius: 999px;
+            border: 1.5px solid var(--border);
+            background: #fff;
+            color: var(--text-main);
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 40px;
+            transition: all 0.18s;
+        }
+
+        .w5-subject-chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+
+        .w5-subject-chip.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+            box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+        }
+
+        .w5-chip-count {
+            font-size: 0.72rem;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: rgba(17, 24, 39, 0.08);
+            font-weight: 800;
+        }
+
+        .w5-subject-chip.active .w5-chip-count {
+            background: rgba(255, 255, 255, 0.22);
+            color: #fff;
+        }
+
+        /* Ders Ders Modu — 7 Gün Kartları (D/Y/B) */
+        .w5-day-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 1rem;
+        }
+
+        .w5-day-row-card {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 0.9rem 1rem;
+            border-radius: 12px;
+            border: 1.5px solid var(--border);
+            background: #fff;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        @media (min-width: 700px) {
+            .w5-day-row-card {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+            }
+        }
+
+        .w5-day-row-card.is-today { border-color: #A5B4FC; background: #FAFAFF; }
+        .w5-day-row-card.is-editable-saved { border-color: #6EE7B7; background: #F0FDF4; }
+        .w5-day-row-card.is-locked { border-color: var(--locked-border); background: var(--locked-bg); }
+
+        .w5-day-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .w5-day-header {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .w5-day-name { font-size: 0.95rem; font-weight: 800; color: var(--text-main); }
+        .w5-day-date { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+        .w5-day-subtotals { font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }
+
+        .w5-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            width: fit-content;
+            line-height: 1.3;
+        }
+
+        .w5-status-badge.locked   { background: #E2E8F0; color: #475569; }
+        .w5-status-badge.editable { background: #D1FAE5; color: #065F46; }
+        .w5-status-badge.new-day  { background: #EEF2FF; color: #4338CA; }
+
+        .w5-dyb-input-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 100%;
+        }
+
+        @media (min-width: 700px) {
+            .w5-dyb-input-group { width: 280px; flex-shrink: 0; }
+        }
+
+        .w5-dyb-field {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .w5-dyb-field label {
+            font-size: 0.7rem;
+            font-weight: 800;
+            margin: 0;
+        }
+
+        .w5-num-input {
+            width: 100% !important;
+            min-height: 44px;
+            text-align: center;
+            font-size: 1rem !important;
+            font-weight: 800;
+            border-radius: 9px !important;
+            padding: 0.4rem !important;
+            border: 1.5px solid var(--border-strong) !important;
+            background: #fff !important;
+            color: var(--text-main) !important;
+        }
+
+        .w5-num-input.f-d { border-top: 3px solid #10B981 !important; }
+        .w5-num-input.f-y { border-top: 3px solid #EF4444 !important; }
+        .w5-num-input.f-b { border-top: 3px solid #94A3B8 !important; }
+
+        .w5-num-input:focus {
+            border-color: var(--primary) !important;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14) !important;
+        }
+
+        .w5-num-input:disabled {
+            background: #E2E8F0 !important;
+            color: #64748B !important;
+            border-color: #CBD5E1 !important;
+            cursor: not-allowed;
+        }
+
+        .w5-num-input.dirty {
+            border-color: var(--orange) !important;
+            background: #FFF7ED !important;
+        }
+
+        /* Matris Görünümü (1024px+ Masaüstü Tablo | <1024px Kart/Akordeon) */
+        .w5-matrix-desktop { display: none; }
+        .w5-matrix-mobile  { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1rem; }
+
+        @media (min-width: 1024px) {
+            .w5-matrix-desktop { display: block; margin-bottom: 1rem; }
+            .w5-matrix-mobile  { display: none; }
+        }
+
+        .w5-table-wrap {
+            overflow-x: auto;
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .w5-matrix-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        .w5-matrix-table th,
+        .w5-matrix-table td {
+            padding: 0.5rem 0.3rem;
+            border-bottom: 1px solid var(--border);
+            border-right: 1px solid #F1F5F9;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .w5-matrix-table th {
+            background: var(--surface-alt);
+            font-weight: 700;
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        .w5-matrix-table th:first-child,
+        .w5-matrix-table td:first-child {
+            text-align: left;
+            padding-left: 0.75rem;
+            font-weight: 700;
+            min-width: 128px;
+            border-right: 1.5px solid var(--border);
+        }
+
+        .w5-matrix-table th.col-locked,
+        .w5-matrix-table td.col-locked {
+            background: var(--locked-bg);
+        }
+
+        .w5-matrix-table th.col-editable {
+            background: #ECFDF5;
+        }
+
+        .w5-matrix-table td.col-total,
+        .w5-matrix-table th.col-total {
+            background: #EEF2FF;
+            color: var(--primary);
+            font-weight: 800;
+            min-width: 88px;
+            border-right: none;
+        }
+
+        .w5-matrix-table tfoot td {
+            background: #F8FAFC;
+            font-weight: 800;
+            border-top: 2px solid var(--border-strong);
+            border-bottom: none;
+            color: var(--text-main);
+            padding: 0.6rem 0.35rem;
+        }
+
+        .w5-matrix-table tfoot td.grand-total {
+            background: var(--primary);
+            color: #fff;
+            font-size: 0.9rem;
+        }
+
+        .w5-th-dyb {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            margin-top: 4px;
+            font-size: 0.64rem;
+            font-weight: 800;
+        }
+
+        .w5-cell-dyb {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 3px;
+            min-width: 112px;
+        }
+
+        .w5-matrix-mini-input {
+            width: 100% !important;
+            min-width: 34px;
+            min-height: 34px;
+            padding: 0.2rem 0.1rem !important;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.82rem !important;
+            border-radius: 6px !important;
+        }
+
+        .w5-cell-meta {
+            font-size: 0.66rem;
+            color: var(--text-muted);
+            margin-top: 3px;
+            font-weight: 600;
+        }
+
+        .w5-total-sub {
+            font-size: 0.65rem;
+            font-weight: 700;
+            margin-top: 2px;
+            white-space: nowrap;
+        }
+
+        /* Mobil / Tablet Kart Akordeon Düzeni */
+        .w5-acc-card {
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        .w5-acc-card.is-locked { border-color: var(--locked-border); background: var(--locked-bg); }
+        .w5-acc-card.is-editable-saved { border-color: #6EE7B7; }
+
+        .w5-acc-header {
+            width: 100%;
+            margin: 0;
+            padding: 0.85rem 1rem;
+            background: transparent;
+            color: var(--text-main);
+            border: none;
+            border-radius: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-align: left;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .w5-acc-header:hover { background: rgba(79, 70, 229, 0.04); }
+
+        .w5-acc-body {
+            display: none;
+            padding: 0 0.9rem 0.9rem 0.9rem;
+            border-top: 1px dashed var(--border);
+        }
+
+        .w5-acc-card.open .w5-acc-body { display: block; }
+
+        .w5-acc-subj-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 0.75rem;
+        }
+
+        .w5-acc-subj-row {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.65rem 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .w5-acc-card.is-locked .w5-acc-subj-row { background: #F8FAFC; }
+
+        .w5-acc-subj-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            font-weight: 800;
+        }
+
+        .w5-acc-dyb-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .w5-acc-dyb-grid label {
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 2px;
+        }
+
+        /* Kaydet Çubuğu */
+        .w5-save-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 0.85rem 1rem;
+            background: #EEF2FF;
+            border: 1.5px solid #C7D2FE;
+            border-radius: 12px;
+        }
+
+        .w5-save-summary {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #312E81;
+        }
+
+        .w5-save-btn {
+            width: auto;
+            margin: 0;
+            min-width: 210px;
+            padding: 0.75rem 1.25rem;
+            background: var(--primary);
+            color: #fff;
+            font-weight: 800;
+            font-size: 0.9rem;
+            border-radius: 10px;
+        }
+
+        @media (max-width: 639px) {
+            .w5-save-btn { width: 100%; }
+        }
+
+        /* Geçmiş Kayıtlar */
+        .w5-filter-box {
+            background: var(--surface-alt);
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            padding: 0.85rem;
+            margin-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .w5-filter-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        @media (min-width: 640px) {
+            .w5-filter-grid { grid-template-columns: 1fr 1fr 1.2fr; }
+        }
+
+        .w5-filter-grid label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 3px;
+        }
+
+        .w5-history-card {
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            background: #fff;
+            padding: 1rem;
+            margin-bottom: 12px;
+        }
+
+        .w5-history-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.65rem;
+            border-bottom: 1px dashed var(--border);
+        }
+
+        .w5-subject-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 0.75rem;
+        }
+
+        .w5-subject-pill {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+
+        .w5-history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.79rem;
+        }
+
+        .w5-history-table th,
+        .w5-history-table td {
+            padding: 0.5rem 0.45rem;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+        }
+
+        .w5-history-table th {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            background: var(--surface-alt);
+        }
+
+        .w5-empty-box {
+            text-align: center;
+            padding: 2rem 1rem;
+            color: var(--text-muted);
+            background: var(--surface-alt);
+            border: 1.5px dashed var(--border-strong);
+            border-radius: 12px;
+            font-size: 0.88rem;
+        }
+
+        /* Toast Bildirimi */
+        #w5-toast-container {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: min(92vw, 440px);
+            pointer-events: none;
+        }
+
+        .w5-toast {
+            padding: 0.8rem 1rem;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #fff;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            pointer-events: auto;
+            animation: toastUp 0.25s ease;
+        }
+
+        .w5-toast.success { background: #059669; }
+        .w5-toast.error   { background: #DC2626; }
+        .w5-toast.warning { background: #D97706; }
+        .w5-toast.info    { background: #4F46E5; }
+
+        @keyframes toastUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ── MEVCUT WIZARD / FOTO / OMR STİLLERİ ── */
         .progress-bar-wrapper {
             display: flex;
             gap: 6px;
@@ -124,7 +914,6 @@
             margin-left: 4px;
         }
 
-        /* ── GÖREV 1: Wizard Adımları ── */
         .wizard-step { display: none; }
         .wizard-step.active {
             display: block;
@@ -132,7 +921,7 @@
         }
 
         @keyframes fadeSlideIn {
-            from { opacity: 0; transform: translateX(12px); }
+            from { opacity: 0; transform: translateX(8px); }
             to   { opacity: 1; transform: translateX(0); }
         }
 
@@ -142,7 +931,6 @@
             margin-top: 1rem;
         }
 
-        /* ── Form Elemanları ── */
         .form-group { margin-bottom: 1rem; }
 
         label {
@@ -161,7 +949,7 @@
             padding: 0.7rem 0.85rem;
             border: 1.5px solid var(--border);
             border-radius: 8px;
-            font-family: 'Inter', sans-serif;
+            font-family: inherit;
             font-size: 0.95rem;
             transition: border-color 0.2s, box-shadow 0.2s;
             background: #fff;
@@ -174,7 +962,6 @@
             box-shadow: 0 0 0 3px rgba(79,70,229,0.1);
         }
 
-        /* GÖREV 2: Hata durumu */
         input.field-error, select.field-error {
             border-color: var(--error) !important;
             box-shadow: 0 0 0 3px rgba(239,68,68,0.12) !important;
@@ -195,7 +982,6 @@
             gap: 0.75rem;
         }
 
-        /* ── Butonlar ── */
         button {
             width: 100%;
             background-color: var(--primary);
@@ -212,12 +998,12 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
-            font-family: 'Inter', sans-serif;
+            font-family: inherit;
         }
 
         button:hover   { background-color: var(--primary-hover); }
         button:active  { transform: scale(0.98); }
-        button:disabled { background-color: var(--text-muted); cursor: not-allowed; }
+        button:disabled { background-color: var(--text-muted); cursor: not-allowed; opacity: 0.7; }
 
         .btn-secondary {
             background-color: #f3f4f6;
@@ -232,7 +1018,6 @@
         .btn-success { background-color: var(--success); }
         .btn-success:hover { background-color: #059669; }
 
-        /* ── Fotoğraf Alanı ── */
         .photo-drop-zone {
             border: 2px dashed var(--border);
             border-radius: 10px;
@@ -262,7 +1047,6 @@
             border: 1.5px solid var(--border);
         }
 
-        /* ── OMR Kamera ── */
         #omrSection { margin-bottom: 0.5rem; }
 
         #cameraWrapper {
@@ -289,7 +1073,6 @@
 
         .omr-result-box strong { color: var(--primary); }
 
-        /* ── Durum Mesajı ── */
         #statusMessage {
             margin-top: 1rem;
             padding: 0.85rem 1rem;
@@ -312,7 +1095,6 @@
             border: 1px solid rgba(239,68,68,0.25);
         }
 
-        /* ── GÖREV 4: Başarı Ekranı ── */
         #successScreen {
             display: none;
             text-align: center;
@@ -354,7 +1136,6 @@
             margin: 0 auto;
         }
 
-        /* ── Loader ── */
         .loader {
             width: 18px; height: 18px;
             border: 2.5px solid rgba(255,255,255,.3);
@@ -372,7 +1153,6 @@
             margin: 1.25rem 0;
         }
 
-        /* Adım ipucu */
         .step-hint {
             font-size: 0.78rem;
             color: var(--text-muted);
@@ -380,7 +1160,6 @@
             font-style: italic;
         }
 
-        /* ── Soru Tipi Seçici ── */
         .soru-tipi-group {
             display: flex;
             gap: 8px;
@@ -422,29 +1201,153 @@
     </style>
 </head>
 <body>
-<div class="container">
-    <h2>📊 Soru Çözüm Takip</h2>
-    <p class="subtitle" id="studentNameDisplay">Lütfen öğrencinin çözüm verilerini giriniz.</p>
+<div class="container wide-mode" id="mainContainer">
+    <h2>📊 7 Günlük Soru Çözüm Takip</h2>
+    <p class="subtitle" id="studentNameDisplay">Lütfen öğrencinin Doğru / Yanlış / Boş (D/Y/B) verilerini giriniz.</p>
 
-    <!-- Tarih Aralığı Kilit Rozeti -->
-    <div id="periodLockBanner" style="display:none; margin-bottom:1.25rem; padding:8px 12px; background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; font-size:0.83rem; color:#3730a3; font-weight:600; text-align:center;">
+    <!-- Tarih Aralığı Kilit Rozeti (Öğretmen Linkinden Gelirse) -->
+    <div id="periodLockBanner" style="display:none; margin-bottom:1rem; padding:8px 12px; background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; font-size:0.82rem; color:#3730a3; font-weight:600; text-align:center;">
         <span id="periodLockText">📅 Takip Dönemi</span>
-        <span style="background:#4338ca; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">🔒 KİLİTLİ</span>
+        <span style="background:#4338ca; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">🔒 DÖNEM</span>
     </div>
 
-    <!-- Mod Sekmeleri -->
+    <!-- Üst Mod Sekmeleri (4 Sekme) -->
     <div class="mode-tabs">
-        <button type="button" class="mode-tab-btn active" onclick="switchMode('manual')" id="tab-manual">✍️ Elle Giriş</button>
+        <button type="button" class="mode-tab-btn active" onclick="switchMode('weekly')" id="tab-weekly">📅 7 Günlük Takip</button>
+        <button type="button" class="mode-tab-btn" onclick="switchMode('manual')" id="tab-manual">✍️ Tekli Detaylı</button>
         <button type="button" class="mode-tab-btn" onclick="switchMode('photo')"  id="tab-photo">📷 Fotoğraflı</button>
         <button type="button" class="mode-tab-btn" onclick="switchMode('omr')"    id="tab-omr">📄 Kağıt Oku</button>
     </div>
 
-    <!-- ══════════════════════════════════════════
-         GÖREV 1 & 2: MOD 1 — Elle Giriş (Wizard)
-         ══════════════════════════════════════════ -->
-    <div id="panel-manual" class="mode-panel active">
+    <!-- ══════════════════════════════════════════════════════════
+         MOD 0 — 7 GÜNLÜK (D/Y/B) SORU ÇÖZÜM TAKİP (K2 + M1 + X1)
+         ══════════════════════════════════════════════════════════ -->
+    <div id="panel-weekly" class="mode-panel active">
+        <!-- Bağlantı Durumu & Test Verisi (Yalnızca Demo / Yerel Modda) -->
+        <div class="w5-top-meta">
+            <span id="w5-conn-badge" class="w5-conn-badge local">💾 Yerel Mod</span>
+            <div class="w5-demo-actions" id="w5-demo-actions" style="display:none;">
+                <button type="button" class="w5-mini-btn accent" id="w5-btn-load-demo" onclick="Veli5GunApp.handleLoadTestData()">🧪 Test Verisi Yükle</button>
+                <button type="button" class="w5-mini-btn danger" id="w5-btn-clear-demo" onclick="Veli5GunApp.handleClearDemoData()">🗑️ Temizle</button>
+            </div>
+        </div>
 
-        <!-- Progress Bar -->
+        <!-- Alt Görünüm Sekmeleri (1: Tüm Dersler [Varsayılan], 2: Ders Ders, 3: Geçmiş Kayıtlar) -->
+        <div class="w5-subtabs">
+            <button type="button" class="w5-subtab-btn active" id="w5-subtab-matrix" onclick="Veli5GunApp.switchSubView('matrix')">📊 Tüm Dersler</button>
+            <button type="button" class="w5-subtab-btn" id="w5-subtab-subject" onclick="Veli5GunApp.switchSubView('subject')">📘 Ders Ders</button>
+            <button type="button" class="w5-subtab-btn" id="w5-subtab-history" onclick="Veli5GunApp.switchSubView('history')">📜 Geçmiş Kayıtlar</button>
+        </div>
+
+        <!-- Dönem Çubuğu (Doğrudan 7 Gün: Pzt–Paz) -->
+        <div id="w5-period-bar" class="w5-period-bar">
+            <div class="w5-period-row">
+                <div class="w5-period-title">
+                    <span id="w5-period-label">📅 Dönem</span>
+                    <span id="w5-period-days-pill" class="w5-period-pill">7 Gün (Pzt–Paz)</span>
+                </div>
+                <div class="w5-period-nav">
+                    <button type="button" class="w5-mini-btn" id="w5-btn-prev-period" onclick="Veli5GunApp.shiftPeriod(-7)">◀ Önceki Hafta</button>
+                    <button type="button" class="w5-mini-btn accent" id="w5-btn-this-week" onclick="Veli5GunApp.goToCurrentWeek()">Bu Hafta</button>
+                    <button type="button" class="w5-mini-btn" id="w5-btn-next-period" onclick="Veli5GunApp.shiftPeriod(7)">Sonraki Hafta ▶</button>
+                </div>
+            </div>
+            <div class="w5-period-row">
+                <div class="w5-dyb-legend-pills">
+                    <span class="w5-dyb-pill d">D = Doğru</span>
+                    <span class="w5-dyb-pill y">Y = Yanlış</span>
+                    <span class="w5-dyb-pill b">B = Boş</span>
+                    <span style="font-size:0.72rem; color:var(--text-muted); font-weight:600;">(En az 1 kutu dolunca boş kalanlar 0 sayılır)</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <label for="w5-period-start" style="margin:0; font-size:0.75rem; font-weight:700; color:var(--text-muted);">Hafta Başlangıcı:</label>
+                    <input type="date" id="w5-period-start" onchange="Veli5GunApp.setCustomPeriodStart(this.value)">
+                </div>
+            </div>
+        </div>
+
+        <!-- Canlı Özet KPI Kartları -->
+        <div id="w5-kpi-grid" class="w5-kpi-grid">
+            <div class="w5-kpi-card">
+                <span class="w5-kpi-label">7 Günlük Toplam</span>
+                <span class="w5-kpi-val" id="w5-kpi-total">0</span>
+                <span class="w5-kpi-sub" id="w5-kpi-dyb-sub">0D · 0Y · 0B</span>
+            </div>
+            <div class="w5-kpi-card">
+                <span class="w5-kpi-label">Genel Başarı</span>
+                <span class="w5-kpi-val" id="w5-kpi-accuracy" style="color:#059669;">—</span>
+                <span class="w5-kpi-sub" id="w5-kpi-top-subject">En yoğun: —</span>
+            </div>
+            <div class="w5-kpi-card">
+                <span class="w5-kpi-label">Veri Girilen Gün</span>
+                <span class="w5-kpi-val" id="w5-kpi-days">0 / 7</span>
+                <span class="w5-kpi-sub">7 günlük takip</span>
+            </div>
+            <div class="w5-kpi-card">
+                <span class="w5-kpi-label">Kilit Durumu</span>
+                <span class="w5-kpi-val" id="w5-kpi-locks" style="font-size:0.95rem;">0 🔒</span>
+                <span class="w5-kpi-sub" id="w5-kpi-today-editable">0 bugün açık</span>
+            </div>
+        </div>
+
+        <!-- K2 Kilit Kuralı Açıklama Bandı -->
+        <div id="w5-lock-legend" class="w5-lock-legend">
+            <span><strong>🔒 Aynı Gün Kuralı:</strong> Kayıtlar yalnızca girildiği takvim günü içinde düzenlenebilir. Ertesi gün o günün tüm dersleri otomatik kilitlenir.</span>
+        </div>
+
+        <!-- ALT GÖRÜNÜM 1 (VARSAYILAN): TÜM DERSLER (TOPLU MATRİS — D/Y/B) -->
+        <div id="w5-view-matrix">
+            <div class="w5-matrix-desktop" id="w5-matrix-desktop"></div>
+            <div class="w5-matrix-mobile" id="w5-matrix-mobile"></div>
+        </div>
+
+        <!-- ALT GÖRÜNÜM 2: DERS DERS GİRİŞ (7 GÜN — D/Y/B) -->
+        <div id="w5-view-subject" style="display:none;">
+            <div class="w5-subject-chips" id="w5-subject-chips"></div>
+            <div class="w5-day-list" id="w5-subject-day-list"></div>
+        </div>
+
+        <!-- Ortak Kaydet Çubuğu (Giriş Görünümlerinde) -->
+        <div id="w5-save-bar" class="w5-save-bar">
+            <div class="w5-save-summary" id="w5-save-summary">Değişiklikleri kaydetmek için butona dokunun.</div>
+            <button type="button" class="w5-save-btn" id="w5-btn-save-all" onclick="Veli5GunApp.saveAllPeriodChanges()">
+                💾 Değişiklikleri Kaydet
+            </button>
+        </div>
+
+        <!-- ALT GÖRÜNÜM 3: GEÇMİŞ KAYITLAR -->
+        <div id="w5-view-history" style="display:none;">
+            <div class="w5-filter-box">
+                <div class="w5-filter-grid">
+                    <div>
+                        <label for="w5-hist-start">Başlangıç Tarihi</label>
+                        <input type="date" id="w5-hist-start" onchange="Veli5GunApp.renderHistoryView()">
+                    </div>
+                    <div>
+                        <label for="w5-hist-end">Bitiş Tarihi</label>
+                        <input type="date" id="w5-hist-end" onchange="Veli5GunApp.renderHistoryView()">
+                    </div>
+                    <div>
+                        <label for="w5-hist-subject">Ders Filtresi</label>
+                        <select id="w5-hist-subject" onchange="Veli5GunApp.renderHistoryView()"></select>
+                    </div>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="w5-mini-btn accent" onclick="Veli5GunApp.setHistoryPreset('all')">Tümü</button>
+                    <button type="button" class="w5-mini-btn" onclick="Veli5GunApp.setHistoryPreset('month')">Bu Ay</button>
+                    <button type="button" class="w5-mini-btn" onclick="Veli5GunApp.setHistoryPreset('30days')">Son 30 Gün</button>
+                    <button type="button" class="w5-mini-btn" onclick="Veli5GunApp.setHistoryPreset('reset')">Filtreyi Temizle</button>
+                </div>
+            </div>
+            <div id="w5-history-summary" class="w5-kpi-grid" style="margin-bottom:1rem;"></div>
+            <div id="w5-history-list"></div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         MOD 1 — Tekli Detaylı Giriş (3 Adımlı Wizard)
+         ══════════════════════════════════════════ -->
+    <div id="panel-manual" class="mode-panel">
         <div class="progress-bar-wrapper" id="wizard-progress">
             <div class="progress-dot active" id="pdot-1"></div>
             <div class="progress-dot"        id="pdot-2"></div>
@@ -452,7 +1355,6 @@
             <span class="progress-label" id="progress-label">Adım 1 / 3</span>
         </div>
 
-        <!-- ADIM 1: Ders & Konu -->
         <div class="wizard-step active" id="step-1">
             <p class="step-hint">📅 Hangi ders ve konudan soru çözdü?</p>
             <div class="form-group">
@@ -465,7 +1367,6 @@
                     <option value="">Seçiniz...</option>
                 </select>
             </div>
-            <!-- GELİŞTİRME 3: Kitap/Kaynak ve Konu ayrımı -->
             <div class="grid-kaynak">
                 <div class="form-group">
                     <label for="kaynak">📚 Kaynak / Yayın <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
@@ -476,7 +1377,6 @@
                     <input type="text" id="konu" placeholder="Örn: Kesirler, Sf:47">
                 </div>
             </div>
-            <!-- GELİŞTİRME 1: Soru Tipi -->
             <div class="form-group">
                 <label>Soru Tipi</label>
                 <div class="soru-tipi-group" id="soruTipiGroup">
@@ -490,27 +1390,25 @@
             </div>
         </div>
 
-        <!-- ADIM 2: Net Sonuçları -->
         <div class="wizard-step" id="step-2">
             <p class="step-hint">🔢 Kaç doğru, yanlış ve boş yaptı?</p>
             <div class="grid-2">
                 <div class="form-group">
                     <label for="dogru">✅ Doğru</label>
-                    <input type="number" id="dogru" min="0" placeholder="0">
+                    <input type="number" id="dogru" min="0" inputmode="numeric" placeholder="0">
                 </div>
                 <div class="form-group">
                     <label for="yanlis">❌ Yanlış</label>
-                    <input type="number" id="yanlis" min="0" placeholder="0">
+                    <input type="number" id="yanlis" min="0" inputmode="numeric" placeholder="0">
                 </div>
                 <div class="form-group">
                     <label for="bos">⬜ Boş</label>
-                    <input type="number" id="bos" min="0" placeholder="0">
+                    <input type="number" id="bos" min="0" inputmode="numeric" placeholder="0">
                 </div>
             </div>
-            <!-- GELİŞTİRME 2: Öğretmene Sorulacak Soru -->
             <div class="form-group" style="margin-top:0.25rem;">
                 <label for="ogrSoru">🙋 Öğretmene Sorulacak Soru <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
-                <input type="number" id="ogrSoru" min="0" placeholder="0" style="max-width:140px;">
+                <input type="number" id="ogrSoru" min="0" inputmode="numeric" placeholder="0" style="max-width:140px;">
             </div>
             <div class="wizard-nav">
                 <button type="button" class="btn-secondary" onclick="prevWizardStep()" style="flex:1;">← Geri</button>
@@ -518,7 +1416,6 @@
             </div>
         </div>
 
-        <!-- ADIM 3: Fotoğraf (Opsiyonel) + Gönder -->
         <div class="wizard-step" id="step-3">
             <p class="step-hint">📸 Yanlış yaptığı soruların fotoğrafını ekleyebilirsiniz. <em>(isteğe bağlı)</em></p>
             <div class="photo-drop-zone" id="manualDropZone">
@@ -540,7 +1437,7 @@
     </div>
 
     <!-- ══════════════════════════════════════════
-         MOD 2 — Fotoğraflı Soru Köprüsü (Kural 2)
+         MOD 2 — Fotoğraflı Soru Köprüsü
          ══════════════════════════════════════════ -->
     <div id="panel-photo" class="mode-panel">
         <form id="fotoForm">
@@ -550,7 +1447,6 @@
                     <option value="">Seçiniz...</option>
                 </select>
             </div>
-            <!-- GELİŞTİRME 3: Kaynak/Konu ayrımı -->
             <div class="grid-kaynak">
                 <div class="form-group">
                     <label for="foto-kaynak">📚 Kaynak / Yayın</label>
@@ -561,7 +1457,6 @@
                     <input type="text" id="foto-konu" placeholder="Örn: Kesirler">
                 </div>
             </div>
-            <!-- GELİŞTİRME 1: Soru Tipi -->
             <div class="form-group">
                 <label>Soru Tipi</label>
                 <div class="soru-tipi-group" id="fotoSoruTipiGroup">
@@ -622,7 +1517,6 @@
                         <option value="">Seçiniz...</option>
                     </select>
                 </div>
-                <!-- GELİŞTİRME 3: Kaynak/Konu ayrımı -->
                 <div class="grid-kaynak">
                     <div class="form-group">
                         <label for="omr-kaynak">📚 Kaynak / Yayın</label>
@@ -633,7 +1527,6 @@
                         <input type="text" id="omr-konu" placeholder="Örn: DNA">
                     </div>
                 </div>
-                <!-- GELİŞTİRME 1: Soru Tipi -->
                 <div class="form-group">
                     <label>Soru Tipi</label>
                     <div class="soru-tipi-group" id="omrSoruTipiGroup">
@@ -645,21 +1538,20 @@
                 <div class="grid-2">
                     <div class="form-group">
                         <label for="omr-dogru">✅ Doğru</label>
-                        <input type="number" id="omr-dogru" min="0" placeholder="0" required>
+                        <input type="number" id="omr-dogru" min="0" inputmode="numeric" placeholder="0" required>
                     </div>
                     <div class="form-group">
                         <label for="omr-yanlis">❌ Yanlış</label>
-                        <input type="number" id="omr-yanlis" min="0" placeholder="0" required>
+                        <input type="number" id="omr-yanlis" min="0" inputmode="numeric" placeholder="0" required>
                     </div>
                     <div class="form-group">
                         <label for="omr-bos">⬜ Boş</label>
-                        <input type="number" id="omr-bos" min="0" value="0" required>
+                        <input type="number" id="omr-bos" min="0" inputmode="numeric" value="0" required>
                     </div>
                 </div>
-                <!-- GELİŞTİRME 2: Öğretmene Sorulacak Soru -->
                 <div class="form-group">
                     <label for="omr-ogrSoru">🙋 Öğretmene Sorulacak Soru <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
-                    <input type="number" id="omr-ogrSoru" min="0" placeholder="0" style="max-width:140px;">
+                    <input type="number" id="omr-ogrSoru" min="0" inputmode="numeric" placeholder="0" style="max-width:140px;">
                 </div>
                 <button type="submit" id="omrSubmitBtn">
                     <span id="omrBtnText">✅ Onayla ve Gönder</span>
@@ -669,9 +1561,7 @@
         </div>
     </div>
 
-    <!-- ══════════════════════════════════════════
-         GÖREV 4: Başarı Ekranı (Tüm modlar)
-         ══════════════════════════════════════════ -->
+    <!-- Başarı Ekranı (Tekli Detaylı / Foto / OMR Modları İçin) -->
     <div id="successScreen">
         <span class="success-icon">🎉</span>
         <div class="success-title">Harika!</div>
@@ -687,9 +1577,32 @@
     <div id="statusMessage"></div>
 </div>
 
+<!-- Toast Bildirim Alanı -->
+<div id="w5-toast-container" aria-live="polite"></div>
+
 <script>
     // ═══════════════════════════════════════════════════════
-    // GÖREV 3: Merkezi Ders Listesi (DRY — tek kaynaktan)
+    // YEREL TARİH VE GÜVENLİ KAÇIŞ YARDIMCILARI (UTC HATASIZ)
+    // ═══════════════════════════════════════════════════════
+    function getLocalTodayISO(dateObj) {
+        const d = dateObj instanceof Date ? dateObj : new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function escapeHtmlSafe(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // MERKEZİ DERS LİSTESİ
     // ═══════════════════════════════════════════════════════
     const DERS_LISTESI = [
         'Türkçe', 'Matematik', 'Fen Bilimleri',
@@ -711,11 +1624,7 @@
     }
     fillDersSelects();
 
-    // ═══════════════════════════════════════════════════════
-    // GELİŞTİRME 1: Soru Tipi Seçici
-    // ═══════════════════════════════════════════════════════
     function selectSoruTipi(btn) {
-        // Aynı grup içindeki diğer butonları sıfırla
         const group = btn.closest('.soru-tipi-group');
         if (!group) return;
         group.querySelectorAll('.soru-tipi-btn').forEach(b => b.classList.remove('selected'));
@@ -730,7 +1639,7 @@
     }
 
     // ═══════════════════════════════════════════════════════
-    // TEMEL YARDIMCI FONKSİYONLAR
+    // URL PARAMETRELERİ & TEMEL YARDIMCILAR
     // ═══════════════════════════════════════════════════════
     const urlParams = new URLSearchParams(window.location.search);
     const uid       = urlParams.get('uid') || urlParams.get('u');
@@ -740,25 +1649,51 @@
     const endDate   = urlParams.get('end') || urlParams.get('ed');
     const weekNo    = urlParams.get('week') || urlParams.get('w');
     const dersName  = urlParams.get('ders') || urlParams.get('d');
+    const initialModeParam = (urlParams.get('mode') || '').toLowerCase();
+    const isDemoMode = (!uid || !sid || urlParams.get('demo') === '1');
 
     if (sName) {
+        let decodedName = sName;
+        try { decodedName = decodeURIComponent(sName); } catch (_) {}
         document.getElementById('studentNameDisplay').textContent =
-            `${decodeURIComponent(sName)} için veri girişi yapıyorsunuz.`;
+            `${decodedName} için 7 günlük (D/Y/B) soru çözüm verisi giriyorsunuz.`;
     } else if (sid) {
         document.getElementById('studentNameDisplay').textContent =
-            `Öğrenci No: ${sid} için veri girişi yapıyorsunuz.`;
+            `Öğrenci No: ${sid} için 7 günlük (D/Y/B) soru çözüm verisi giriyorsunuz.`;
     }
 
-    // Ders Otomatik Seçimi
+    function resolveCanonicalLessonName(rawName) {
+        if (!rawName) return '';
+        let decoded = rawName;
+        try { decoded = decodeURIComponent(rawName).trim(); } catch (_) {}
+        const low = decoded.toLocaleLowerCase('tr-TR');
+        const exact = DERS_LISTESI.find(d => d.toLocaleLowerCase('tr-TR') === low);
+        if (exact) return exact;
+        const prefix = DERS_LISTESI.find(d => d.toLocaleLowerCase('tr-TR').startsWith(low));
+        if (prefix) return prefix;
+        const asciiMap = {
+            mat: 'Matematik', mate: 'Matematik',
+            tur: 'Türkçe', turk: 'Türkçe',
+            fen: 'Fen Bilimleri',
+            sos: 'Sosyal Bilgiler', sosy: 'Sosyal Bilgiler',
+            ing: 'İngilizce', ingi: 'İngilizce',
+            din: 'Din Kültürü',
+            ink: 'T.C. İnkılap Tarihi'
+        };
+        const cleanAscii = low.replace(/[^a-z0-9]/g, '');
+        if (asciiMap[cleanAscii]) return asciiMap[cleanAscii];
+        return decoded;
+    }
+
     function applyDersSelection(dName) {
         if (!dName) return;
-        const decoded = decodeURIComponent(dName);
+        const canonical = resolveCanonicalLessonName(dName);
         ['ders', 'foto-ders', 'omr-ders'].forEach(id => {
             const sel = document.getElementById(id);
             if (!sel) return;
             let found = false;
             for (let opt of sel.options) {
-                if (opt.value.toLowerCase() === decoded.toLowerCase()) {
+                if (opt.value.toLocaleLowerCase('tr-TR') === canonical.toLocaleLowerCase('tr-TR')) {
                     opt.selected = true;
                     found = true;
                     break;
@@ -766,8 +1701,8 @@
             }
             if (!found) {
                 const opt = document.createElement('option');
-                opt.value = decoded;
-                opt.textContent = decoded;
+                opt.value = canonical;
+                opt.textContent = canonical;
                 opt.selected = true;
                 sel.appendChild(opt);
             }
@@ -778,25 +1713,23 @@
         applyDersSelection(dersName);
     }
 
-    // Tarih Kilit Mekanizması
     function applyDatePeriodLock(start, end, week) {
         if (!start || !end) return;
         const banner = document.getElementById('periodLockBanner');
         const bannerTxt = document.getElementById('periodLockText');
         if (banner && bannerTxt) {
             const formatTR = s => s.split('-').reverse().join('.');
-            const dText = dersName ? ` | 📘 Ders: ${decodeURIComponent(dersName)}` : '';
+            const dText = dersName ? ` | 📘 Ders: ${resolveCanonicalLessonName(dersName)}` : '';
             bannerTxt.textContent = `📅 Takip Dönemi: ${formatTR(start)} – ${formatTR(end)} ${week ? '(' + week + '. Hafta)' : ''}${dText}`;
             banner.style.display = 'block';
         }
 
+        const today = getLocalTodayISO();
         ['tarih', 'omr-tarih'].forEach(id => {
             const input = document.getElementById(id);
             if (!input) return;
             input.min = start;
             input.max = end;
-
-            const today = new Date().toISOString().split('T')[0];
             if (today >= start && today <= end) {
                 input.value = today;
             } else {
@@ -808,8 +1741,9 @@
     if (startDate && endDate) {
         applyDatePeriodLock(startDate, endDate, weekNo);
     } else {
-        document.getElementById('tarih').valueAsDate    = new Date();
-        document.getElementById('omr-tarih').valueAsDate = new Date();
+        const todayStr = getLocalTodayISO();
+        document.getElementById('tarih').value     = todayStr;
+        document.getElementById('omr-tarih').value = todayStr;
     }
 
     const statusMsg = document.getElementById('statusMessage');
@@ -828,12 +1762,23 @@
     }
 
     function switchMode(mode) {
-        ['manual','photo','omr'].forEach(m => {
-            document.getElementById('panel-' + m).classList.toggle('active', m === mode);
-            document.getElementById('tab-' + m).classList.toggle('active', m === mode);
+        const allModes = ['weekly', 'manual', 'photo', 'omr'];
+        if (!allModes.includes(mode)) mode = 'weekly';
+        allModes.forEach(m => {
+            const p = document.getElementById('panel-' + m);
+            const t = document.getElementById('tab-' + m);
+            if (p) p.classList.toggle('active', m === mode);
+            if (t) t.classList.toggle('active', m === mode);
         });
+        const container = document.getElementById('mainContainer');
+        if (container) {
+            container.classList.toggle('wide-mode', mode === 'weekly');
+        }
         statusMsg.style.display = 'none';
         document.getElementById('successScreen').style.display = 'none';
+        if (mode === 'weekly' && window.Veli5GunApp) {
+            window.Veli5GunApp.renderAll();
+        }
     }
 
     function checkParams() {
@@ -844,26 +1789,1585 @@
         return true;
     }
 
+    function isFirebaseReady() {
+        return typeof firebase !== 'undefined'
+            && typeof firebase.auth === 'function'
+            && typeof firebase.database === 'function'
+            && Array.isArray(firebase.apps)
+            && firebase.apps.length > 0;
+    }
+
     async function sendToFirebase(data) {
-        await firebase.auth().signInAnonymously();
+        if (!isFirebaseReady()) {
+            throw new Error('Firebase bağlantısı hazır değil.');
+        }
+        const cred = await firebase.auth().signInAnonymously();
+        const authorUid = cred && cred.user ? cred.user.uid : (firebase.auth().currentUser ? firebase.auth().currentUser.uid : '');
         if (startDate && endDate) {
             data.takipBaslangic = startDate;
             data.takipBitis     = endDate;
             data.takipHaftasi   = weekNo || '';
         }
         const ref = firebase.database().ref(`soru_takip_forms/${uid}/${sid}`).push();
-        await ref.set({ ...data, timestamp: firebase.database.ServerValue.TIMESTAMP });
+        const payload = {
+            ...data,
+            timestamp: firebase.database.ServerValue.TIMESTAMP
+        };
+        if (authorUid) payload.authorUid = authorUid;
+        await ref.set(payload);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // MODÜL: VELİ 7 GÜNLÜK (D/Y/B) SORU ÇÖZÜM TAKİP (K2 + M1 + X1)
+    // ═══════════════════════════════════════════════════════════════
+    const Veli5GunApp = (() => {
+        const DAY_NAMES_FULL  = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+        const DAY_NAMES_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+        const DYB_FIELDS      = ['d', 'y', 'b'];
+
+        const SUBJECTS = [
+            { key: 'matematik', label: 'Matematik',       icon: '📐' },
+            { key: 'turkce',    label: 'Türkçe',          icon: '📘' },
+            { key: 'fen',       label: 'Fen Bilimleri',   icon: '🔬' },
+            { key: 'sosyal',    label: 'Sosyal Bilgiler', icon: '🌍' },
+            { key: 'ingilizce', label: 'İngilizce',       icon: '🇬🇧' },
+            { key: 'din',       label: 'Din Kültürü',     icon: '🕌' }
+        ];
+
+        function ensureSubjectFromName(canonicalName) {
+            if (!canonicalName) return null;
+            const low = canonicalName.toLocaleLowerCase('tr-TR');
+            let found = SUBJECTS.find(s => s.label.toLocaleLowerCase('tr-TR') === low);
+            if (found) return found.key;
+            const slug = low
+                .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+                .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
+                .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'diger';
+            if (!SUBJECTS.some(s => s.key === slug)) {
+                SUBJECTS.push({ key: slug, label: canonicalName, icon: '📚' });
+            }
+            return slug;
+        }
+
+        // Eski sayısal (haftalik5) veya yeni { d, y, b } (haftalik7) kaydı güvenli normalize eder
+        function normalizeLessonDYB(val) {
+            if (val === null || val === undefined) return null;
+            if (typeof val === 'object') {
+                const d = Math.max(0, parseInt(val.d, 10) || 0);
+                const y = Math.max(0, parseInt(val.y, 10) || 0);
+                const b = Math.max(0, parseInt(val.b, 10) || 0);
+                return { d, y, b, total: d + y + b, legacyTotalOnly: false };
+            }
+            if (typeof val === 'number' && !isNaN(val)) {
+                const total = Math.max(0, Math.floor(val));
+                return { d: 0, y: 0, b: 0, total, legacyTotalOnly: true };
+            }
+            return null;
+        }
+
+        function calcAccuracyPercent(d, y) {
+            const denom = (Number(d) || 0) + (Number(y) || 0);
+            if (denom <= 0) return null;
+            return Math.round(((Number(d) || 0) / denom) * 100);
+        }
+
+        // ── 1. Tarih ve K2 Kilit Doğrulama Modülü ──
+        const DateLockGuard = {
+            getTodayISO(dateObj) {
+                return getLocalTodayISO(dateObj);
+            },
+
+            parseLocalISO(isoStr) {
+                const parts = String(isoStr || '').split('-').map(n => parseInt(n, 10));
+                if (parts.length !== 3 || parts.some(isNaN)) return new Date();
+                return new Date(parts[0], parts[1] - 1, parts[2]);
+            },
+
+            addDaysISO(isoStr, deltaDays) {
+                const d = this.parseLocalISO(isoStr);
+                d.setDate(d.getDate() + deltaDays);
+                return getLocalTodayISO(d);
+            },
+
+            getMondayISO(isoStr) {
+                const d = this.parseLocalISO(isoStr || this.getTodayISO());
+                const day = d.getDay();
+                const diff = day === 0 ? -6 : (1 - day);
+                d.setDate(d.getDate() + diff);
+                return getLocalTodayISO(d);
+            },
+
+            diffDays(startIso, endIso) {
+                const a = this.parseLocalISO(startIso);
+                const b = this.parseLocalISO(endIso);
+                return Math.round((b - a) / (1000 * 60 * 60 * 24));
+            },
+
+            formatDateTR(isoStr) {
+                if (!isoStr || String(isoStr).length < 10) return '-';
+                const [y, m, d] = String(isoStr).slice(0, 10).split('-');
+                return `${d}.${m}.${y}`;
+            },
+
+            getDayName(isoStr, short = false) {
+                const d = this.parseLocalISO(isoStr);
+                return short ? DAY_NAMES_SHORT[d.getDay()] : DAY_NAMES_FULL[d.getDay()];
+            },
+
+            // Doğrudan 7 günlük dönem (Pazartesi–Pazar veya seçilen başlangıç + 6 gün)
+            getPeriodDays(startIso) {
+                const days = [];
+                for (let i = 0; i < 7; i++) {
+                    days.push(this.addDaysISO(startIso, i));
+                }
+                return days;
+            },
+
+            /**
+             * K2 (Katı Gün Bazlı Kilit) doğrulayıcısı:
+             * - Kayıt yoksa: yeni girişe açık
+             * - Kayıt varsa ve olusturmaTarihi === referenceTodayISO: gün sonuna kadar düzenlenebilir
+             * - Kayıt varsa ve olusturmaTarihi !== referenceTodayISO: TÜM GÜN KİLİTLİ
+             */
+            canEditRecord(record, referenceTodayISO) {
+                const today = referenceTodayISO || this.getTodayISO();
+                if (!record) {
+                    return { allowed: true, status: 'new', reason: 'Yeni giriş' };
+                }
+                if (String(record.olusturmaTarihi || '') === String(today)) {
+                    return {
+                        allowed: true,
+                        status: 'same_day',
+                        reason: 'Bugün girildi — gün sonuna kadar düzenlenebilir'
+                    };
+                }
+                return {
+                    allowed: false,
+                    status: 'locked',
+                    reason: 'Geçmiş gün kaydı — düzenlenemez'
+                };
+            }
+        };
+
+        // ── 2. Giriş Temizleme ve Doğrulama ──
+        const InputSanitizer = {
+            sanitizeString(raw) {
+                if (raw === null || raw === undefined) return '';
+                const digitsOnly = String(raw).replace(/[^0-9]/g, '');
+                if (digitsOnly === '') return '';
+                return String(parseInt(digitsOnly, 10));
+            },
+
+            parseValue(raw) {
+                if (raw === null || raw === undefined) return null;
+                const str = String(raw).trim();
+                if (str === '') return null;
+                if (!/^\d+$/.test(str)) return null;
+                const num = Number(str);
+                if (!Number.isSafeInteger(num) || num < 0) return null;
+                return num;
+            },
+
+            validateStrictInput(raw) {
+                if (raw === null || raw === undefined || String(raw).trim() === '') {
+                    return { valid: true, value: null };
+                }
+                const str = String(raw).trim();
+                if (!/^\d+$/.test(str)) {
+                    return { valid: false, value: null, error: 'Yalnızca 0 veya pozitif tam sayı giriniz.' };
+                }
+                const num = Number(str);
+                if (!Number.isSafeInteger(num) || num < 0) {
+                    return { valid: false, value: null, error: 'Geçersiz sayı değeri.' };
+                }
+                return { valid: true, value: num };
+            },
+
+            // M1 Kuralı: D/Y/B nesnesinde en az 1 alan doluysa boş kalanlar 0 sayılır; 3'ü de boşsa null döner
+            validateDYBEntry(entry) {
+                if (entry === null || entry === undefined) {
+                    return { valid: true, value: null };
+                }
+                if (typeof entry !== 'object' || Array.isArray(entry)) {
+                    return { valid: false, value: null, error: 'D/Y/B formatında ({ d, y, b }) olmalıdır.' };
+                }
+                const cD = this.validateStrictInput(entry.d);
+                const cY = this.validateStrictInput(entry.y);
+                const cB = this.validateStrictInput(entry.b);
+                if (!cD.valid) return { valid: false, value: null, error: `Doğru: ${cD.error}` };
+                if (!cY.valid) return { valid: false, value: null, error: `Yanlış: ${cY.error}` };
+                if (!cB.valid) return { valid: false, value: null, error: `Boş: ${cB.error}` };
+
+                if (cD.value === null && cY.value === null && cB.value === null) {
+                    return { valid: true, value: null };
+                }
+                return {
+                    valid: true,
+                    value: {
+                        d: cD.value === null ? 0 : cD.value,
+                        y: cY.value === null ? 0 : cY.value,
+                        b: cB.value === null ? 0 : cB.value
+                    }
+                };
+            }
+        };
+
+        // ── 3. Veri Erişim Katmanı (DataService — localStorage + Firebase RTDB) ──
+        const DataService = {
+            getStorageKey() {
+                const u = uid || 'demo';
+                const s = sid || 'demo';
+                return `veli_7gun_v1_${u}_${s}`;
+            },
+
+            getLegacyStorageKey() {
+                const u = uid || 'demo';
+                const s = sid || 'demo';
+                return `veli_5gun_v1_${u}_${s}`;
+            },
+
+            _readStore() {
+                try {
+                    const raw = localStorage.getItem(this.getStorageKey());
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+                    }
+                    // Eski 5 günlük depo varsa salt okunur geriye dönük miras al
+                    const legacyRaw = localStorage.getItem(this.getLegacyStorageKey());
+                    if (legacyRaw) {
+                        const legacyParsed = JSON.parse(legacyRaw);
+                        return (legacyParsed && typeof legacyParsed === 'object' && !Array.isArray(legacyParsed)) ? legacyParsed : {};
+                    }
+                    return {};
+                } catch (_) {
+                    return {};
+                }
+            },
+
+            _writeStore(map) {
+                localStorage.setItem(this.getStorageKey(), JSON.stringify(map || {}));
+            },
+
+            canEditRecord(record, todayISO) {
+                return DateLockGuard.canEditRecord(record, todayISO);
+            },
+
+            getRecordByDate(gunTarihi) {
+                const store = this._readStore();
+                return store[gunTarihi] || null;
+            },
+
+            getRecords(filter = {}) {
+                const store = this._readStore();
+                let list = Object.values(store).filter(r => r && r.gunTarihi && r.dersler);
+
+                if (filter.startDate) {
+                    list = list.filter(r => r.gunTarihi >= filter.startDate);
+                }
+                if (filter.endDate) {
+                    list = list.filter(r => r.gunTarihi <= filter.endDate);
+                }
+                if (filter.dersKey) {
+                    list = list.filter(r => r.dersler && r.dersler[filter.dersKey] !== undefined && r.dersler[filter.dersKey] !== null);
+                }
+
+                list.sort((a, b) => String(b.gunTarihi).localeCompare(String(a.gunTarihi)));
+                return list;
+            },
+
+            computeRecordStats(record, dersKeyFilter) {
+                const stats = { d: 0, y: 0, b: 0, total: 0, hasLegacyOnly: false };
+                if (!record || !record.dersler) return stats;
+                const keys = dersKeyFilter ? [dersKeyFilter] : Object.keys(record.dersler);
+                keys.forEach(k => {
+                    const norm = normalizeLessonDYB(record.dersler[k]);
+                    if (!norm) return;
+                    stats.d += norm.d;
+                    stats.y += norm.y;
+                    stats.b += norm.b;
+                    stats.total += norm.total;
+                    if (norm.legacyTotalOnly) stats.hasLegacyOnly = true;
+                });
+                return stats;
+            },
+
+            async saveRecord(payload, options = {}) {
+                const todayISO = options.todayISO || DateLockGuard.getTodayISO();
+                const gunTarihi = payload && payload.gunTarihi ? String(payload.gunTarihi).slice(0, 10) : '';
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(gunTarihi)) {
+                    return { ok: false, code: 'INVALID_DATE', message: 'Geçersiz gün tarihi.' };
+                }
+
+                const store = this._readStore();
+                const existing = store[gunTarihi] || null;
+
+                // Katman 2 (Mantık Seviyesi) K2 Kilit Doğrulaması
+                const lockCheck = this.canEditRecord(existing, todayISO);
+                if (!lockCheck.allowed) {
+                    return {
+                        ok: false,
+                        code: 'LOCKED',
+                        message: `${DateLockGuard.formatDateTR(gunTarihi)} geçmiş gün kaydı — düzenlenemez.`
+                    };
+                }
+
+                // Ders D/Y/B verilerini M1 kuralıyla doğrula
+                const cleanDersler = {};
+                const inputDersler = (payload && payload.dersler && typeof payload.dersler === 'object') ? payload.dersler : {};
+                for (const [k, rawEntry] of Object.entries(inputDersler)) {
+                    const check = InputSanitizer.validateDYBEntry(rawEntry);
+                    if (!check.valid) {
+                        return { ok: false, code: 'INVALID_VALUE', message: `${k}: ${check.error}` };
+                    }
+                    if (check.value !== null) {
+                        cleanDersler[k] = check.value;
+                    }
+                }
+
+                if (Object.keys(cleanDersler).length === 0) {
+                    return { ok: false, code: 'EMPTY', message: 'Kaydedilecek en az bir ders için D/Y/B değeri giriniz.' };
+                }
+
+                let toplamDogru = 0;
+                let toplamYanlis = 0;
+                let toplamBos = 0;
+                Object.values(cleanDersler).forEach(v => {
+                    toplamDogru += v.d;
+                    toplamYanlis += v.y;
+                    toplamBos += v.b;
+                });
+                const toplamSoru = toplamDogru + toplamYanlis + toplamBos;
+
+                const nowIso = new Date().toISOString();
+                const donemBaslangic = payload.donemBaslangic || (existing ? existing.donemBaslangic : DateLockGuard.getMondayISO(gunTarihi));
+                const isSameFormatExisting = existing && existing.mod === 'haftalik7';
+
+                const record = {
+                    id: `7g_${gunTarihi}`,
+                    mod: 'haftalik7',
+                    donemBaslangic,
+                    gunTarihi,
+                    tarih: gunTarihi,
+                    ders: '7 Günlük Takip',
+                    olusturmaTarihi: existing ? existing.olusturmaTarihi : todayISO,
+                    sonGuncelleme: nowIso,
+                    dersler: cleanDersler,
+                    toplamDogru,
+                    toplamYanlis,
+                    toplamBos,
+                    toplamSoru,
+                    firebaseSyncedOnce: isSameFormatExisting ? !!existing.firebaseSyncedOnce : false
+                };
+
+                store[gunTarihi] = record;
+                this._writeStore(store);
+
+                let cloudSynced = false;
+                let cloudError = null;
+                if (!options.localOnly && uid && sid && isFirebaseReady()) {
+                    try {
+                        const res = await this._syncToFirebase(record);
+                        cloudSynced = res.synced;
+                        if (cloudSynced) {
+                            record.firebaseSyncedOnce = true;
+                            store[gunTarihi] = record;
+                            this._writeStore(store);
+                        }
+                    } catch (err) {
+                        cloudError = err && err.message ? err.message : String(err);
+                    }
+                }
+
+                return {
+                    ok: true,
+                    record,
+                    isUpdate: Boolean(existing),
+                    cloudSynced,
+                    cloudError
+                };
+            },
+
+            async _syncToFirebase(record) {
+                const cred = await firebase.auth().signInAnonymously();
+                const authorUid = cred && cred.user ? cred.user.uid : (firebase.auth().currentUser ? firebase.auth().currentUser.uid : '');
+                const ref = firebase.database().ref(`soru_takip_forms/${uid}/${sid}/${record.id}`);
+
+                const updatePayload = {
+                    mod: 'haftalik7',
+                    donemBaslangic: record.donemBaslangic,
+                    gunTarihi: record.gunTarihi,
+                    tarih: record.gunTarihi,
+                    ders: '7 Günlük Takip',
+                    sonGuncelleme: record.sonGuncelleme,
+                    dersler: record.dersler,
+                    toplamDogru: record.toplamDogru,
+                    toplamYanlis: record.toplamYanlis,
+                    toplamBos: record.toplamBos,
+                    toplamSoru: record.toplamSoru,
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                };
+                if (startDate && endDate) {
+                    updatePayload.takipBaslangic = startDate;
+                    updatePayload.takipBitis = endDate;
+                    updatePayload.takipHaftasi = weekNo || '';
+                }
+
+                if (!record.firebaseSyncedOnce) {
+                    const createPayload = {
+                        ...updatePayload,
+                        olusturmaTarihi: record.olusturmaTarihi,
+                        authorUid,
+                        createdAt: firebase.database.ServerValue.TIMESTAMP
+                    };
+                    try {
+                        await ref.set(createPayload);
+                        return { synced: true };
+                    } catch (_) {
+                        await ref.update(updatePayload);
+                        return { synced: true };
+                    }
+                } else {
+                    await ref.update(updatePayload);
+                    return { synced: true };
+                }
+            },
+
+            loadTestData(todayOverride) {
+                const todayISO = todayOverride || DateLockGuard.getTodayISO();
+                const thisMon = DateLockGuard.getMondayISO(todayISO);
+                const prevMon = DateLockGuard.addDaysISO(thisMon, -7);
+                const yesterdayISO = DateLockGuard.addDaysISO(todayISO, -1);
+
+                const store = this._readStore();
+
+                const sampleEntries = [
+                    // Geçen hafta (Pzt, Per, Cmt — 7 günlük kapsamda kilitli)
+                    {
+                        gunTarihi: prevMon,
+                        donemBaslangic: prevMon,
+                        olusturmaTarihi: prevMon,
+                        dersler: {
+                            matematik: { d: 34, y: 5, b: 1 },
+                            turkce:    { d: 28, y: 4, b: 3 },
+                            fen:       { d: 24, y: 4, b: 2 },
+                            sosyal:    { d: 18, y: 2, b: 0 }
+                        }
+                    },
+                    {
+                        gunTarihi: DateLockGuard.addDaysISO(prevMon, 3),
+                        donemBaslangic: prevMon,
+                        olusturmaTarihi: DateLockGuard.addDaysISO(prevMon, 3),
+                        dersler: {
+                            matematik: { d: 40, y: 6, b: 4 },
+                            fen:       { d: 30, y: 3, b: 2 },
+                            ingilizce: { d: 22, y: 2, b: 1 }
+                        }
+                    },
+                    {
+                        gunTarihi: DateLockGuard.addDaysISO(prevMon, 5), // Cumartesi
+                        donemBaslangic: prevMon,
+                        olusturmaTarihi: DateLockGuard.addDaysISO(prevMon, 5),
+                        dersler: {
+                            matematik: { d: 42, y: 5, b: 3 },
+                            turkce:    { d: 31, y: 3, b: 1 },
+                            din:       { d: 19, y: 1, b: 0 }
+                        }
+                    },
+                    // Dün — K2 kilitli geçmiş gün kaydı
+                    {
+                        gunTarihi: yesterdayISO,
+                        donemBaslangic: DateLockGuard.getMondayISO(yesterdayISO),
+                        olusturmaTarihi: yesterdayISO,
+                        dersler: {
+                            matematik: { d: 28, y: 5, b: 2 },
+                            turkce:    { d: 22, y: 3, b: 0 },
+                            ingilizce: { d: 16, y: 2, b: 2 }
+                        }
+                    },
+                    // Bugün — Aynı gün düzenlenebilir kayıt
+                    {
+                        gunTarihi: todayISO,
+                        donemBaslangic: thisMon,
+                        olusturmaTarihi: todayISO,
+                        dersler: {
+                            matematik: { d: 25, y: 4, b: 1 },
+                            turkce:    { d: 18, y: 2, b: 0 }
+                        }
+                    }
+                ];
+
+                const nowIso = new Date().toISOString();
+                sampleEntries.forEach(s => {
+                    let tD = 0, tY = 0, tB = 0;
+                    Object.values(s.dersler).forEach(v => { tD += v.d; tY += v.y; tB += v.b; });
+                    store[s.gunTarihi] = {
+                        id: `7g_${s.gunTarihi}`,
+                        mod: 'haftalik7',
+                        donemBaslangic: s.donemBaslangic,
+                        gunTarihi: s.gunTarihi,
+                        tarih: s.gunTarihi,
+                        ders: '7 Günlük Takip',
+                        olusturmaTarihi: s.olusturmaTarihi,
+                        sonGuncelleme: nowIso,
+                        dersler: JSON.parse(JSON.stringify(s.dersler)),
+                        toplamDogru: tD,
+                        toplamYanlis: tY,
+                        toplamBos: tB,
+                        toplamSoru: tD + tY + tB,
+                        firebaseSyncedOnce: false
+                    };
+                });
+
+                this._writeStore(store);
+                return sampleEntries.length;
+            },
+
+            clearAllLocalData() {
+                localStorage.removeItem(this.getStorageKey());
+                localStorage.removeItem(this.getLegacyStorageKey());
+            }
+        };
+
+        // ── 4. Uygulama Durumu (Varsayılan alt sekme: 'matrix' = Tüm Dersler) ──
+        const initialPeriodStart = (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate))
+            ? startDate
+            : DateLockGuard.getMondayISO(DateLockGuard.getTodayISO());
+
+        const initialSubjectKey = dersName
+            ? (ensureSubjectFromName(resolveCanonicalLessonName(dersName)) || 'matematik')
+            : 'matematik';
+
+        const state = {
+            subView: 'matrix', // Varsayılan: 1. sekme = 'matrix' (Tüm Dersler), 2: 'subject' (Ders Ders), 3: 'history'
+            periodStart: initialPeriodStart,
+            selectedSubject: initialSubjectKey,
+            periodLockedByTeacher: Boolean(startDate && endDate),
+            openMobileDays: new Set([DateLockGuard.getTodayISO()]),
+            draft: {} // { [gunTarihi]: { [dersKey]: { d: string, y: string, b: string } } }
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('w5-toast-container');
+            if (!container) return;
+            const el = document.createElement('div');
+            el.className = `w5-toast ${type}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s';
+                setTimeout(() => el.remove(), 260);
+            }, 3400);
+        }
+
+        function getSavedFieldString(gunTarihi, dersKey, field) {
+            const rec = DataService.getRecordByDate(gunTarihi);
+            if (!rec || !rec.dersler || rec.dersler[dersKey] === undefined || rec.dersler[dersKey] === null) {
+                return '';
+            }
+            const norm = normalizeLessonDYB(rec.dersler[dersKey]);
+            if (!norm || norm.legacyTotalOnly) return '';
+            return String(norm[field]);
+        }
+
+        function getFieldDisplayValue(gunTarihi, dersKey, field) {
+            if (state.draft[gunTarihi] && state.draft[gunTarihi][dersKey] &&
+                Object.prototype.hasOwnProperty.call(state.draft[gunTarihi][dersKey], field)) {
+                return state.draft[gunTarihi][dersKey][field];
+            }
+            return getSavedFieldString(gunTarihi, dersKey, field);
+        }
+
+        function getCellDYBStats(gunTarihi, dersKey) {
+            const hasDraft = Boolean(state.draft[gunTarihi] && state.draft[gunTarihi][dersKey]);
+            if (!hasDraft) {
+                const rec = DataService.getRecordByDate(gunTarihi);
+                if (rec && rec.dersler && rec.dersler[dersKey] !== undefined && rec.dersler[dersKey] !== null) {
+                    const norm = normalizeLessonDYB(rec.dersler[dersKey]);
+                    if (norm) return { ...norm, hasAny: true };
+                }
+                return { d: 0, y: 0, b: 0, total: 0, hasAny: false, legacyTotalOnly: false };
+            }
+
+            const dStr = getFieldDisplayValue(gunTarihi, dersKey, 'd');
+            const yStr = getFieldDisplayValue(gunTarihi, dersKey, 'y');
+            const bStr = getFieldDisplayValue(gunTarihi, dersKey, 'b');
+            const hasAny = (dStr !== '' || yStr !== '' || bStr !== '');
+            const d = InputSanitizer.parseValue(dStr) || 0;
+            const y = InputSanitizer.parseValue(yStr) || 0;
+            const b = InputSanitizer.parseValue(bStr) || 0;
+            return { d, y, b, total: d + y + b, hasAny, legacyTotalOnly: false };
+        }
+
+        function isFieldDirty(gunTarihi, dersKey, field) {
+            if (!state.draft[gunTarihi] || !state.draft[gunTarihi][dersKey] ||
+                !Object.prototype.hasOwnProperty.call(state.draft[gunTarihi][dersKey], field)) {
+                return false;
+            }
+            return String(state.draft[gunTarihi][dersKey][field]) !== getSavedFieldString(gunTarihi, dersKey, field);
+        }
+
+        function isDayDirty(gunTarihi) {
+            if (!state.draft[gunTarihi]) return false;
+            return Object.keys(state.draft[gunTarihi]).some(subjKey =>
+                DYB_FIELDS.some(f => isFieldDirty(gunTarihi, subjKey, f))
+            );
+        }
+
+        function getDirtyDaysInPeriod() {
+            const days = DateLockGuard.getPeriodDays(state.periodStart);
+            return days.filter(day => isDayDirty(day));
+        }
+
+        function getDayStats(gunTarihi) {
+            const acc = { d: 0, y: 0, b: 0, total: 0, hasAny: false };
+            SUBJECTS.forEach(s => {
+                const st = getCellDYBStats(gunTarihi, s.key);
+                acc.d += st.d;
+                acc.y += st.y;
+                acc.b += st.b;
+                acc.total += st.total;
+                if (st.hasAny) acc.hasAny = true;
+            });
+            return acc;
+        }
+
+        function getSubjectPeriodStats(dersKey, days) {
+            const list = days || DateLockGuard.getPeriodDays(state.periodStart);
+            const acc = { d: 0, y: 0, b: 0, total: 0 };
+            list.forEach(day => {
+                const st = getCellDYBStats(day, dersKey);
+                acc.d += st.d;
+                acc.y += st.y;
+                acc.b += st.b;
+                acc.total += st.total;
+            });
+            return acc;
+        }
+
+        function getPeriodGrandStats(days) {
+            const list = days || DateLockGuard.getPeriodDays(state.periodStart);
+            const acc = { d: 0, y: 0, b: 0, total: 0 };
+            list.forEach(day => {
+                const st = getDayStats(day);
+                acc.d += st.d;
+                acc.y += st.y;
+                acc.b += st.b;
+                acc.total += st.total;
+            });
+            return acc;
+        }
+
+        // Giriş Değişikliğini İşle (Tüm Dersler <-> Ders Ders anlık senkron!)
+        function handleFieldInput(gunTarihi, dersKey, field, inputEl) {
+            if (!DYB_FIELDS.includes(field)) return;
+            const existing = DataService.getRecordByDate(gunTarihi);
+            const lockCheck = DataService.canEditRecord(existing);
+            if (!lockCheck.allowed) {
+                inputEl.value = getFieldDisplayValue(gunTarihi, dersKey, field);
+                showToast(`🔒 ${DateLockGuard.formatDateTR(gunTarihi)}: ${lockCheck.reason}`, 'warning');
+                return;
+            }
+
+            const cleaned = InputSanitizer.sanitizeString(inputEl.value);
+            if (inputEl.value !== cleaned) {
+                inputEl.value = cleaned;
+            }
+
+            if (!state.draft[gunTarihi]) state.draft[gunTarihi] = {};
+            if (!state.draft[gunTarihi][dersKey]) {
+                state.draft[gunTarihi][dersKey] = {
+                    d: getSavedFieldString(gunTarihi, dersKey, 'd'),
+                    y: getSavedFieldString(gunTarihi, dersKey, 'y'),
+                    b: getSavedFieldString(gunTarihi, dersKey, 'b')
+                };
+            }
+            state.draft[gunTarihi][dersKey][field] = cleaned;
+
+            document.querySelectorAll(`[data-w5-day="${gunTarihi}"][data-w5-subj="${dersKey}"][data-w5-field="${field}"]`).forEach(el => {
+                if (el !== inputEl) el.value = cleaned;
+                el.classList.toggle('dirty', isFieldDirty(gunTarihi, dersKey, field));
+            });
+
+            updateLiveTotalsOnly();
+        }
+
+        function handleNumericKeydown(e) {
+            const allowedKeys = ['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+            if (allowedKeys.includes(e.key) || e.ctrlKey || e.metaKey) return;
+            if (!/^[0-9]$/.test(e.key)) {
+                e.preventDefault();
+            }
+        }
+
+        function handleNumericPaste(e) {
+            const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+            const trimmed = pasted.trim();
+            if (trimmed !== '' && !/^\d+$/.test(trimmed)) {
+                e.preventDefault();
+                showToast('⚠️ Yalnızca 0 veya pozitif tam sayı yapıştırabilirsiniz.', 'warning');
+            }
+        }
+
+        function updateLiveTotalsOnly() {
+            const days = DateLockGuard.getPeriodDays(state.periodStart);
+            const grand = getPeriodGrandStats(days);
+            const grandAcc = calcAccuracyPercent(grand.d, grand.y);
+
+            let activeDays = 0;
+            let lockedCount = 0;
+            let editableTodayCount = 0;
+
+            days.forEach(day => {
+                const ds = getDayStats(day);
+                const rec = DataService.getRecordByDate(day);
+                if (ds.hasAny || ds.total > 0) activeDays++;
+                const lc = DataService.canEditRecord(rec);
+                if (!lc.allowed) lockedCount++;
+                else if (lc.status === 'same_day') editableTodayCount++;
+
+                document.querySelectorAll(`[data-w5-day-total="${day}"]`).forEach(el => {
+                    el.textContent = `${ds.total}`;
+                });
+                document.querySelectorAll(`[data-w5-day-dyb="${day}"]`).forEach(el => {
+                    el.innerHTML = `<span class="c-d">${ds.d}D</span> · <span class="c-y">${ds.y}Y</span> · <span class="c-b">${ds.b}B</span>`;
+                });
+
+                SUBJECTS.forEach(subj => {
+                    const cs = getCellDYBStats(day, subj.key);
+                    const pct = calcAccuracyPercent(cs.d, cs.y);
+                    const cellKey = `${day}__${subj.key}`;
+                    document.querySelectorAll(`[data-w5-cell-total="${cellKey}"]`).forEach(el => {
+                        el.textContent = cs.legacyTotalOnly
+                            ? `Top: ${cs.total} (eski)`
+                            : (cs.hasAny ? `Top: ${cs.total}${pct !== null ? ' · %' + pct : ''}` : '—');
+                    });
+                });
+            });
+
+            let bestSubject = null;
+            let bestTotal = 0;
+            SUBJECTS.forEach(s => {
+                const ss = getSubjectPeriodStats(s.key, days);
+                if (ss.total > bestTotal) { bestTotal = ss.total; bestSubject = s; }
+                document.querySelectorAll(`[data-w5-subj-total="${s.key}"]`).forEach(el => {
+                    el.textContent = `${ss.total}`;
+                });
+                document.querySelectorAll(`[data-w5-subj-dyb="${s.key}"]`).forEach(el => {
+                    el.innerHTML = `<span class="c-d">${ss.d}D</span> / <span class="c-y">${ss.y}Y</span> / <span class="c-b">${ss.b}B</span>`;
+                });
+            });
+
+            document.querySelectorAll('[data-w5-grand-total]').forEach(el => {
+                el.textContent = `${grand.total}`;
+            });
+            document.querySelectorAll('[data-w5-grand-dyb]').forEach(el => {
+                el.textContent = `${grand.d}D · ${grand.y}Y · ${grand.b}B`;
+            });
+
+            const kpiTotal = document.getElementById('w5-kpi-total');
+            const kpiDybSub = document.getElementById('w5-kpi-dyb-sub');
+            const kpiAcc = document.getElementById('w5-kpi-accuracy');
+            const kpiTopSubj = document.getElementById('w5-kpi-top-subject');
+            const kpiDays = document.getElementById('w5-kpi-days');
+            const kpiLocks = document.getElementById('w5-kpi-locks');
+            const kpiTodayEd = document.getElementById('w5-kpi-today-editable');
+
+            if (kpiTotal) kpiTotal.textContent = grand.total;
+            if (kpiDybSub) kpiDybSub.innerHTML = `<span class="c-d">${grand.d}D</span> · <span class="c-y">${grand.y}Y</span> · <span class="c-b">${grand.b}B</span>`;
+            if (kpiAcc) kpiAcc.textContent = grandAcc !== null ? `%${grandAcc}` : '—';
+            if (kpiTopSubj) kpiTopSubj.textContent = bestSubject ? `En yoğun: ${bestSubject.label} (${bestTotal})` : 'En yoğun: —';
+            if (kpiDays) kpiDays.textContent = `${activeDays} / 7`;
+            if (kpiLocks) kpiLocks.textContent = `${lockedCount} 🔒`;
+            if (kpiTodayEd) kpiTodayEd.textContent = `${editableTodayCount} bugün açık`;
+
+            const dirtyDays = getDirtyDaysInPeriod();
+            const saveSum = document.getElementById('w5-save-summary');
+            const saveBtn = document.getElementById('w5-btn-save-all');
+            const selectedSubjObj = SUBJECTS.find(s => s.key === state.selectedSubject) || SUBJECTS[0];
+            const selectedSubjStats = getSubjectPeriodStats(selectedSubjObj.key, days);
+
+            if (saveSum) {
+                if (dirtyDays.length > 0) {
+                    saveSum.textContent = `✍️ ${dirtyDays.length} günde kaydedilmemiş değişiklik var · 7 Günlük Toplam: ${grand.total} soru (${grand.d}D / ${grand.y}Y / ${grand.b}B)`;
+                } else if (state.subView === 'subject') {
+                    saveSum.textContent = `${selectedSubjObj.icon} ${selectedSubjObj.label}: ${selectedSubjStats.total} soru (${selectedSubjStats.d}D/${selectedSubjStats.y}Y/${selectedSubjStats.b}B) · Genel: ${grand.total} soru`;
+                } else {
+                    saveSum.textContent = `✅ Tüm veriler güncel · 7 Günlük Toplam: ${grand.total} soru (${grand.d}D / ${grand.y}Y / ${grand.b}B)`;
+                }
+            }
+            if (saveBtn) {
+                saveBtn.innerHTML = dirtyDays.length > 0
+                    ? `💾 Değişiklikleri Kaydet (${dirtyDays.length} Gün)`
+                    : '💾 Kaydet';
+            }
+        }
+
+        // ── 5. Görünüm Render Fonksiyonları ──
+        function renderTopMeta() {
+            const badge = document.getElementById('w5-conn-badge');
+            const demoBox = document.getElementById('w5-demo-actions');
+            if (badge) {
+                if (uid && sid && isFirebaseReady()) {
+                    badge.className = 'w5-conn-badge cloud';
+                    badge.textContent = '☁️ Öğretmen paneline canlı bağlı (7 Günlük D/Y/B · K2 Korumalı)';
+                } else {
+                    badge.className = 'w5-conn-badge local';
+                    badge.textContent = '💾 Yerel / Demo Mod (Bu cihazda kalıcı saklanır)';
+                }
+            }
+            if (demoBox) {
+                demoBox.style.display = isDemoMode ? 'flex' : 'none';
+            }
+        }
+
+        function renderPeriodBar() {
+            const days = DateLockGuard.getPeriodDays(state.periodStart);
+            const first = days[0];
+            const last = days[days.length - 1];
+            const lbl = document.getElementById('w5-period-label');
+            const pill = document.getElementById('w5-period-days-pill');
+            const startInput = document.getElementById('w5-period-start');
+
+            if (lbl) lbl.textContent = `📅 ${DateLockGuard.formatDateTR(first)} – ${DateLockGuard.formatDateTR(last)}`;
+            if (pill) {
+                const startDayName = DateLockGuard.getDayName(first, true);
+                const endDayName = DateLockGuard.getDayName(last, true);
+                pill.textContent = `7 Gün (${startDayName}–${endDayName})`;
+            }
+            if (startInput) {
+                startInput.value = state.periodStart;
+                startInput.disabled = state.periodLockedByTeacher;
+            }
+
+            ['w5-btn-prev-period', 'w5-btn-this-week', 'w5-btn-next-period'].forEach(id => {
+                const btn = document.getElementById(id);
+                if (btn) btn.disabled = state.periodLockedByTeacher;
+            });
+        }
+
+        function renderMatrixView() {
+            const days = DateLockGuard.getPeriodDays(state.periodStart);
+            const todayISO = DateLockGuard.getTodayISO();
+
+            // Masaüstü 7 Günlük D/Y/B Matrisi (1024px+)
+            const desktopEl = document.getElementById('w5-matrix-desktop');
+            if (desktopEl) {
+                const headerCols = days.map(day => {
+                    const rec = DataService.getRecordByDate(day);
+                    const lc = DataService.canEditRecord(rec, todayISO);
+                    const cls = !lc.allowed ? 'col-locked' : (lc.status === 'same_day' ? 'col-editable' : '');
+                    const icon = !lc.allowed ? '🔒' : (lc.status === 'same_day' ? '🟢' : (day === todayISO ? '✨' : ''));
+                    const tip = !lc.allowed
+                        ? 'Geçmiş gün kaydı — düzenlenemez'
+                        : (lc.status === 'same_day' ? 'Bugün girildi — gün sonuna kadar düzenlenebilir' : 'Girişe açık');
+                    return `<th class="${cls}" title="${escapeHtmlSafe(tip)}">
+                        <div>${icon} ${DateLockGuard.getDayName(day, true)}</div>
+                        <div style="font-size:0.68rem; font-weight:600; color:var(--text-muted);">${DateLockGuard.formatDateTR(day)}</div>
+                        <div class="w5-th-dyb"><span class="c-d">D</span><span class="c-y">Y</span><span class="c-b">B</span></div>
+                    </th>`;
+                }).join('');
+
+                const bodyRows = SUBJECTS.map(subj => {
+                    const ss = getSubjectPeriodStats(subj.key, days);
+                    const cells = days.map(day => {
+                        const rec = DataService.getRecordByDate(day);
+                        const lc = DataService.canEditRecord(rec, todayISO);
+                        const tdCls = !lc.allowed ? 'col-locked' : '';
+                        const cs = getCellDYBStats(day, subj.key);
+                        const pct = calcAccuracyPercent(cs.d, cs.y);
+                        const cellKey = `${day}__${subj.key}`;
+
+                        const inputs = DYB_FIELDS.map(f => {
+                            const val = getFieldDisplayValue(day, subj.key, f);
+                            const dirty = isFieldDirty(day, subj.key, f);
+                            const lblMap = { d: 'Doğru', y: 'Yanlış', b: 'Boş' };
+                            return `<input type="text"
+                                class="w5-num-input w5-matrix-mini-input f-${f} ${dirty ? 'dirty' : ''}"
+                                inputmode="numeric"
+                                pattern="[0-9]*"
+                                autocomplete="off"
+                                placeholder="${f.toUpperCase()}"
+                                aria-label="${escapeHtmlSafe(subj.label)} ${DateLockGuard.formatDateTR(day)} ${lblMap[f]}"
+                                value="${escapeHtmlSafe(val)}"
+                                data-w5-day="${day}"
+                                data-w5-subj="${subj.key}"
+                                data-w5-field="${f}"
+                                ${!lc.allowed ? 'disabled title="Geçmiş gün kaydı — düzenlenemez"' : ''}
+                                onkeydown="Veli5GunApp.handleNumericKeydown(event)"
+                                onpaste="Veli5GunApp.handleNumericPaste(event)"
+                                oninput="Veli5GunApp.handleFieldInput('${day}', '${subj.key}', '${f}', this)">`;
+                        }).join('');
+
+                        const metaText = cs.legacyTotalOnly
+                            ? `Top: ${cs.total} (eski)`
+                            : (cs.hasAny ? `Top: ${cs.total}${pct !== null ? ' · %' + pct : ''}` : '—');
+
+                        return `<td class="${tdCls}">
+                            <div class="w5-cell-dyb">${inputs}</div>
+                            <div class="w5-cell-meta" data-w5-cell-total="${cellKey}">${metaText}</div>
+                        </td>`;
+                    }).join('');
+
+                    return `<tr>
+                        <td>${subj.icon} ${escapeHtmlSafe(subj.label)}</td>
+                        ${cells}
+                        <td class="col-total">
+                            <div data-w5-subj-total="${subj.key}">${ss.total}</div>
+                            <div class="w5-total-sub" data-w5-subj-dyb="${subj.key}">
+                                <span class="c-d">${ss.d}D</span> / <span class="c-y">${ss.y}Y</span> / <span class="c-b">${ss.b}B</span>
+                            </div>
+                        </td>
+                    </tr>`;
+                }).join('');
+
+                const footerCells = days.map(day => {
+                    const ds = getDayStats(day);
+                    return `<td>
+                        <div data-w5-day-total="${day}">${ds.total}</div>
+                        <div class="w5-total-sub" data-w5-day-dyb="${day}">
+                            <span class="c-d">${ds.d}D</span> · <span class="c-y">${ds.y}Y</span> · <span class="c-b">${ds.b}B</span>
+                        </div>
+                    </td>`;
+                }).join('');
+
+                const grand = getPeriodGrandStats(days);
+
+                desktopEl.innerHTML = `<div class="w5-table-wrap">
+                    <table class="w5-matrix-table">
+                        <thead>
+                            <tr>
+                                <th>DERS</th>
+                                ${headerCols}
+                                <th class="col-total">7G TOPLAM</th>
+                            </tr>
+                        </thead>
+                        <tbody>${bodyRows}</tbody>
+                        <tfoot>
+                            <tr>
+                                <td>GÜNLÜK TOPLAM</td>
+                                ${footerCells}
+                                <td class="grand-total">
+                                    <div data-w5-grand-total>${grand.total}</div>
+                                    <div class="w5-total-sub" style="color:rgba(255,255,255,0.9);" data-w5-grand-dyb>${grand.d}D · ${grand.y}Y · ${grand.b}B</div>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>`;
+            }
+
+            // Mobil / Tablet Akordeon Kart Düzeni (< 1024px)
+            const mobileEl = document.getElementById('w5-matrix-mobile');
+            if (mobileEl) {
+                mobileEl.innerHTML = days.map(day => {
+                    const rec = DataService.getRecordByDate(day);
+                    const lc = DataService.canEditRecord(rec, todayISO);
+                    const ds = getDayStats(day);
+                    const isOpen = state.openMobileDays.has(day);
+
+                    let cardCls = isOpen ? 'open ' : '';
+                    let badgeHtml = '';
+                    if (!lc.allowed) {
+                        cardCls += 'is-locked';
+                        badgeHtml = `<span class="w5-status-badge locked">🔒 Geçmiş gün kaydı — düzenlenemez</span>`;
+                    } else if (lc.status === 'same_day') {
+                        cardCls += 'is-editable-saved';
+                        badgeHtml = `<span class="w5-status-badge editable">🟢 Bugün girildi — gün sonuna kadar düzenlenebilir</span>`;
+                    } else {
+                        badgeHtml = day === todayISO
+                            ? `<span class="w5-status-badge new-day">✨ Bugün — girişe açık</span>`
+                            : `<span class="w5-status-badge new-day">✏️ Girişe açık</span>`;
+                    }
+
+                    const subjRowsHtml = SUBJECTS.map(subj => {
+                        const cs = getCellDYBStats(day, subj.key);
+                        const pct = calcAccuracyPercent(cs.d, cs.y);
+                        const cellKey = `${day}__${subj.key}`;
+                        const metaText = cs.legacyTotalOnly
+                            ? `Top: ${cs.total} (eski)`
+                            : (cs.hasAny ? `Top: ${cs.total}${pct !== null ? ' · %' + pct : ''}` : '—');
+
+                        const fields = [
+                            { f: 'd', label: '✅ Doğru', cls: 'c-d' },
+                            { f: 'y', label: '❌ Yanlış', cls: 'c-y' },
+                            { f: 'b', label: '⬜ Boş', cls: 'c-b' }
+                        ].map(item => {
+                            const val = getFieldDisplayValue(day, subj.key, item.f);
+                            const dirty = isFieldDirty(day, subj.key, item.f);
+                            return `<div>
+                                <label class="${item.cls}">${item.label}</label>
+                                <input type="text"
+                                    class="w5-num-input f-${item.f} ${dirty ? 'dirty' : ''}"
+                                    inputmode="numeric"
+                                    pattern="[0-9]*"
+                                    autocomplete="off"
+                                    placeholder="0"
+                                    value="${escapeHtmlSafe(val)}"
+                                    data-w5-day="${day}"
+                                    data-w5-subj="${subj.key}"
+                                    data-w5-field="${item.f}"
+                                    ${!lc.allowed ? 'disabled title="Geçmiş gün kaydı — düzenlenemez"' : ''}
+                                    onkeydown="Veli5GunApp.handleNumericKeydown(event)"
+                                    onpaste="Veli5GunApp.handleNumericPaste(event)"
+                                    oninput="Veli5GunApp.handleFieldInput('${day}', '${subj.key}', '${item.f}', this)">
+                            </div>`;
+                        }).join('');
+
+                        return `<div class="w5-acc-subj-row">
+                            <div class="w5-acc-subj-top">
+                                <span>${subj.icon} ${escapeHtmlSafe(subj.label)}</span>
+                                <span style="font-size:0.74rem; color:var(--primary);" data-w5-cell-total="${cellKey}">${metaText}</span>
+                            </div>
+                            <div class="w5-acc-dyb-grid">${fields}</div>
+                        </div>`;
+                    }).join('');
+
+                    return `<div class="w5-acc-card ${cardCls}" id="w5-acc-${day}">
+                        <button type="button" class="w5-acc-header" onclick="Veli5GunApp.toggleMobileAccordion('${day}')">
+                            <div>
+                                <div style="font-size:0.92rem; font-weight:800;">
+                                    ${!lc.allowed ? '🔒 ' : (lc.status === 'same_day' ? '🟢 ' : '')}${DateLockGuard.getDayName(day)} · ${DateLockGuard.formatDateTR(day)}
+                                </div>
+                                <div style="margin-top:3px;">${badgeHtml}</div>
+                            </div>
+                            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
+                                <div style="display:flex; align-items:center; gap:6px;">
+                                    <span class="w5-period-pill"><span data-w5-day-total="${day}">${ds.total}</span> soru</span>
+                                    <span style="font-size:0.85rem; color:var(--text-muted);">${isOpen ? '▲' : '▼'}</span>
+                                </div>
+                                <span style="font-size:0.68rem;" data-w5-day-dyb="${day}">
+                                    <span class="c-d">${ds.d}D</span> · <span class="c-y">${ds.y}Y</span> · <span class="c-b">${ds.b}B</span>
+                                </span>
+                            </div>
+                        </button>
+                        <div class="w5-acc-body">
+                            ${!lc.allowed ? '<div style="margin-top:0.65rem; font-size:0.76rem; color:#64748B; font-weight:600;">🔒 Bu günün kaydı geçmiş tarihte oluşturulduğu için salt okunurdur.</div>' : ''}
+                            <div class="w5-acc-subj-list">${subjRowsHtml}</div>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        function renderSubjectView() {
+            const days = DateLockGuard.getPeriodDays(state.periodStart);
+            const todayISO = DateLockGuard.getTodayISO();
+
+            const chipsEl = document.getElementById('w5-subject-chips');
+            if (chipsEl) {
+                chipsEl.innerHTML = SUBJECTS.map(s => {
+                    const ss = getSubjectPeriodStats(s.key, days);
+                    const isActive = s.key === state.selectedSubject;
+                    return `<button type="button" class="w5-subject-chip ${isActive ? 'active' : ''}" onclick="Veli5GunApp.selectSubject('${s.key}')">
+                        <span>${s.icon} ${escapeHtmlSafe(s.label)}</span>
+                        <span class="w5-chip-count" data-w5-subj-total="${s.key}">${ss.total}</span>
+                    </button>`;
+                }).join('');
+            }
+
+            const listEl = document.getElementById('w5-subject-day-list');
+            if (!listEl) return;
+            const subj = SUBJECTS.find(s => s.key === state.selectedSubject) || SUBJECTS[0];
+
+            listEl.innerHTML = days.map(day => {
+                const rec = DataService.getRecordByDate(day);
+                const lc = DataService.canEditRecord(rec, todayISO);
+                const cs = getCellDYBStats(day, subj.key);
+                const pct = calcAccuracyPercent(cs.d, cs.y);
+                const ds = getDayStats(day);
+                const isToday = day === todayISO;
+                const cellKey = `${day}__${subj.key}`;
+
+                let cardClass = '';
+                let badgeHtml = '';
+                if (!lc.allowed) {
+                    cardClass = 'is-locked';
+                    badgeHtml = `<span class="w5-status-badge locked">🔒 Geçmiş gün kaydı — düzenlenemez</span>`;
+                } else if (lc.status === 'same_day') {
+                    cardClass = 'is-editable-saved';
+                    badgeHtml = `<span class="w5-status-badge editable">🟢 Bugün girildi — gün sonuna kadar düzenlenebilir</span>`;
+                } else {
+                    cardClass = isToday ? 'is-today' : '';
+                    badgeHtml = isToday
+                        ? `<span class="w5-status-badge new-day">✨ Bugün — yeni giriş</span>`
+                        : `<span class="w5-status-badge new-day">✏️ Henüz kayıt yok</span>`;
+                }
+
+                const dybInputsHtml = [
+                    { f: 'd', label: '✅ Doğru', cls: 'c-d' },
+                    { f: 'y', label: '❌ Yanlış', cls: 'c-y' },
+                    { f: 'b', label: '⬜ Boş', cls: 'c-b' }
+                ].map(item => {
+                    const val = getFieldDisplayValue(day, subj.key, item.f);
+                    const dirty = isFieldDirty(day, subj.key, item.f);
+                    return `<div class="w5-dyb-field">
+                        <label class="${item.cls}">${item.label}</label>
+                        <input type="text"
+                            class="w5-num-input f-${item.f} ${dirty ? 'dirty' : ''}"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            autocomplete="off"
+                            placeholder="0"
+                            aria-label="${escapeHtmlSafe(subj.label)} ${DateLockGuard.formatDateTR(day)} ${item.label}"
+                            value="${escapeHtmlSafe(val)}"
+                            data-w5-day="${day}"
+                            data-w5-subj="${subj.key}"
+                            data-w5-field="${item.f}"
+                            ${!lc.allowed ? 'disabled title="Geçmiş gün kaydı — düzenlenemez"' : ''}
+                            onkeydown="Veli5GunApp.handleNumericKeydown(event)"
+                            onpaste="Veli5GunApp.handleNumericPaste(event)"
+                            oninput="Veli5GunApp.handleFieldInput('${day}', '${subj.key}', '${item.f}', this)">
+                    </div>`;
+                }).join('');
+
+                const cellSummary = cs.legacyTotalOnly
+                    ? `Top: ${cs.total} (eski)`
+                    : (cs.hasAny ? `Top: ${cs.total}${pct !== null ? ' · %' + pct : ''}` : '—');
+
+                return `<div class="w5-day-row-card ${cardClass}">
+                    <div class="w5-day-info">
+                        <div class="w5-day-header">
+                            <span class="w5-day-name">${DateLockGuard.getDayName(day)}</span>
+                            <span class="w5-day-date">${DateLockGuard.formatDateTR(day)}</span>
+                            <span class="w5-period-pill" data-w5-cell-total="${cellKey}">${cellSummary}</span>
+                        </div>
+                        ${badgeHtml}
+                        <div class="w5-day-subtotals">
+                            Günün tüm dersleri: <strong data-w5-day-total="${day}">${ds.total}</strong> soru
+                            (<span data-w5-day-dyb="${day}"><span class="c-d">${ds.d}D</span> · <span class="c-y">${ds.y}Y</span> · <span class="c-b">${ds.b}B</span></span>)
+                        </div>
+                    </div>
+                    <div class="w5-dyb-input-group">${dybInputsHtml}</div>
+                </div>`;
+            }).join('');
+        }
+
+        function populateHistorySubjectFilter() {
+            const sel = document.getElementById('w5-hist-subject');
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">Tüm Dersler</option>' + SUBJECTS.map(s =>
+                `<option value="${s.key}">${s.icon} ${escapeHtmlSafe(s.label)}</option>`
+            ).join('');
+            if (prev && SUBJECTS.some(s => s.key === prev)) sel.value = prev;
+        }
+
+        function renderHistoryView() {
+            const startVal = document.getElementById('w5-hist-start')?.value || '';
+            const endVal = document.getElementById('w5-hist-end')?.value || '';
+            const subjKey = document.getElementById('w5-hist-subject')?.value || '';
+            const todayISO = DateLockGuard.getTodayISO();
+
+            const records = DataService.getRecords({
+                startDate: startVal || undefined,
+                endDate: endVal || undefined,
+                dersKey: subjKey || undefined
+            });
+
+            const summaryEl = document.getElementById('w5-history-summary');
+            const listEl = document.getElementById('w5-history-list');
+            if (!listEl) return;
+
+            const grouped = new Map();
+            const grand = { d: 0, y: 0, b: 0, total: 0 };
+            records.forEach(rec => {
+                const pStart = rec.donemBaslangic || DateLockGuard.getMondayISO(rec.gunTarihi);
+                if (!grouped.has(pStart)) grouped.set(pStart, []);
+                grouped.get(pStart).push(rec);
+                const st = DataService.computeRecordStats(rec, subjKey || null);
+                grand.d += st.d;
+                grand.y += st.y;
+                grand.b += st.b;
+                grand.total += st.total;
+            });
+
+            const grandAcc = calcAccuracyPercent(grand.d, grand.y);
+
+            if (summaryEl) {
+                summaryEl.innerHTML = `
+                    <div class="w5-kpi-card">
+                        <span class="w5-kpi-label">Kayıtlı Hafta</span>
+                        <span class="w5-kpi-val">${grouped.size}</span>
+                        <span class="w5-kpi-sub">${records.length} kayıtlı gün</span>
+                    </div>
+                    <div class="w5-kpi-card">
+                        <span class="w5-kpi-label">Genel Başarı</span>
+                        <span class="w5-kpi-val" style="color:#059669;">${grandAcc !== null ? '%' + grandAcc : '—'}</span>
+                        <span class="w5-kpi-sub">${subjKey ? (SUBJECTS.find(s => s.key === subjKey)?.label || subjKey) : 'Tüm dersler'}</span>
+                    </div>
+                    <div class="w5-kpi-card" style="grid-column: span 2;">
+                        <span class="w5-kpi-label">Filtrelenen Toplam Soru</span>
+                        <span class="w5-kpi-val">${grand.total}</span>
+                        <span class="w5-kpi-sub"><span class="c-d">${grand.d}D</span> · <span class="c-y">${grand.y}Y</span> · <span class="c-b">${grand.b}B</span></span>
+                    </div>
+                `;
+            }
+
+            if (records.length === 0) {
+                listEl.innerHTML = `<div class="w5-empty-box">
+                    <div style="font-size:2rem; margin-bottom:0.4rem;">📭</div>
+                    <strong>Seçili filtreye uygun geçmiş kayıt bulunamadı.</strong>
+                    <div style="margin-top:0.35rem; font-size:0.8rem;">D/Y/B soru girişi yaptığınızda veya test verisi yüklediğinizde 7 günlük dönemler burada listelenir.</div>
+                </div>`;
+                return;
+            }
+
+            const sortedPeriods = Array.from(grouped.keys()).sort((a, b) => b.localeCompare(a));
+
+            listEl.innerHTML = sortedPeriods.map(pStart => {
+                const pRecords = grouped.get(pStart).slice().sort((a, b) => a.gunTarihi.localeCompare(b.gunTarihi));
+                const spanEnd = DateLockGuard.addDaysISO(pStart, 6);
+
+                const subjectSums = {};
+                const pStats = { d: 0, y: 0, b: 0, total: 0 };
+                let hasEditable = false;
+
+                pRecords.forEach(r => {
+                    const lc = DataService.canEditRecord(r, todayISO);
+                    if (lc.allowed) hasEditable = true;
+                    Object.entries(r.dersler || {}).forEach(([k, v]) => {
+                        if (subjKey && k !== subjKey) return;
+                        const norm = normalizeLessonDYB(v);
+                        if (!norm) return;
+                        if (!subjectSums[k]) subjectSums[k] = { d: 0, y: 0, b: 0, total: 0, legacyTotalOnly: norm.legacyTotalOnly };
+                        subjectSums[k].d += norm.d;
+                        subjectSums[k].y += norm.y;
+                        subjectSums[k].b += norm.b;
+                        subjectSums[k].total += norm.total;
+                        if (!norm.legacyTotalOnly) subjectSums[k].legacyTotalOnly = false;
+                        pStats.d += norm.d;
+                        pStats.y += norm.y;
+                        pStats.b += norm.b;
+                        pStats.total += norm.total;
+                    });
+                });
+
+                const pAcc = calcAccuracyPercent(pStats.d, pStats.y);
+
+                const subjectPillsHtml = Object.entries(subjectSums).map(([k, st]) => {
+                    const sObj = SUBJECTS.find(s => s.key === k);
+                    const lbl = sObj ? `${sObj.icon} ${sObj.label}` : k;
+                    const detail = st.legacyTotalOnly
+                        ? `${st.total} soru`
+                        : `${st.total} (<span class="c-d">${st.d}D</span>/<span class="c-y">${st.y}Y</span>/<span class="c-b">${st.b}B</span>)`;
+                    return `<span class="w5-subject-pill">${escapeHtmlSafe(lbl)}: ${detail}</span>`;
+                }).join('');
+
+                const rowsHtml = pRecords.map(r => {
+                    const lc = DataService.canEditRecord(r, todayISO);
+                    const rs = DataService.computeRecordStats(r, subjKey || null);
+                    const rAcc = calcAccuracyPercent(rs.d, rs.y);
+                    const breakdown = Object.entries(r.dersler || {})
+                        .filter(([k]) => !subjKey || k === subjKey)
+                        .map(([k, v]) => {
+                            const sObj = SUBJECTS.find(s => s.key === k);
+                            const norm = normalizeLessonDYB(v);
+                            if (!norm) return '';
+                            const name = escapeHtmlSafe(sObj ? sObj.label : k);
+                            if (norm.legacyTotalOnly) return `${name}: <strong>${norm.total}</strong>`;
+                            return `${name}: <span class="c-d">${norm.d}D</span>/<span class="c-y">${norm.y}Y</span>/<span class="c-b">${norm.b}B</span>`;
+                        })
+                        .filter(Boolean)
+                        .join(' · ');
+
+                    const statusBadge = lc.allowed
+                        ? `<span class="w5-status-badge editable">🟢 Bugün düzenlenebilir</span>`
+                        : `<span class="w5-status-badge locked">🔒 Kilitli (${DateLockGuard.formatDateTR(r.olusturmaTarihi)})</span>`;
+
+                    const actionHtml = lc.allowed
+                        ? `<button type="button" class="w5-mini-btn accent" onclick="Veli5GunApp.jumpToEditableDay('${pStart}', '${r.gunTarihi}')">✏️ Düzenle</button>`
+                        : `<span style="font-size:0.72rem; color:var(--locked-text);">Salt okunur</span>`;
+
+                    const totCell = rs.hasLegacyOnly && (rs.d + rs.y + rs.b === 0)
+                        ? `<strong>${rs.total} soru</strong>`
+                        : `<strong>${rs.total}</strong> <span style="font-size:0.7rem;">(${rs.d}D/${rs.y}Y/${rs.b}B${rAcc !== null ? ' · %' + rAcc : ''})</span>`;
+
+                    return `<tr>
+                        <td style="white-space:nowrap; font-weight:700;">${DateLockGuard.formatDateTR(r.gunTarihi)}<br><span style="font-size:0.7rem; color:var(--text-muted); font-weight:500;">${DateLockGuard.getDayName(r.gunTarihi)}</span></td>
+                        <td>${breakdown || '-'}</td>
+                        <td style="color:var(--primary); white-space:nowrap;">${totCell}</td>
+                        <td>${statusBadge}</td>
+                        <td>${actionHtml}</td>
+                    </tr>`;
+                }).join('');
+
+                return `<div class="w5-history-card">
+                    <div class="w5-history-head">
+                        <div>
+                            <div style="font-size:0.95rem; font-weight:800;">📅 ${DateLockGuard.formatDateTR(pStart)} – ${DateLockGuard.formatDateTR(spanEnd)} (7 Gün)</div>
+                            <div style="font-size:0.74rem; color:var(--text-muted);">
+                                ${pRecords.length} gün kayıtlı · ${hasEditable ? '🟢 Bugün girilen düzenlenebilir kayıt içeriyor' : '🔒 Tüm kayıtlar salt okunur'}
+                            </div>
+                        </div>
+                        <span class="w5-period-pill" style="font-size:0.82rem; padding:5px 12px;">
+                            Toplam: ${pStats.total} (${pStats.d}D/${pStats.y}Y/${pStats.b}B${pAcc !== null ? ' · %' + pAcc : ''})
+                        </span>
+                    </div>
+                    <div class="w5-subject-badges">${subjectPillsHtml}</div>
+                    <div style="overflow-x:auto;">
+                        <table class="w5-history-table">
+                            <thead>
+                                <tr>
+                                    <th>Tarih</th>
+                                    <th>Ders (D/Y/B)</th>
+                                    <th>Toplam</th>
+                                    <th>Durum</th>
+                                    <th>İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderAll() {
+            renderTopMeta();
+
+            const isHistory = state.subView === 'history';
+            document.getElementById('w5-subtab-matrix').classList.toggle('active', state.subView === 'matrix');
+            document.getElementById('w5-subtab-subject').classList.toggle('active', state.subView === 'subject');
+            document.getElementById('w5-subtab-history').classList.toggle('active', isHistory);
+
+            document.getElementById('w5-period-bar').style.display = isHistory ? 'none' : 'flex';
+            document.getElementById('w5-kpi-grid').style.display = isHistory ? 'none' : 'grid';
+            document.getElementById('w5-lock-legend').style.display = isHistory ? 'none' : 'flex';
+            document.getElementById('w5-save-bar').style.display = isHistory ? 'none' : 'flex';
+
+            document.getElementById('w5-view-matrix').style.display = state.subView === 'matrix' ? 'block' : 'none';
+            document.getElementById('w5-view-subject').style.display = state.subView === 'subject' ? 'block' : 'none';
+            document.getElementById('w5-view-history').style.display = isHistory ? 'block' : 'none';
+
+            if (isHistory) {
+                populateHistorySubjectFilter();
+                renderHistoryView();
+            } else {
+                renderPeriodBar();
+                renderMatrixView();
+                renderSubjectView();
+                updateLiveTotalsOnly();
+            }
+        }
+
+        // ── 6. Kullanıcı Aksiyonları ──
+        function switchSubView(view) {
+            if (!['matrix', 'subject', 'history'].includes(view)) return;
+            state.subView = view;
+            renderAll();
+        }
+
+        function selectSubject(dersKey) {
+            state.selectedSubject = dersKey;
+            renderSubjectView();
+            updateLiveTotalsOnly();
+        }
+
+        function shiftPeriod(deltaDays) {
+            if (state.periodLockedByTeacher) return;
+            state.periodStart = DateLockGuard.addDaysISO(state.periodStart, deltaDays);
+            renderAll();
+        }
+
+        function goToCurrentWeek() {
+            if (state.periodLockedByTeacher) return;
+            state.periodStart = DateLockGuard.getMondayISO(DateLockGuard.getTodayISO());
+            renderAll();
+        }
+
+        function setCustomPeriodStart(isoVal) {
+            if (state.periodLockedByTeacher || !/^\d{4}-\d{2}-\d{2}$/.test(isoVal || '')) return;
+            state.periodStart = isoVal;
+            renderAll();
+        }
+
+        function toggleMobileAccordion(day) {
+            if (state.openMobileDays.has(day)) state.openMobileDays.delete(day);
+            else state.openMobileDays.add(day);
+            renderMatrixView();
+        }
+
+        function jumpToEditableDay(pStart, gunTarihi) {
+            if (!state.periodLockedByTeacher) {
+                state.periodStart = pStart;
+            }
+            state.openMobileDays.add(gunTarihi);
+            state.subView = 'matrix';
+            renderAll();
+        }
+
+        function setHistoryPreset(preset) {
+            const startEl = document.getElementById('w5-hist-start');
+            const endEl = document.getElementById('w5-hist-end');
+            const subjEl = document.getElementById('w5-hist-subject');
+            const today = DateLockGuard.getTodayISO();
+            if (preset === 'all' || preset === 'reset') {
+                if (startEl) startEl.value = '';
+                if (endEl) endEl.value = '';
+                if (preset === 'reset' && subjEl) subjEl.value = '';
+            } else if (preset === 'month') {
+                if (startEl) startEl.value = today.slice(0, 7) + '-01';
+                if (endEl) endEl.value = today;
+            } else if (preset === '30days') {
+                if (startEl) startEl.value = DateLockGuard.addDaysISO(today, -30);
+                if (endEl) endEl.value = today;
+            }
+            renderHistoryView();
+        }
+
+        async function saveAllPeriodChanges() {
+            const dirtyDays = getDirtyDaysInPeriod();
+            if (dirtyDays.length === 0) {
+                showToast('Kaydedilecek yeni bir değişiklik bulunmuyor.', 'info');
+                return;
+            }
+
+            const btn = document.getElementById('w5-btn-save-all');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Kaydediliyor...';
+            }
+
+            let savedCount = 0;
+            let updatedCount = 0;
+            let lockedRejected = 0;
+            let cloudSyncedCount = 0;
+            let lastErrorMsg = '';
+
+            try {
+                for (const day of dirtyDays) {
+                    const existing = DataService.getRecordByDate(day);
+                    const mergedDersler = {};
+                    SUBJECTS.forEach(s => {
+                        const dStr = getFieldDisplayValue(day, s.key, 'd');
+                        const yStr = getFieldDisplayValue(day, s.key, 'y');
+                        const bStr = getFieldDisplayValue(day, s.key, 'b');
+                        if (dStr !== '' || yStr !== '' || bStr !== '') {
+                            mergedDersler[s.key] = { d: dStr, y: yStr, b: bStr };
+                        }
+                    });
+
+                    if (Object.keys(mergedDersler).length === 0) {
+                        if (!existing) {
+                            delete state.draft[day];
+                            continue;
+                        } else {
+                            lastErrorMsg = `${DateLockGuard.formatDateTR(day)}: Kayıtlı bir gün tamamen boş bırakılamaz (0 girebilirsiniz).`;
+                            continue;
+                        }
+                    }
+
+                    const res = await DataService.saveRecord({
+                        donemBaslangic: state.periodStart,
+                        gunTarihi: day,
+                        dersler: mergedDersler
+                    });
+
+                    if (res.ok) {
+                        delete state.draft[day];
+                        if (res.isUpdate) updatedCount++;
+                        else savedCount++;
+                        if (res.cloudSynced) cloudSyncedCount++;
+                        if (res.cloudError) lastErrorMsg = `Yerel kaydedildi; bulut uyarısı: ${res.cloudError}`;
+                    } else if (res.code === 'LOCKED') {
+                        lockedRejected++;
+                        delete state.draft[day];
+                        lastErrorMsg = res.message;
+                    } else {
+                        lastErrorMsg = res.message || 'Kayıt hatası.';
+                    }
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+                renderAll();
+            }
+
+            const totalSuccess = savedCount + updatedCount;
+            if (totalSuccess > 0) {
+                const parts = [];
+                if (savedCount > 0) parts.push(`${savedCount} yeni gün kaydedildi`);
+                if (updatedCount > 0) parts.push(`${updatedCount} gün güncellendi`);
+                const cloudNote = (uid && sid && cloudSyncedCount > 0) ? ' (Öğretmene iletildi ☁️)' : '';
+                showToast(`✅ ${parts.join(', ')}${cloudNote}`, 'success');
+            }
+            if (lockedRejected > 0) {
+                showToast(`🔒 ${lockedRejected} geçmiş gün kaydı kilitli olduğu için reddedildi.`, 'error');
+            } else if (lastErrorMsg && totalSuccess === 0) {
+                showToast(`⚠️ ${lastErrorMsg}`, 'warning');
+            }
+        }
+
+        function handleLoadTestData() {
+            if (!isDemoMode) return;
+            const cnt = DataService.loadTestData();
+            state.draft = {};
+            state.periodStart = DateLockGuard.getMondayISO(DateLockGuard.getTodayISO());
+            renderAll();
+            showToast(`🧪 ${cnt} örnek 7 günlük D/Y/B kaydı yüklendi (dün ve geçen hafta kilitli, bugün düzenlenebilir).`, 'info');
+        }
+
+        function handleClearDemoData() {
+            if (!isDemoMode) return;
+            if (!confirm('Bu demo/yerel oturumdaki tüm 7 günlük test kayıtları silinsin mi?')) return;
+            DataService.clearAllLocalData();
+            state.draft = {};
+            renderAll();
+            showToast('🗑️ Yerel test verileri temizlendi.', 'warning');
+        }
+
+        return {
+            SUBJECTS,
+            DateLockGuard,
+            InputSanitizer,
+            DataService,
+            state,
+            normalizeLessonDYB,
+            calcAccuracyPercent,
+            renderAll,
+            renderHistoryView,
+            switchSubView,
+            selectSubject,
+            shiftPeriod,
+            goToCurrentWeek,
+            setCustomPeriodStart,
+            toggleMobileAccordion,
+            jumpToEditableDay,
+            setHistoryPreset,
+            handleFieldInput,
+            handleNumericKeydown,
+            handleNumericPaste,
+            saveAllPeriodChanges,
+            handleLoadTestData,
+            handleClearDemoData,
+            getFieldDisplayValue,
+            getCellDYBStats,
+            getDayStats,
+            getSubjectPeriodStats,
+            getPeriodGrandStats,
+            showToast
+        };
+    })();
+
+    window.Veli5GunApp = Veli5GunApp;
+    window.Veli7GunApp = Veli5GunApp;
+
+    if (['weekly', 'manual', 'photo', 'omr'].includes(initialModeParam)) {
+        switchMode(initialModeParam);
+    } else {
+        Veli5GunApp.renderAll();
     }
 
     // ═══════════════════════════════════════════════════════
-    // GÖREV 4: Tebrik ekranını göster
+    // MEVCUT MODLAR (Tekli Detaylı Wizard, Fotoğraflı, OMR)
     // ═══════════════════════════════════════════════════════
     function showSuccessScreen() {
-        // Tüm panelleri ve sekmeleri gizle
         document.querySelector('.mode-tabs').style.opacity = '0.4';
         document.querySelector('.mode-tabs').style.pointerEvents = 'none';
-        ['manual','photo','omr'].forEach(m => {
-            document.getElementById('panel-' + m).classList.remove('active');
+        ['weekly','manual','photo','omr'].forEach(m => {
+            const p = document.getElementById('panel-' + m);
+            if (p) p.classList.remove('active');
         });
         statusMsg.style.display = 'none';
         document.getElementById('successScreen').style.display = 'block';
@@ -871,13 +3375,12 @@
     }
 
     function resetAllForms() {
-        // Wizard sıfırla
         currentStep = 1;
         updateWizard();
         if (startDate && endDate) {
             applyDatePeriodLock(startDate, endDate, weekNo);
         } else {
-            document.getElementById('tarih').valueAsDate = new Date();
+            document.getElementById('tarih').value = getLocalTodayISO();
         }
         document.getElementById('ders').value   = '';
         document.getElementById('kaynak').value = '';
@@ -888,33 +3391,25 @@
         document.getElementById('ogrSoru').value = '';
         document.getElementById('manualFotoPreview').style.display = 'none';
         manualFotoBase64 = null;
-        // Soru tipi butonlarını sıfırla
         ['soruTipiGroup', 'fotoSoruTipiGroup', 'omrSoruTipiGroup'].forEach(gid => {
             const g = document.getElementById(gid);
             if (!g) return;
             g.querySelectorAll('.soru-tipi-btn').forEach((b, i) => b.classList.toggle('selected', i === 0));
         });
 
-        // Fotoğraf modunu sıfırla
         document.getElementById('fotoForm').reset();
         document.getElementById('fotoPreview').style.display = 'none';
         fotoBase64 = null;
 
-        // Sekmeleri geri aç
         document.querySelector('.mode-tabs').style.opacity = '1';
         document.querySelector('.mode-tabs').style.pointerEvents = '';
 
-        // Başarı ekranını kapat, elle giriş sekmesine dön
         document.getElementById('successScreen').style.display = 'none';
         switchMode('manual');
     }
 
-    // ═══════════════════════════════════════════════════════
-    // GÖREV 1: Wizard Yönetimi
-    // ═══════════════════════════════════════════════════════
     let currentStep = 1;
     const TOTAL_STEPS = 3;
-
     const STEP_LABELS = ['Ders & Konu', 'Net Sonuçları', 'Fotoğraf & Gönder'];
 
     function updateWizard() {
@@ -947,15 +3442,11 @@
         }
     }
 
-    // ═══════════════════════════════════════════════════════
-    // GÖREV 2: Gerçek Zamanlı Doğrulama (Inline Validation)
-    // ═══════════════════════════════════════════════════════
     function hiliteError(fieldId, message) {
         const el = document.getElementById(fieldId);
         if (!el) return;
         el.classList.add('field-error');
 
-        // Hata mesajı span
         let errEl = el.parentNode.querySelector('.field-error-msg');
         if (!errEl) {
             errEl = document.createElement('span');
@@ -964,7 +3455,6 @@
         }
         errEl.textContent = message;
 
-        // Kullanıcı düzeltince hata kaldırılır
         el.addEventListener('input', () => {
             el.classList.remove('field-error');
             if (errEl) errEl.remove();
@@ -1010,27 +3500,22 @@
         return true;
     }
 
-    // Sayısal alanlarda eksi ve 'e' karakterini engelle
-    ['dogru','yanlis','bos','omr-dogru','omr-yanlis','omr-bos'].forEach(id => {
+    ['dogru','yanlis','bos','ogrSoru','omr-dogru','omr-yanlis','omr-bos','omr-ogrSoru'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('keydown', e => {
-            if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault();
+            if (e.key === '-' || e.key === 'e' || e.key === '+' || e.key === '.' || e.key === ',') e.preventDefault();
         });
         el.addEventListener('input', () => {
-            if (el.value < 0) el.value = 0;
+            if (el.value !== '' && Number(el.value) < 0) el.value = 0;
         });
     });
 
-    // ═══════════════════════════════════════════════════════
-    // MOD 1 — Elle Veri Girişi (Wizard Submit)
-    // ═══════════════════════════════════════════════════════
     let manualFotoBase64 = null;
 
     document.getElementById('manualFotoInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        // GÖREV 2: Sadece resim kabul et
         if (!file.type.startsWith('image/')) {
             alert('Yalnızca resim dosyası (JPG, PNG vb.) yükleyebilirsiniz.');
             e.target.value = '';
@@ -1048,7 +3533,6 @@
 
     async function submitManualForm() {
         if (!validateStep(1) || !validateStep(2)) {
-            // Adım 1'e geri dön eğer hata orada ise
             if (!validateStep(1)) { currentStep = 1; updateWizard(); }
             return;
         }
@@ -1068,15 +3552,15 @@
                 kaynak   : document.getElementById('kaynak').value || '',
                 konu     : document.getElementById('konu').value || '',
                 soruTipi : getSelectedSoruTipi('soruTipiGroup'),
-                dogru    : parseInt(document.getElementById('dogru').value)   || 0,
-                yanlis   : parseInt(document.getElementById('yanlis').value)  || 0,
-                bos      : parseInt(document.getElementById('bos').value)     || 0,
-                ogrSoru  : parseInt(document.getElementById('ogrSoru').value) || 0,
+                dogru    : parseInt(document.getElementById('dogru').value, 10)   || 0,
+                yanlis   : parseInt(document.getElementById('yanlis').value, 10)  || 0,
+                bos      : parseInt(document.getElementById('bos').value, 10)     || 0,
+                ogrSoru  : parseInt(document.getElementById('ogrSoru').value, 10) || 0,
             };
             if (manualFotoBase64) payload.fotoBase64 = manualFotoBase64;
 
             await sendToFirebase(payload);
-            showSuccessScreen(); // GÖREV 4
+            showSuccessScreen();
         } catch (err) {
             showStatus('Hata: ' + err.message, true);
         } finally {
@@ -1084,9 +3568,6 @@
         }
     }
 
-    // ═══════════════════════════════════════════════════════
-    // MOD 2 — Fotoğraflı Soru Köprüsü (Kural 2)
-    // ═══════════════════════════════════════════════════════
     let fotoBase64 = null;
 
     document.getElementById('fotoInput').addEventListener('change', (e) => {
@@ -1129,7 +3610,7 @@
         try {
             await sendToFirebase({
                 mod      : 'fotograf',
-                tarih    : new Date().toISOString().split('T')[0],
+                tarih    : getLocalTodayISO(),
                 ders     : document.getElementById('foto-ders').value,
                 kaynak   : document.getElementById('foto-kaynak').value || '',
                 konu     : document.getElementById('foto-konu').value || '',
@@ -1137,7 +3618,7 @@
                 aciklama : document.getElementById('foto-aciklama').value || '',
                 fotoBase64: fotoBase64,
             });
-            showSuccessScreen(); // GÖREV 4
+            showSuccessScreen();
         } catch (err) {
             showStatus('Hata: ' + err.message, true);
         } finally {
@@ -1145,9 +3626,6 @@
         }
     });
 
-    // ═══════════════════════════════════════════════════════
-    // MOD 3 — Tarayıcı Tabanlı OMR (jsQR)
-    // ═══════════════════════════════════════════════════════
     let videoStream = null;
     let omrScanLoop = null;
 
@@ -1225,11 +3703,13 @@
                         }
                         stopCamera();
                         resultBox.style.display = 'block';
+                        const safeQName = escapeHtmlSafe(qSname ? decodeURIComponent(qSname) : ('No: ' + qSid));
+                        const safeQDers = qDers ? escapeHtmlSafe(resolveCanonicalLessonName(qDers)) : '';
                         resultBox.innerHTML = `✅ <strong>Öğrenci, Hafta ve Ders Tanındı!</strong><br>
-                            Öğrenci: <strong>${qSname ? decodeURIComponent(qSname) : ('No: ' + qSid)}</strong> &middot; Hafta: <strong>${qWeek || '1'}. Hafta</strong>${qDers ? ' &middot; Ders: <strong>' + decodeURIComponent(qDers) + '</strong>' : ''}<br>
-                            <em>Dönem: ${qStart} – ${qEnd} (Tarih Kilitlendi).</em>`;
+                            Öğrenci: <strong>${safeQName}</strong> &middot; Hafta: <strong>${escapeHtmlSafe(qWeek || '1')}. Hafta</strong>${safeQDers ? ' &middot; Ders: <strong>' + safeQDers + '</strong>' : ''}<br>
+                            <em>Dönem: ${escapeHtmlSafe(qStart || '-')} – ${escapeHtmlSafe(qEnd || '-')} (Tarih Kilitlendi).</em>`;
                         return;
-                    } catch(e) {}
+                    } catch(_) {}
                 }
 
                 try {
@@ -1238,12 +3718,12 @@
                     stopCamera();
                     resultBox.style.display = 'block';
                     resultBox.innerHTML = `✅ <strong>QR Kodu Başarıyla Okundu!</strong><br>
-                        Ders: ${parsed.ders || '?'} | Doğru: ${parsed.dogru ?? '?'} | 
-                        Yanlış: ${parsed.yanlis ?? '?'} | Boş: ${parsed.bos ?? '?'}<br>
+                        Ders: ${escapeHtmlSafe(parsed.ders || '?')} | Doğru: ${escapeHtmlSafe(parsed.dogru ?? '?')} |
+                        Yanlış: ${escapeHtmlSafe(parsed.yanlis ?? '?')} | Boş: ${escapeHtmlSafe(parsed.bos ?? '?')}<br>
                         <em>Lütfen verileri kontrol edin ve onaylayın.</em>`;
                 } catch (_) {
                     resultBox.style.display = 'block';
-                    resultBox.innerHTML = `📄 <strong>QR Okundu (ham veri):</strong> ${code.data}<br>
+                    resultBox.innerHTML = `📄 <strong>QR Okundu (ham veri):</strong> ${escapeHtmlSafe(code.data)}<br>
                         <em>Verileri manuel olarak tamamlayınız.</em>`;
                     stopCamera();
                 }
@@ -1266,7 +3746,6 @@
         e.preventDefault();
         if (!checkParams()) return;
 
-        // GÖREV 2: OMR formu için de doğrulama
         if (!document.getElementById('omr-ders').value) {
             hiliteError('omr-ders', 'Lütfen bir ders seçin.');
             return;
@@ -1293,13 +3772,13 @@
                 kaynak   : document.getElementById('omr-kaynak').value || '',
                 konu     : document.getElementById('omr-konu').value || '',
                 soruTipi : getSelectedSoruTipi('omrSoruTipiGroup'),
-                dogru    : parseInt(document.getElementById('omr-dogru').value)    || 0,
-                yanlis   : parseInt(document.getElementById('omr-yanlis').value)   || 0,
-                bos      : parseInt(document.getElementById('omr-bos').value)      || 0,
-                ogrSoru  : parseInt(document.getElementById('omr-ogrSoru').value)  || 0,
+                dogru    : parseInt(document.getElementById('omr-dogru').value, 10)    || 0,
+                yanlis   : parseInt(document.getElementById('omr-yanlis').value, 10)   || 0,
+                bos      : parseInt(document.getElementById('omr-bos').value, 10)      || 0,
+                ogrSoru  : parseInt(document.getElementById('omr-ogrSoru').value, 10)  || 0,
             });
-            showSuccessScreen(); // GÖREV 4
-            document.getElementById('omr-tarih').valueAsDate = new Date();
+            showSuccessScreen();
+            document.getElementById('omr-tarih').value = getLocalTodayISO();
             resultBox.style.display = 'none';
         } catch (err) {
             showStatus('Hata: ' + err.message, true);

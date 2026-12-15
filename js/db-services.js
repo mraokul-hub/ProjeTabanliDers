@@ -51,19 +51,34 @@ window.invalidateChecklistSavedRef = function (chkId) {
 // Wire-Format Normalizer Helpers (Diff motoru tutarlılığı & Firebase NoSQL şeması için standartlaştırıcı)
 function buildTrackingWireFormat(item, safeTrackId) {
     if (!item) return null;
+    const baseXp = Number(item.xp) || 0;
+    const itemPenaltyFallback = (baseXp <= 0)
+        ? 0
+        : ((item.penaltyXp !== undefined && item.penaltyXp !== null && item.penaltyXp !== '')
+            ? Math.max(0, Number(item.penaltyXp) || 0)
+            : Math.max(0, Math.floor(baseXp / 2)));
     const sanitizedSubmissions = {};
     if (item.submissions && typeof item.submissions === 'object') {
         for (let sName in item.submissions) {
             const safeName = encodeFirebaseKey(sName);
             const sub = item.submissions[sName] || {};
+            const subPenaltyVal = (sub.penalty !== undefined && sub.penalty !== null)
+                ? Math.max(0, Number(sub.penalty) || 0)
+                : itemPenaltyFallback;
+            const legacyPenaltyActive = !!(sub.getirmedi || sub.unmarkedPenalized);
+            const resolvedAppliedPenalty = (sub.appliedPenalty !== undefined && sub.appliedPenalty !== null)
+                ? Math.max(0, Number(sub.appliedPenalty) || 0)
+                : (legacyPenaltyActive ? subPenaltyVal : 0);
             sanitizedSubmissions[safeName] = {
                 done: !!sub.done,
                 absent: !!sub.absent,
                 getirmedi: !!sub.getirmedi,
                 materyaliYok: !!sub.materyaliYok,
+                unmarkedPenalized: !!sub.unmarkedPenalized,
+                appliedPenalty: resolvedAppliedPenalty,
                 date: sub.date || '',
-                xp: (sub.xp !== undefined && sub.xp !== null) ? Number(sub.xp) : (Number(item.xp) || 0),
-                penalty: (sub.penalty !== undefined && sub.penalty !== null) ? Number(sub.penalty) : (Number(item.penaltyXp) || 0)
+                xp: (sub.xp !== undefined && sub.xp !== null) ? Number(sub.xp) : baseXp,
+                penalty: subPenaltyVal
             };
         }
     }
@@ -73,12 +88,13 @@ function buildTrackingWireFormat(item, safeTrackId) {
         title: item.title || '',
         sinif: item.sinif || '',
         date: item.date || '',
-        xp: Number(item.xp) || 0,
-        penaltyXp: Number(item.penaltyXp) || 0,
+        xp: baseXp,
+        penaltyXp: itemPenaltyFallback,
         targetStudents: Array.isArray(item.targetStudents) ? item.targetStudents : null,
         submissions: sanitizedSubmissions,
         isNotified: !!item.isNotified,
-        isEvaluated: !!item.isEvaluated
+        isEvaluated: !!item.isEvaluated,
+        unmarkedPenaltiesApplied: !!item.unmarkedPenaltiesApplied
     };
 }
 

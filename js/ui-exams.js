@@ -1975,6 +1975,8 @@
             activeExamId = null;
             const finishBtn = document.getElementById('finish-evaluation-btn');
             if (finishBtn) finishBtn.style.display = 'inline-block';
+            const applyPenaltyBtn = document.getElementById('apply-unmarked-penalties-btn');
+            if (applyPenaltyBtn) applyPenaltyBtn.style.display = 'none';
             if (typeof saveData === 'function') saveData(true);
             if (typeof renderExamTrendDashboard === 'function') renderExamTrendDashboard();
         }
@@ -1985,9 +1987,11 @@
             const exam = (examData || []).find(e => String(e.id) === String(id));
             if (!exam) return;
 
-            // 1. Görseldeki 'Değerlendirmeyi Bitir (Ödevi Eski Ödevlere Al)' butonunu sınav ekranında gizle
+            // 1. Görseldeki 'Değerlendirmeyi Bitir' ve 'Eksiklere Ceza İşle' butonlarını sınav ekranında gizle
             const finishBtn = document.getElementById('finish-evaluation-btn');
             if (finishBtn) finishBtn.style.display = 'none';
+            const applyPenaltyBtn = document.getElementById('apply-unmarked-penalties-btn');
+            if (applyPenaltyBtn) applyPenaltyBtn.style.display = 'none';
 
             // Öğrenci ana listesi (1. Öğrenci Listesi havuzu)
             const masterList = Array.isArray(window.studentData) ? window.studentData : [];
