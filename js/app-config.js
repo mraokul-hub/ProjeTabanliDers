@@ -811,5 +811,48 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+// ============================================================
+// YEREL (TARAYICI İÇİ) QR KOD ÜRETİCİ (KVKK & Çevrimdışı Uyumlu)
+// ============================================================
+window.generateLocalQrDataUrl = function (text, size = 150, colorHex = '0f172a') {
+    const px = Math.max(48, Number(size) || 150);
+    const cleanHex = String(colorHex || '0f172a').replace(/^#/, '').replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
+    const fg = '#' + (cleanHex.length === 6 || cleanHex.length === 3 ? cleanHex : '0f172a');
+    const payload = String(text || '');
+
+    if (typeof window.qrcode === 'function' && payload) {
+        const levels = ['M', 'L'];
+        for (let i = 0; i < levels.length; i++) {
+            try {
+                const qr = window.qrcode(0, levels[i]);
+                qr.addData(payload, 'Byte');
+                qr.make();
+                const count = qr.getModuleCount();
+                const margin = 2;
+                const total = count + margin * 2;
+                let pathData = '';
+                for (let r = 0; r < count; r++) {
+                    for (let c = 0; c < count; c++) {
+                        if (qr.isDark(r, c)) {
+                            pathData += `M${c + margin},${r + margin}h1v1h-1z`;
+                        }
+                    }
+                }
+                const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${pathData}" fill="${fg}"/></svg>`;
+                return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            } catch (err) {
+                if (i === levels.length - 1) {
+                    console.error('[LocalQR] QR üretimi başarısız:', err);
+                }
+            }
+        }
+    }
+
+    // Kütüphane yüklenemediyse dış servise veri sızdırmadan yerel uyarı SVG'si döndür
+    const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 120 120"><rect width="120" height="120" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><text x="60" y="56" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748b">QR Hazır Değil</text><text x="60" y="72" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#94a3b8">Sayfayı Yenileyin</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fallbackSvg);
+};
+
+
 
 

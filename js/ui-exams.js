@@ -4404,9 +4404,9 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 const classAfterLink = `${baseUrl}/${afterFile}?sinif=${encodeURIComponent(sinif)}${uidQueryParam}`;
                 const classVakLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(sinif)}${uidQueryParam}`;
 
-                const qrBeforeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(classBeforeLink)}&color=${isLgs8 ? 'ea580c' : 'f59e0b'}`;
-                const qrAfterUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(classAfterLink)}&color=${isLgs8 ? '059669' : '8b5cf6'}`;
-                const qrVakUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(classVakLink)}&color=0284c7`;
+                const qrBeforeUrl = window.generateLocalQrDataUrl(classBeforeLink, 150, isLgs8 ? 'ea580c' : 'f59e0b');
+                const qrAfterUrl = window.generateLocalQrDataUrl(classAfterLink, 150, isLgs8 ? '059669' : '8b5cf6');
+                const qrVakUrl = window.generateLocalQrDataUrl(classVakLink, 150, '0284c7');
 
                 let showBefore = (formType === 'auto' || formType === 'lgs_both' || formType === 'lgs_before' || formType === 'classic' || formType === 'all');
                 let showAfter = (formType === 'auto' || formType === 'lgs_both' || formType === 'lgs_after' || formType === 'classic' || formType === 'all');
@@ -4559,9 +4559,9 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 const formVakLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParam}`;
                 const formDELink = `${baseUrl}/${afterFile}?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParam}`;
 
-                const qrAUrl = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(formALink)}&color=${beforeColor}`;
-                const qrVakUrl = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(formVakLink)}&color=0284c7`;
-                const qrDEUrl = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(formDELink)}&color=${afterColor}`;
+                const qrAUrl = window.generateLocalQrDataUrl(formALink, 90, beforeColor);
+                const qrVakUrl = window.generateLocalQrDataUrl(formVakLink, 90, '0284c7');
+                const qrDEUrl = window.generateLocalQrDataUrl(formDELink, 90, afterColor);
 
                 const safeName = escapeFn(s.adSoyad || '-');
                 const safeNo = escapeFn(s.no || '-');
@@ -4662,8 +4662,8 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 const classBeforeLink = `${baseUrl}/${beforeFile}?sinif=${encodeURIComponent(sinif)}${uidQueryParamPrint}`;
                 const classAfterLink = `${baseUrl}/${afterFile}?sinif=${encodeURIComponent(sinif)}${uidQueryParamPrint}`;
 
-                const qrAUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(classBeforeLink)}&color=${isLgs8 ? 'ea580c' : 'f59e0b'}`;
-                const qrDEUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(classAfterLink)}&color=${isLgs8 ? '059669' : '8b5cf6'}`;
+                const qrAUrl = window.generateLocalQrDataUrl(classBeforeLink, 320, isLgs8 ? 'ea580c' : 'f59e0b');
+                const qrDEUrl = window.generateLocalQrDataUrl(classAfterLink, 320, isLgs8 ? '059669' : '8b5cf6');
 
                 let posterHtml = `<!DOCTYPE html>
 <html>
@@ -4800,9 +4800,9 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 const formVakLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParamPrint}`;
                 const formDELink = `${baseUrl}/${afterFile}?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParamPrint}`;
 
-                const qrAUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(formALink)}&color=${beforeColor}`;
-                const qrVakUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(formVakLink)}&color=0284c7`;
-                const qrDEUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(formDELink)}&color=${afterColor}`;
+                const qrAUrl = window.generateLocalQrDataUrl(formALink, 250, beforeColor);
+                const qrVakUrl = window.generateLocalQrDataUrl(formVakLink, 250, '0284c7');
+                const qrDEUrl = window.generateLocalQrDataUrl(formDELink, 250, afterColor);
 
                 html += `
                 <div class="student-card">

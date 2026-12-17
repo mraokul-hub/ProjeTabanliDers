@@ -861,7 +861,7 @@
         const baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
         const targetUid = (window.currentUser && window.currentUser.uid) ? window.currentUser.uid : (window.activeWorkspaceUid || "");
         const formLink = `${baseUrl}/proje_grubu_takip_formu.html?grupAdi=${encodeURIComponent(g.title || g.projeAdi)}&sinif=${encodeURIComponent(g.sinif)}${targetUid ? "&uid=" + encodeURIComponent(targetUid) : ""}`;
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(formLink)}&color=1e293b`;
+        const qrUrl = window.generateLocalQrDataUrl(formLink, 250, '1e293b');
 
         const certHtml = `
             <!DOCTYPE html>
@@ -1053,7 +1053,7 @@
                 ${members.map(s => {
                     const targetUid = (window.currentUser && window.currentUser.uid) ? window.currentUser.uid : (window.activeWorkspaceUid || "");
             const formLink = `${baseUrl}/proje_grubu_takip_formu.html?grupAdi=${encodeURIComponent(grupAdi)}&sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no || '')}&ad=${encodeURIComponent(s.name || s.adSoyad)}${targetUid ? "&uid=" + encodeURIComponent(targetUid) : ""}`;
-                    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(formLink)}&color=2563eb`;
+                    const qrUrl = window.generateLocalQrDataUrl(formLink, 300, '2563eb');
                     return `
                         <div class="student-card">
                             <div class="student-name">${escapeHTML(s.no ? s.no + ' - ' : '')}${escapeHTML(s.name || s.adSoyad)}</div>

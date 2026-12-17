@@ -3022,7 +3022,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                                 <label style="font-size:11px; font-weight:700; color:var(--text-muted); margin:0;">Konu / Mikro-Kazanım</label>
                                 <a href="javascript:void(0)" onclick="toggleYksHeatCustomTopic()" id="yks-heat-toggle-custom-btn" style="font-size:10.5px; color:#0284c7; text-decoration:none; font-weight:700;">+ Özel Konu</a>
                             </div>
-                            <select id="yks-heat-in-top-select" class="form-control" style="font-size:12px; padding:6px 8px; border-radius:6px;" onchange="onYksHeatDrawerTopSelectChange()"></select>
+                            <select id="yks-heat-in-top-select" class="form-control" style="font-size:12px; padding:6px 8px; border-radius:6px;"></select>
                             <input type="text" id="yks-heat-in-top-custom" class="form-control" placeholder="Özel konu adı yazın..." style="display:none; font-size:12px; padding:6px 8px; border-radius:6px; margin-top:4px;" onfocus="yksAutoScrollOnFocus(this)">
                         </div>
                     </div>
@@ -4158,7 +4158,7 @@ Yukarıdaki verilere dayanarak;
         const phase = getCurrentYksPhase(item.aktifFaz);
         const kai = calculateKai(item.haftalikSoruSayisi);
         const obpShield = calculateObpShield(item);
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent('https://meb.gov.tr/kocluk_' + item.id)}&color=0284c7`;
+        const qrUrl = window.generateLocalQrDataUrl('https://meb.gov.tr/kocluk_' + item.id, 110, '0284c7');
 
         let html = '';
 

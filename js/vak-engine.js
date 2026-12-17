@@ -6,6 +6,39 @@
 (function () {
     'use strict';
 
+    const escapeFn = function (s) {
+        if (typeof window.escapeHTML === 'function') return window.escapeHTML(s);
+        return String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    };
+
+    function resolveStudent(studentOrRef) {
+        const list = Array.isArray(window.studentData) ? window.studentData : [];
+        if (studentOrRef && typeof studentOrRef === 'object') {
+            return studentOrRef;
+        }
+        if (typeof studentOrRef === 'number' && list[studentOrRef]) {
+            return list[studentOrRef];
+        }
+        if (studentOrRef === null || typeof studentOrRef === 'undefined' || studentOrRef === '') {
+            return null;
+        }
+        return list.find(s =>
+            (s.no !== undefined && s.no !== '' && String(s.no) === String(studentOrRef)) ||
+            (s.id !== undefined && s.id !== '' && String(s.id) === String(studentOrRef))
+        ) || null;
+    }
+
+    function hasValidVakStyle(student) {
+        if (!student) return false;
+        const st = String(student.vak || student.ogrenmeStili || '').trim();
+        return Boolean(st && st !== 'Belirtilmedi' && st !== '-');
+    }
+
     /**
      * Sınıf bilgisinden (örn: "8/A", "12-C", "4-B") kademe seviyesini (grade_level) ayıklar.
      * @param {string|number} sinif 
@@ -502,9 +535,16 @@
         if (!vakResult || !studentNoOrId) return false;
         if (!Array.isArray(window.studentData)) return false;
 
-        const sIdx = window.studentData.findIndex(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        let sIdx = -1;
+        if (typeof studentNoOrId === 'object') {
+            sIdx = window.studentData.indexOf(studentNoOrId);
+        }
+        if (sIdx === -1) {
+            const targetKey = (typeof studentNoOrId === 'object') ? studentNoOrId.no : studentNoOrId;
+            sIdx = window.studentData.findIndex(s =>
+                String(s.no) === String(targetKey) || String(s.id) === String(targetKey)
+            );
+        }
 
         if (sIdx === -1) return false;
 
@@ -623,7 +663,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
                 const sNo = s.no || '';
                 const sClass = s.sinif || '';
                 const sel = (studentNo && String(sNo) === String(studentNo)) ? 'selected' : '';
-                html += `<option value="${sNo}" data-class="${sClass}" data-name="${sName}" ${sel}>${sNo} - ${sName} (${sClass})</option>`;
+                html += `<option value="${escapeFn(sNo)}" data-class="${escapeFn(sClass)}" data-name="${escapeFn(sName)}" ${sel}>${escapeFn(sNo)} - ${escapeFn(sName)} (${escapeFn(sClass)})</option>`;
             });
             select.innerHTML = html;
             if (studentNo) select.value = studentNo;
@@ -763,9 +803,32 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // 5. RAPORLAMA, TABLO RENDER & SINIF ANALİZİ
     // ─────────────────────────────────────────────────────────────
 
+    let lastRenderedVakStudents = [];
+
+    function bindVakTableDelegation(tbody) {
+        if (!tbody || tbody.dataset.vakDelegated === '1') return;
+        tbody.dataset.vakDelegated = '1';
+        tbody.addEventListener('click', function (e) {
+            const btn = e.target.closest('button[data-vak-action]');
+            if (!btn || !tbody.contains(btn)) return;
+            const rowIdx = parseInt(btn.getAttribute('data-vak-row'), 10);
+            if (isNaN(rowIdx) || !lastRenderedVakStudents[rowIdx]) return;
+            const student = lastRenderedVakStudents[rowIdx];
+            const action = btn.getAttribute('data-vak-action');
+            if (action === 'print') {
+                printStudentVakReport(student);
+            } else if (action === 'edit') {
+                openVakEditModal(student);
+            } else if (action === 'link') {
+                openVakLinkHub(student);
+            }
+        });
+    }
+
     function renderVakReportsTable(selectedClass = '') {
         const tbody = document.getElementById('vak-reports-table-body');
         if (!tbody) return;
+        bindVakTableDelegation(tbody);
 
         const allStudents = Array.isArray(window.studentData) ? window.studentData : [];
 
@@ -806,12 +869,15 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         updateVakStatistics(filtered);
 
         if (filtered.length === 0) {
+            lastRenderedVakStudents = [];
             tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">Seçilen kriterlere uygun öğrenci bulunamadı.</td></tr>`;
             return;
         }
 
+        lastRenderedVakStudents = filtered.slice();
+
         let html = '';
-        filtered.forEach(s => {
+        filtered.forEach((s, rowIdx) => {
             const safeNo = escapeFn(s.no || '-');
             const safeName = escapeFn(s.adSoyad || '-');
             const safeClass = escapeFn(s.sinif || '-');
@@ -856,13 +922,13 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
                     </div>
                 </td>
                 <td style="padding:10px; text-align:right; white-space:nowrap;">
-                    <button class="btn btn-clear" onclick="VakEngine.printStudentVakReport('${safeNo}')" title="A4 Rapor Çıktısı Al" style="padding:5px 9px; font-size:11px; margin-right:4px;">
+                    <button type="button" class="btn btn-clear" data-vak-action="print" data-vak-row="${rowIdx}" title="A4 Rapor Çıktısı Al" style="padding:5px 9px; font-size:11px; margin-right:4px;">
                         <i class="fas fa-print" style="color:var(--primary);"></i> Çıktı
                     </button>
-                    <button class="btn btn-clear" onclick="VakEngine.openVakEditModal('${safeNo}')" title="Profili Düzenle / Editle" style="padding:5px 9px; font-size:11px; margin-right:4px;">
+                    <button type="button" class="btn btn-clear" data-vak-action="edit" data-vak-row="${rowIdx}" title="Profili Düzenle / Editle" style="padding:5px 9px; font-size:11px; margin-right:4px;">
                         <i class="fas fa-edit" style="color:#d97706;"></i> Editle
                     </button>
-                    <button class="btn btn-clear" onclick="VakEngine.openVakLinkHub('${safeNo}')" title="Modüllere Bağlantı Kur" style="padding:5px 9px; font-size:11px;">
+                    <button type="button" class="btn btn-clear" data-vak-action="link" data-vak-row="${rowIdx}" title="Modüllere Bağlantı Kur" style="padding:5px 9px; font-size:11px;">
                         <i class="fas fa-link" style="color:#10b981;"></i> Bağlan
                     </button>
                 </td>
@@ -902,9 +968,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // ─────────────────────────────────────────────────────────────
 
     function printStudentVakReport(studentNoOrId) {
-        const student = (window.studentData || []).find(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        const student = resolveStudent(studentNoOrId);
 
         if (!student) {
             alert('Yazdırılacak öğrenci kaydı bulunamadı.');
@@ -917,11 +981,47 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         const safeNo = escapeFn(student.no || '-');
         const safeClass = escapeFn(student.sinif || `${grade}. Sınıf`);
 
-        // Değerlendirme nesnesini al ya da üret
+        // Değerlendirme nesnesini doğrula — değerlendirilmemiş öğrenciye sahte "%100 Görsel" raporu üretme
         let details = student.vakDetails;
         if (!details || !details.vak_scores) {
-            const defaultKey = student.vak || 'Görsel';
-            details = calculateVakScores([defaultKey === 'Görsel' ? 'V' : (defaultKey === 'İşitsel' ? 'A' : 'K')], grade, student);
+            if (!hasValidVakStyle(student)) {
+                const openTest = confirm(
+                    `${student.adSoyad || student.no || 'Bu öğrenci'} için henüz VAK değerlendirmesi veya öğrenme stili kaydı bulunmuyor.\n\n` +
+                    `Rapor çıktısı alabilmek için önce VAK Değerlendirme Testini uygulamak ister misiniz?`
+                );
+                if (openTest) {
+                    openVakAssessmentModal(student.no || null);
+                }
+                return;
+            }
+
+            // Öğretmen manuel olarak stil atadıysa (detaylı test henüz yapılmadıysa) dürüst etiketli profil oluştur
+            const manualStyle = String(student.vak || student.ogrenmeStili).trim();
+            let vPerc = 34, aPerc = 33, kPerc = 33;
+            if (manualStyle.includes('Görsel')) { vPerc = 60; aPerc = 25; kPerc = 15; }
+            else if (manualStyle.includes('İşitsel')) { vPerc = 20; aPerc = 65; kPerc = 15; }
+            else if (manualStyle.includes('Kinestetik')) { vPerc = 20; aPerc = 20; kPerc = 60; }
+
+            details = {
+                student_metadata: {
+                    student_no: student.no,
+                    student_name: student.adSoyad,
+                    class_name: student.sinif,
+                    grade_level: grade,
+                    developmental_stage: stage,
+                    assessment_type: 'Öğretmen Gözlemi (Manuel Profil)'
+                },
+                vak_scores: {
+                    visual_percentage: vPerc,
+                    auditory_percentage: aPerc,
+                    kinesthetic_percentage: kPerc,
+                    dominant_style: manualStyle,
+                    dominant_key: manualStyle,
+                    profile_type: 'Öğretmen Gözlemi (Manuel Stil)'
+                },
+                pedagogical_insights: generatePedagogicalInsights(manualStyle, grade, { vPerc, aPerc, kPerc }),
+                actionable_recommendations: generateActionableRecommendations(manualStyle, grade)
+            };
         }
 
         const scores = details.vak_scores;
@@ -931,8 +1031,8 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         const baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
         const targetUid = (window.currentUser && window.currentUser.uid) ? window.currentUser.uid : (window.activeWorkspaceUid || "");
             const uidParam = targetUid ? `&uid=${encodeURIComponent(targetUid)}` : "";
-            const formLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(student.sinif || '')}&no=${encodeURIComponent(student.no || '')}&ad=${encodeURIComponent(student.adSoyad || '')}${uidParam}`;
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(formLink)}&color=0284c7`;
+        const formLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(student.sinif || '')}&no=${encodeURIComponent(student.no || '')}&ad=${encodeURIComponent(student.adSoyad || '')}${uidParam}`;
+        const qrUrl = window.generateLocalQrDataUrl(formLink, 110, '0284c7');
 
         const printWin = window.open('', '_blank');
         const html = `<!DOCTYPE html>
@@ -1085,17 +1185,17 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // ─────────────────────────────────────────────────────────────
 
     let activeEditStudentNo = null;
+    let activeEditStudentRef = null;
 
     function openVakEditModal(studentNoOrId) {
-        const student = (window.studentData || []).find(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        const student = resolveStudent(studentNoOrId);
 
         if (!student) {
             alert('Düzenlenecek öğrenci bulunamadı.');
             return;
         }
 
+        activeEditStudentRef = student;
         activeEditStudentNo = student.no;
         const modal = document.getElementById('vak-edit-modal');
         if (!modal) return;
@@ -1118,9 +1218,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     }
 
     function saveVakEditFromModal() {
-        if (!activeEditStudentNo) return;
-
-        const student = (window.studentData || []).find(s => String(s.no) === String(activeEditStudentNo));
+        const student = activeEditStudentRef || resolveStudent(activeEditStudentNo);
         if (!student) return;
 
         const newStyle = document.getElementById('vak-edit-style-select')?.value || 'Görsel';
@@ -1155,7 +1253,7 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
             actionable_recommendations: generateActionableRecommendations(newStyle, grade)
         };
 
-        applyVakResultToStudent(student.no, updatedDetails);
+        applyVakResultToStudent(student, updatedDetails);
 
         const modal = document.getElementById('vak-edit-modal');
         if (modal) modal.style.display = 'none';
@@ -1169,17 +1267,17 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     // ─────────────────────────────────────────────────────────────
 
     let activeLinkStudentNo = null;
+    let activeLinkStudentRef = null;
 
     function openVakLinkHub(studentNoOrId) {
-        const student = (window.studentData || []).find(s => 
-            String(s.no) === String(studentNoOrId) || String(s.id) === String(studentNoOrId)
-        );
+        const student = resolveStudent(studentNoOrId);
 
         if (!student) {
             alert('Öğrenci bulunamadı.');
             return;
         }
 
+        activeLinkStudentRef = student;
         activeLinkStudentNo = student.no;
         const modal = document.getElementById('vak-link-hub-modal');
         if (!modal) return;
@@ -1260,10 +1358,14 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     }
 
     async function sendVakWhatsApp() {
-        const student = (window.studentData || []).find(s => String(s.no) === String(activeLinkStudentNo));
+        const student = activeLinkStudentRef || resolveStudent(activeLinkStudentNo);
         if (!student) return;
+        if (!hasValidVakStyle(student)) {
+            alert('Bu öğrenci için henüz VAK öğrenme stili belirlenmedi. Veli bülteni göndermeden önce lütfen VAK değerlendirmesi yapın.');
+            return;
+        }
 
-        const style = student.vak || 'Görsel';
+        const style = student.vak || student.ogrenmeStili;
         const details = student.vakDetails || {};
         const recs = details.actionable_recommendations ? (details.actionable_recommendations.for_parent || []) : [];
         const msg = buildVakParentMessage(student, style, recs, 'wa');
@@ -1279,10 +1381,14 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     }
 
     async function sendVakBip() {
-        const student = (window.studentData || []).find(s => String(s.no) === String(activeLinkStudentNo));
+        const student = activeLinkStudentRef || resolveStudent(activeLinkStudentNo);
         if (!student) return;
+        if (!hasValidVakStyle(student)) {
+            alert('Bu öğrenci için henüz VAK öğrenme stili belirlenmedi. Veli bülteni göndermeden önce lütfen VAK değerlendirmesi yapın.');
+            return;
+        }
 
-        const style = student.vak || 'Görsel';
+        const style = student.vak || student.ogrenmeStili;
         const details = student.vakDetails || {};
         const recs = details.actionable_recommendations ? (details.actionable_recommendations.for_parent || []) : [];
         const msg = buildVakParentMessage(student, style, recs, 'bip');
