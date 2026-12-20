@@ -15,8 +15,16 @@ try {
     if (!firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
     }
-    window.analytics = firebase.analytics();
-    window.db = firebase.database();
+    if (typeof firebase.analytics === 'function') {
+        try {
+            window.analytics = firebase.analytics();
+        } catch (analyticsErr) {
+            window.analytics = null;
+        }
+    } else {
+        window.analytics = null;
+    }
+    window.db = typeof firebase.database === 'function' ? firebase.database() : null;
 
     // Canlı Bağlantı Durumu Takibi (.info/connected) - Fail-Fast Desteği
     // null: İlk bağlantı bekleniyor, true: Bağlı, false: Bağlantı koptu

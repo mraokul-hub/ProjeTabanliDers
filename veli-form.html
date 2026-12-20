@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +7,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-    <script src="firebase-config.js"></script>
+    <script src="firebase-config.js?v=2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
     <style>
@@ -47,7 +47,9 @@
             justify-content: center;
             align-items: flex-start;
             min-height: 100vh;
+            min-height: 100dvh;
             -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.25s ease, color 0.25s ease;
         }
 
         .container {
@@ -411,7 +413,7 @@
         .w5-day-row-card {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
             padding: 0.9rem 1rem;
             border-radius: 12px;
             border: 1.5px solid var(--border);
@@ -419,8 +421,15 @@
             transition: border-color 0.2s, background 0.2s;
         }
 
+        .w5-day-row-main {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+        }
+
         @media (min-width: 700px) {
-            .w5-day-row-card {
+            .w5-day-row-main {
                 flex-direction: row;
                 justify-content: space-between;
                 align-items: center;
@@ -722,17 +731,145 @@
             margin-bottom: 2px;
         }
 
-        /* Kaydet Çubuğu */
+        /* Kaydet Çubuğu (Sticky Alt Aksiyon + Safe Area + Klavye Kaçınması) */
         .w5-save-bar {
+            position: sticky;
+            bottom: 0;
+            z-index: 60;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
             gap: 10px;
-            padding: 0.85rem 1rem;
+            padding: 0.85rem 1rem calc(0.85rem + env(safe-area-inset-bottom, 0px)) 1rem;
             background: #EEF2FF;
             border: 1.5px solid #C7D2FE;
             border-radius: 12px;
+            box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+
+        .w5-save-bar.has-dirty {
+            border-color: var(--orange);
+            box-shadow: 0 -6px 24px rgba(249, 115, 22, 0.18);
+        }
+
+        .w5-save-bar.keyboard-hidden {
+            display: none !important;
+        }
+
+        /* Bilgi / Çevrimdışı / Taslak / IAB Şeritleri */
+        .w5-info-banner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 0.65rem 0.9rem;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 0.85rem;
+            line-height: 1.4;
+        }
+        .w5-info-banner.info    { background: #EEF2FF; border: 1px solid #C7D2FE; color: #312E81; }
+        .w5-info-banner.warning { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+        .w5-info-banner.danger  { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+
+        /* Hızlı Kaynak Çipleri ve Dünkü Kaynağı Kopyala */
+        .w5-quick-sources-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 0.7rem;
+        }
+        .w5-source-chip {
+            width: auto;
+            margin: 0;
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1px solid #C7D2FE;
+            background: #EEF2FF;
+            color: #3730A3;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+        }
+        .w5-source-chip:hover:not(:disabled) {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .w5-source-chip.copy-prev {
+            border-color: #A7F3D0;
+            background: #ECFDF5;
+            color: #065F46;
+        }
+        .w5-source-chip.copy-prev:hover:not(:disabled) {
+            background: #059669;
+            border-color: #059669;
+            color: #fff;
+        }
+
+        /* Fotoğraf Önizleme & Boyut Sıkıştırma Bilgisi */
+        .photo-preview-wrap {
+            margin-top: 0.65rem;
+            margin-bottom: 0.85rem;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 0.55rem;
+            background: var(--surface-alt);
+        }
+        .photo-preview-wrap img {
+            margin-top: 0 !important;
+            margin-bottom: 0.5rem !important;
+        }
+        .photo-meta-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .photo-size-badge {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #065F46;
+            background: #D1FAE5;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .photo-remove-btn {
+            width: auto;
+            margin: 0;
+            padding: 0.38rem 0.75rem;
+            font-size: 0.76rem;
+            font-weight: 700;
+            border-radius: 7px;
+            border: 1px solid #FECACA;
+            background: #FEF2F2;
+            color: #B91C1C;
+        }
+        .photo-remove-btn:hover {
+            background: #FEE2E2;
+        }
+
+        /* iOS Safari & WhatsApp WebView Otomatik Yakınlaştırma (Auto-Zoom) Koruması */
+        @media (max-width: 1023px) {
+            input[type="text"],
+            input[type="number"],
+            input[type="date"],
+            select,
+            textarea,
+            .w5-meta-panel input[type="text"],
+            .w5-meta-panel input[type="number"] {
+                font-size: 16px !important;
+            }
         }
 
         .w5-save-summary {
@@ -776,8 +913,236 @@
         }
 
         @media (min-width: 640px) {
-            .w5-filter-grid { grid-template-columns: 1fr 1fr 1.2fr; }
+            .w5-filter-grid { grid-template-columns: 1fr 1fr 1.1fr 1.1fr; }
         }
+
+        /* ── 7 Günlük Takip: Kaynak, Konu & Soru Tipi Bileşenleri ── */
+        .w5-cell-detail-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            width: 100%;
+            max-width: 118px;
+            margin: 4px auto 0 auto;
+            padding: 2px 6px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            border-radius: 999px;
+            border: 1px dashed #CBD5E1;
+            background: #F8FAFC;
+            color: #64748B;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: all 0.16s ease;
+        }
+
+        .w5-cell-detail-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: #EEF2FF;
+        }
+
+        .w5-cell-detail-btn.has-detail {
+            border-style: solid;
+            border-color: #C7D2FE;
+            background: #EEF2FF;
+            color: #3730A3;
+        }
+
+        .w5-cell-detail-btn.tip-yeni-nesil {
+            border-style: solid;
+            border-color: #DDD6FE;
+            background: #EDE9FE;
+            color: #5B21B6;
+        }
+
+        .w5-cell-detail-btn.tip-karisik {
+            border-style: solid;
+            border-color: #FDE68A;
+            background: #FEF3C7;
+            color: #92400E;
+        }
+
+        .w5-cell-detail-btn.is-dirty {
+            box-shadow: 0 0 0 1.5px var(--orange);
+        }
+
+        .w5-meta-wrap {
+            width: 100%;
+            border-top: 1px dashed #E2E8F0;
+            padding-top: 6px;
+            margin-top: 2px;
+        }
+
+        .w5-meta-toggle-btn {
+            width: 100%;
+            margin: 0;
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid #E2E8F0;
+            background: #F8FAFC;
+            color: #475569;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.16s ease;
+        }
+
+        .w5-meta-toggle-btn:hover {
+            border-color: #A5B4FC;
+            background: #EEF2FF;
+            color: var(--primary);
+        }
+
+        .w5-meta-toggle-btn.has-detail {
+            background: #EEF2FF;
+            border-color: #C7D2FE;
+            color: #312E81;
+        }
+
+        .w5-meta-toggle-summary {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+
+        .w5-meta-panel {
+            display: none;
+            margin-top: 8px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+        }
+
+        .w5-meta-panel.open {
+            display: block;
+        }
+
+        .w5-meta-panel label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .w5-meta-panel input[type="text"] {
+            width: 100%;
+            padding: 0.48rem 0.65rem;
+            font-size: 0.82rem;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            background: #fff;
+            color: var(--text-main);
+        }
+
+        .w5-meta-panel input[type="text"].dirty {
+            border-color: var(--orange);
+            background: #FFF7ED;
+        }
+
+        .w5-meta-panel input[type="text"]:disabled {
+            background: #E2E8F0;
+            color: #64748B;
+            cursor: not-allowed;
+        }
+
+        .w5-meta-panel .soru-tipi-btn:disabled {
+            opacity: 0.68;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 520px) {
+            .w5-meta-panel .grid-kaynak,
+            .w5-detail-modal-card .grid-kaynak {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Masaüstü Hücre Detay Modalı */
+        .w5-detail-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(15, 23, 42, 0.52);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .w5-detail-modal-backdrop.open {
+            display: flex;
+        }
+
+        .w5-detail-modal-card {
+            width: 100%;
+            max-width: 480px;
+            background: #fff;
+            border-radius: 16px;
+            border: 1.5px solid var(--border);
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24);
+            padding: 1.15rem 1.25rem;
+        }
+
+        .w5-detail-modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            padding-bottom: 0.75rem;
+            margin-bottom: 0.85rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .w5-detail-modal-close {
+            width: 30px;
+            height: 30px;
+            margin: 0;
+            padding: 0;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #F8FAFC;
+            color: var(--text-muted);
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .w5-detail-modal-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-top: 1rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .w5-type-mini-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            vertical-align: middle;
+        }
+        .w5-type-mini-tag.temel      { background: #D1FAE5; color: #065F46; }
+        .w5-type-mini-tag.yeni-nesil { background: #EDE9FE; color: #5B21B6; }
+        .w5-type-mini-tag.karisik    { background: #FEF3C7; color: #92400E; }
 
         .w5-filter-grid label {
             font-size: 0.74rem;
@@ -1198,17 +1563,396 @@
             grid-template-columns: 1fr 1fr;
             gap: 0.75rem;
         }
+
+        /* ── Başlık Satırı & Tema Anahtarı (P2.2) ── */
+        .page-header-row {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 36px;
+            margin-bottom: 0.25rem;
+            padding: 0 42px;
+        }
+        .page-header-row h2 {
+            margin-bottom: 0;
+        }
+        .theme-toggle-btn {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 36px;
+            height: 36px;
+            margin: 0;
+            padding: 0;
+            border-radius: 10px;
+            border: 1.5px solid var(--border);
+            background: var(--surface-alt);
+            color: var(--text-main);
+            font-size: 1.05rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .theme-toggle-btn:hover {
+            background: var(--primary-soft);
+            border-color: var(--primary);
+        }
+        .theme-toggle-btn:active {
+            transform: translateY(-50%) scale(0.95);
+        }
+
+        /* ── Gelişmiş OMR / QR Tarayıcı Kontrolleri (P2.1) ── */
+        .omr-camera-actions {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-bottom: 0.75rem;
+        }
+        @media (min-width: 520px) {
+            .omr-camera-actions {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        .omr-camera-actions button,
+        .omr-upload-label {
+            margin-top: 0;
+        }
+        .omr-upload-label {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 0.8rem;
+            border-radius: 8px;
+            border: 1.5px dashed var(--primary);
+            background: var(--primary-soft);
+            color: var(--primary);
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            margin-bottom: 0;
+        }
+        .omr-upload-label:hover {
+            background: rgba(79, 70, 229, 0.14);
+        }
+        .omr-upload-label input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+        .omr-scan-feedback {
+            display: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 0.6rem 0.85rem;
+            border-radius: 8px;
+            margin-bottom: 0.75rem;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            line-height: 1.45;
+        }
+        .omr-tap-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.72);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.92rem;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 1rem;
+            cursor: pointer;
+            z-index: 3;
+        }
+        .omr-scan-guide {
+            position: absolute;
+            inset: 16% 18%;
+            border: 2px dashed rgba(255, 255, 255, 0.7);
+            border-radius: 10px;
+            pointer-events: none;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.18);
+        }
+
+        /* ── Haftalık Özet Paylaşım & Yazdırma Aksiyonları (P2.3) ── */
+        .w5-history-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        /* ── Koyu Tema (Dark Mode — Arşiv Formları İle Uyumlu, P2.2) ── */
+        [data-theme="dark"] {
+            --primary: #818CF8;
+            --primary-hover: #6366F1;
+            --primary-soft: rgba(129, 140, 248, 0.16);
+            --bg-color: #0F172A;
+            --surface: #1E293B;
+            --surface-alt: #0F172A;
+            --text-main: #F1F5F9;
+            --text-muted: #94A3B8;
+            --border: #334155;
+            --border-strong: #475569;
+            --locked-bg: #172033;
+            --locked-border: #334155;
+            --locked-text: #94A3B8;
+        }
+        [data-theme="dark"] .container {
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+            border: 1px solid var(--border);
+        }
+        [data-theme="dark"] .w5-subtabs {
+            background: #0F172A;
+            border: 1px solid var(--border);
+        }
+        [data-theme="dark"] .w5-subtab-btn {
+            color: #CBD5E1;
+        }
+        [data-theme="dark"] .w5-subtab-btn.active {
+            background: #4F46E5;
+            color: #FFFFFF;
+        }
+        [data-theme="dark"] .w5-mini-btn {
+            background: #1E293B;
+            border-color: #475569;
+            color: #E2E8F0;
+        }
+        [data-theme="dark"] .w5-mini-btn:hover {
+            background: #312E81;
+            border-color: #818CF8;
+            color: #FFFFFF;
+        }
+        [data-theme="dark"] .w5-mini-btn.accent {
+            background: #1E1B4B;
+            border-color: #4338CA;
+            color: #C7D2FE;
+        }
+        [data-theme="dark"] .w5-mini-btn.danger {
+            background: #450A0A;
+            border-color: #991B1B;
+            color: #FCA5A5;
+        }
+        [data-theme="dark"] .w5-period-pill {
+            background: #1E1B4B;
+            color: #C7D2FE;
+        }
+        [data-theme="dark"] .w5-kpi-card,
+        [data-theme="dark"] .w5-table-wrap,
+        [data-theme="dark"] .w5-acc-card,
+        [data-theme="dark"] .w5-acc-subj-row,
+        [data-theme="dark"] .w5-day-row-card,
+        [data-theme="dark"] .w5-history-card,
+        [data-theme="dark"] .w5-detail-modal-card,
+        [data-theme="dark"] .w5-subject-chip {
+            background: #1E293B;
+            border-color: #334155;
+            color: var(--text-main);
+        }
+        [data-theme="dark"] .w5-acc-card.is-locked,
+        [data-theme="dark"] .w5-acc-card.is-locked .w5-acc-subj-row,
+        [data-theme="dark"] .w5-day-row-card.is-locked {
+            background: #131C2E;
+            border-color: #334155;
+        }
+        [data-theme="dark"] .w5-day-row-card.is-today {
+            background: #1E1B4B;
+            border-color: #6366F1;
+        }
+        [data-theme="dark"] .w5-day-row-card.is-editable-saved,
+        [data-theme="dark"] .w5-acc-card.is-editable-saved {
+            background: #062C22;
+            border-color: #059669;
+        }
+        [data-theme="dark"] .w5-matrix-table th,
+        [data-theme="dark"] .w5-matrix-table tfoot td,
+        [data-theme="dark"] .w5-history-table th {
+            background: #0F172A;
+            color: #E2E8F0;
+            border-color: #334155;
+        }
+        [data-theme="dark"] .w5-matrix-table td {
+            border-color: #334155;
+        }
+        [data-theme="dark"] .w5-matrix-table th.col-editable {
+            background: #064E3B;
+        }
+        [data-theme="dark"] .w5-matrix-table td.col-total,
+        [data-theme="dark"] .w5-matrix-table th.col-total {
+            background: #1E1B4B;
+            color: #C7D2FE;
+        }
+        [data-theme="dark"] .w5-matrix-table tfoot td.grand-total {
+            background: #4F46E5;
+            color: #FFFFFF;
+        }
+        [data-theme="dark"] input[type="text"],
+        [data-theme="dark"] input[type="number"],
+        [data-theme="dark"] input[type="date"],
+        [data-theme="dark"] select,
+        [data-theme="dark"] textarea,
+        [data-theme="dark"] .w5-num-input,
+        [data-theme="dark"] .w5-meta-panel input[type="text"] {
+            background: #0F172A !important;
+            color: #F1F5F9 !important;
+            border-color: #475569 !important;
+        }
+        [data-theme="dark"] .w5-num-input:disabled,
+        [data-theme="dark"] .w5-meta-panel input[type="text"]:disabled {
+            background: #1E293B !important;
+            color: #64748B !important;
+            border-color: #334155 !important;
+        }
+        [data-theme="dark"] .w5-num-input.dirty,
+        [data-theme="dark"] .w5-meta-panel input[type="text"].dirty {
+            border-color: var(--orange) !important;
+            background: #2C1A0E !important;
+        }
+        [data-theme="dark"] .w5-save-bar {
+            background: #1E1B4B;
+            border-color: #4338CA;
+            box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.45);
+        }
+        [data-theme="dark"] .w5-save-summary {
+            color: #E0E7FF;
+        }
+        [data-theme="dark"] .w5-lock-legend,
+        [data-theme="dark"] #periodLockBanner {
+            background: #1E1B4B !important;
+            border-color: #4338CA !important;
+            color: #C7D2FE !important;
+        }
+        [data-theme="dark"] .w5-meta-panel,
+        [data-theme="dark"] .w5-meta-toggle-btn,
+        [data-theme="dark"] .w5-cell-detail-btn,
+        [data-theme="dark"] .w5-detail-modal-close {
+            background: #0F172A;
+            border-color: #334155;
+            color: #CBD5E1;
+        }
+        [data-theme="dark"] .w5-meta-toggle-btn.has-detail,
+        [data-theme="dark"] .w5-cell-detail-btn.has-detail {
+            background: #1E1B4B;
+            border-color: #6366F1;
+            color: #E0E7FF;
+        }
+        [data-theme="dark"] .w5-source-chip {
+            background: #1E1B4B;
+            border-color: #4338CA;
+            color: #C7D2FE;
+        }
+        [data-theme="dark"] .w5-source-chip.copy-prev {
+            background: #064E3B;
+            border-color: #059669;
+            color: #A7F3D0;
+        }
+        [data-theme="dark"] .soru-tipi-btn {
+            background: #0F172A;
+            border-color: #334155;
+            color: #CBD5E1;
+        }
+        [data-theme="dark"] .soru-tipi-btn.selected {
+            background: #312E81;
+            border-color: #818CF8;
+            color: #FFFFFF;
+        }
+        [data-theme="dark"] .btn-secondary {
+            background: #334155;
+            color: #F1F5F9;
+            border-color: #475569;
+        }
+        [data-theme="dark"] .w5-status-badge.locked   { background: #334155; color: #CBD5E1; }
+        [data-theme="dark"] .w5-status-badge.editable { background: #064E3B; color: #A7F3D0; }
+        [data-theme="dark"] .w5-status-badge.new-day  { background: #1E1B4B; color: #C7D2FE; }
+        [data-theme="dark"] .w5-info-banner.info    { background: #1E1B4B; border-color: #4338CA; color: #E0E7FF; }
+        [data-theme="dark"] .w5-info-banner.warning { background: #451A03; border-color: #92400E; color: #FDE68A; }
+        [data-theme="dark"] .w5-info-banner.danger  { background: #450A0A; border-color: #991B1B; color: #FECACA; }
+        [data-theme="dark"] .photo-size-badge { background: #064E3B; color: #A7F3D0; }
+        [data-theme="dark"] .photo-remove-btn { background: #450A0A; border-color: #991B1B; color: #FCA5A5; }
+        [data-theme="dark"] .omr-result-box   { background: rgba(129, 140, 248, 0.14); border-color: rgba(129, 140, 248, 0.35); }
+        [data-theme="dark"] .w5-dyb-pill.d    { background: #064E3B; color: #A7F3D0; }
+        [data-theme="dark"] .w5-dyb-pill.y    { background: #450A0A; color: #FECACA; }
+        [data-theme="dark"] .w5-dyb-pill.b    { background: #334155; color: #CBD5E1; }
+
+        /* ── Yazdırma (PDF / Karne Çıktısı, P2.3) ── */
+        @media print {
+            body {
+                background: #FFFFFF !important;
+                color: #111827 !important;
+                padding: 0 !important;
+            }
+            .container {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                padding: 0.4rem !important;
+                background: #FFFFFF !important;
+            }
+            .theme-toggle-btn,
+            .mode-tabs,
+            .w5-top-meta,
+            .w5-subtabs,
+            .w5-save-bar,
+            .w5-filter-box,
+            .w5-info-banner,
+            .w5-period-nav,
+            .w5-history-actions,
+            .w5-detail-modal-backdrop,
+            #w5-toast-container,
+            .w5-mini-btn,
+            .w5-cell-detail-btn {
+                display: none !important;
+            }
+            .w5-history-card,
+            .w5-kpi-card,
+            .w5-table-wrap {
+                break-inside: avoid;
+                box-shadow: none !important;
+                background: #FFFFFF !important;
+                color: #111827 !important;
+                border-color: #CBD5E1 !important;
+            }
+        }
     </style>
 </head>
 <body>
 <div class="container wide-mode" id="mainContainer">
-    <h2>📊 7 Günlük Soru Çözüm Takip</h2>
+    <div class="page-header-row">
+        <h2>📊 7 Günlük Soru Çözüm Takip</h2>
+        <button type="button" id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()" title="Tema değiştir (Açık / Koyu)" aria-label="Tema değiştir">🌙</button>
+    </div>
     <p class="subtitle" id="studentNameDisplay">Lütfen öğrencinin Doğru / Yanlış / Boş (D/Y/B) verilerini giriniz.</p>
 
     <!-- Tarih Aralığı Kilit Rozeti (Öğretmen Linkinden Gelirse) -->
     <div id="periodLockBanner" style="display:none; margin-bottom:1rem; padding:8px 12px; background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; font-size:0.82rem; color:#3730a3; font-weight:600; text-align:center;">
         <span id="periodLockText">📅 Takip Dönemi</span>
         <span style="background:#4338ca; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">🔒 DÖNEM</span>
+    </div>
+
+    <!-- Bilgilendirme / Bağlantı / Taslak Şeritleri -->
+    <div id="iabHintBanner" class="w5-info-banner warning" style="display:none;" role="status">
+        <span>💡 <strong>Uygulama içi tarayıcıdasınız:</strong> Daha rahat kullanım ve kalıcı geçmiş için sağ üst menüden <strong>"Tarayıcıda Aç"</strong> seçeneğini kullanabilirsiniz.</span>
+        <button type="button" class="w5-mini-btn" onclick="dismissIabHint()" aria-label="Bilgilendirmeyi kapat">✕</button>
+    </div>
+    <div id="offlineBanner" class="w5-info-banner danger" style="display:none;" role="status">
+        <span>📡 <strong>Çevrimdışı mod:</strong> Girişleriniz cihazda güvenle saklanır; internet gelince öğretmene otomatik gönderilir.</span>
+    </div>
+    <div id="draftRestoreBanner" class="w5-info-banner info" style="display:none;" role="status">
+        <span id="draftRestoreText">💾 Kaydedilmemiş taslağınız geri yüklendi.</span>
+        <button type="button" class="w5-mini-btn danger" onclick="Veli5GunApp.discardSavedDraft()">🗑️ Taslağı Sil</button>
     </div>
 
     <!-- Üst Mod Sekmeleri (4 Sekme) -->
@@ -1250,6 +1994,8 @@
                     <button type="button" class="w5-mini-btn" id="w5-btn-prev-period" onclick="Veli5GunApp.shiftPeriod(-7)">◀ Önceki Hafta</button>
                     <button type="button" class="w5-mini-btn accent" id="w5-btn-this-week" onclick="Veli5GunApp.goToCurrentWeek()">Bu Hafta</button>
                     <button type="button" class="w5-mini-btn" id="w5-btn-next-period" onclick="Veli5GunApp.shiftPeriod(7)">Sonraki Hafta ▶</button>
+                    <button type="button" class="w5-mini-btn" id="w5-btn-copy-week" onclick="Veli5GunApp.copyPeriodSummary()" title="Bu haftanın özetini panoya kopyala">📋 Özet</button>
+                    <button type="button" class="w5-mini-btn" id="w5-btn-print-week" onclick="Veli5GunApp.printSummary()" title="Haftalık özeti yazdır / PDF kaydet">🖨️ Yazdır</button>
                 </div>
             </div>
             <div class="w5-period-row">
@@ -1331,6 +2077,15 @@
                         <label for="w5-hist-subject">Ders Filtresi</label>
                         <select id="w5-hist-subject" onchange="Veli5GunApp.renderHistoryView()"></select>
                     </div>
+                    <div>
+                        <label for="w5-hist-type">Soru Tipi Filtresi</label>
+                        <select id="w5-hist-type" onchange="Veli5GunApp.renderHistoryView()">
+                            <option value="">Tüm Soru Tipleri</option>
+                            <option value="temel">🎯 Temel (Kazanım)</option>
+                            <option value="yeni-nesil">🧠 Yeni Nesil (LGS)</option>
+                            <option value="karisik">🔀 Karışık (Her İkisi)</option>
+                        </select>
+                    </div>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="w5-mini-btn accent" onclick="Veli5GunApp.setHistoryPreset('all')">Tümü</button>
@@ -1341,6 +2096,54 @@
             </div>
             <div id="w5-history-summary" class="w5-kpi-grid" style="margin-bottom:1rem;"></div>
             <div id="w5-history-list"></div>
+        </div>
+
+        <!-- Önceki Girilen Kaynaklar İçin Otomatik Tamamlama Listesi -->
+        <datalist id="w5-kaynak-suggestions"></datalist>
+
+        <!-- Masaüstü Matris Hücresi Soru Detayı Modalı (Kaynak, Konu, Soru Tipi) -->
+        <div id="w5-detail-modal" class="w5-detail-modal-backdrop" onclick="if(event.target===this) Veli5GunApp.closeDetailModal()">
+            <div class="w5-detail-modal-card" role="dialog" aria-modal="true" aria-labelledby="w5-detail-modal-title">
+                <div class="w5-detail-modal-head">
+                    <div>
+                        <div id="w5-detail-modal-title" style="font-size:1rem; font-weight:800; color:var(--text-main);">📚 Soru Çözüm Detayı</div>
+                        <div id="w5-detail-modal-sub" style="font-size:0.76rem; color:var(--text-muted); margin-top:3px;"></div>
+                    </div>
+                    <button type="button" class="w5-detail-modal-close" onclick="Veli5GunApp.closeDetailModal()" aria-label="Kapat">✕</button>
+                </div>
+
+                <div id="w5-modal-quick-sources" class="w5-quick-sources-row" style="display:none;"></div>
+
+                <div class="grid-kaynak">
+                    <div class="form-group" style="margin-bottom:0.75rem;">
+                        <label for="w5-modal-kaynak">📚 Kaynak / Yayın <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
+                        <input type="text" id="w5-modal-kaynak" list="w5-kaynak-suggestions" maxlength="80" placeholder="Örn: Okyanus Master" oninput="Veli5GunApp.handleModalMetaInput('kaynak', this.value)">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.75rem;">
+                        <label for="w5-modal-konu">📖 Konu <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
+                        <input type="text" id="w5-modal-konu" maxlength="100" placeholder="Örn: Kesirler, Sf:47" oninput="Veli5GunApp.handleModalMetaInput('konu', this.value)">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0.75rem;">
+                    <label for="w5-modal-ogr-soru">🙋 Öğretmene Sorulacak Soru <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
+                    <input type="text" id="w5-modal-ogr-soru" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" style="max-width:140px;" onkeydown="Veli5GunApp.handleNumericKeydown(event)" onpaste="Veli5GunApp.handleNumericPaste(event)" oninput="Veli5GunApp.handleModalOgrSoruInput(this)">
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Soru Tipi</label>
+                    <div class="soru-tipi-group" id="w5-modal-soru-tipi-group">
+                        <button type="button" class="soru-tipi-btn selected" data-value="temel" onclick="Veli5GunApp.handleModalTypeSelect('temel')">🎯 Temel<br><small>(Kazanım)</small></button>
+                        <button type="button" class="soru-tipi-btn" data-value="yeni-nesil" onclick="Veli5GunApp.handleModalTypeSelect('yeni-nesil')">🧠 Yeni Nesil<br><small>(LGS)</small></button>
+                        <button type="button" class="soru-tipi-btn" data-value="karisik" onclick="Veli5GunApp.handleModalTypeSelect('karisik')">🔀 Karışık<br><small>(Her İkisi)</small></button>
+                    </div>
+                </div>
+
+                <div class="w5-detail-modal-actions">
+                    <button type="button" class="w5-mini-btn danger" id="w5-modal-clear-btn" onclick="Veli5GunApp.clearModalMeta()">↺ Detayı Sıfırla</button>
+                    <button type="button" class="w5-mini-btn accent" style="padding:0.5rem 1.1rem; font-size:0.84rem;" onclick="Veli5GunApp.closeDetailModal()">✓ Tamam</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1424,7 +2227,13 @@
                 <p><strong>Fotoğraf Çek veya Seç</strong></p>
                 <p>Yanlış yapılan soruları öğretmene iletin</p>
             </div>
-            <img id="manualFotoPreview" alt="Önizleme" style="width:100%;border-radius:8px;margin-bottom:0.75rem;display:none;border:1.5px solid var(--border);">
+            <div class="photo-preview-wrap" id="manualFotoPreviewWrap" style="display:none;">
+                <img id="manualFotoPreview" alt="Önizleme" style="width:100%;border-radius:8px;display:block;border:1.5px solid var(--border);">
+                <div class="photo-meta-row">
+                    <span class="photo-size-badge" id="manualFotoMeta"></span>
+                    <button type="button" class="photo-remove-btn" onclick="clearManualPhoto()">🗑️ Fotoğrafı Kaldır</button>
+                </div>
+            </div>
 
             <div class="wizard-nav">
                 <button type="button" class="btn-secondary" onclick="prevWizardStep()" style="flex:1;">← Geri</button>
@@ -1477,7 +2286,13 @@
                     <p><strong>Fotoğraf Çek veya Seç</strong></p>
                     <p>Çözülemeyen soruyu kameraya tutun</p>
                 </div>
-                <img id="fotoPreview" alt="Soru fotoğrafı önizleme">
+                <div class="photo-preview-wrap" id="fotoPreviewWrap" style="display:none;">
+                    <img id="fotoPreview" alt="Soru fotoğrafı önizleme">
+                    <div class="photo-meta-row">
+                        <span class="photo-size-badge" id="fotoMeta"></span>
+                        <button type="button" class="photo-remove-btn" onclick="clearDirectPhoto()">🗑️ Fotoğrafı Kaldır</button>
+                    </div>
+                </div>
             </div>
             <button type="submit" id="fotoSubmitBtn" class="btn-orange">
                 <span id="fotoBtnText">📤 Öğretmene Gönder</span>
@@ -1497,11 +2312,21 @@
             </p>
             <div id="cameraWrapper">
                 <video id="cameraVideo" autoplay playsinline muted></video>
+                <div class="omr-scan-guide" aria-hidden="true"></div>
+                <div id="omrTapToPlay" class="omr-tap-overlay">👆 Kamerayı başlatmak için buraya dokunun</div>
                 <canvas id="cameraCanvas"></canvas>
             </div>
+            <div id="omrScanFeedback" class="omr-scan-feedback" role="status"></div>
             <div class="omr-result-box" id="omrResultBox"></div>
-            <button type="button" id="startCameraBtn" class="btn-orange">📷 Kamerayı Aç (Kağıdı Okut)</button>
-            <button type="button" id="stopCameraBtn"  class="btn-secondary" style="display:none;">⏹️ Kamerayı Kapat</button>
+            <div class="omr-camera-actions">
+                <button type="button" id="startCameraBtn" class="btn-orange">📷 Kamerayı Aç (Kağıdı Okut)</button>
+                <button type="button" id="stopCameraBtn"  class="btn-secondary" style="display:none;">⏹️ Kamerayı Kapat</button>
+                <button type="button" id="switchCameraBtn" class="btn-secondary" style="display:none;">🔄 Kamera Değiştir</button>
+                <label class="omr-upload-label" for="omrQrFileInput" id="scanQrFileBtn">
+                    🖼️ Fotoğraftan / Galeriden QR Tara
+                    <input type="file" id="omrQrFileInput" accept="image/*" capture="environment">
+                </label>
+            </div>
             <hr class="section-divider">
             <p style="font-size:0.82rem;color:var(--text-muted);margin:0 0 0.75rem 0;">
                 QR okuma başarısız olduysa verileri elle de tamamlayabilirsiniz:
@@ -1581,6 +2406,50 @@
 <div id="w5-toast-container" aria-live="polite"></div>
 
 <script>
+    // ═══════════════════════════════════════════════════════
+    // TEMA YÖNETİMİ (AÇIK / KOYU — ARŞİV FORMLARIYLA UYUMLU)
+    // ═══════════════════════════════════════════════════════
+    function applyTheme(theme) {
+        const clean = theme === 'dark' ? 'dark' : 'light';
+        if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+            document.documentElement.setAttribute('data-theme', clean);
+        }
+        const btn = document.getElementById('themeToggleBtn');
+        if (btn) {
+            btn.textContent = clean === 'dark' ? '☀️' : '🌙';
+            btn.title = clean === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç';
+        }
+        return clean;
+    }
+
+    function toggleTheme() {
+        const current = (document.documentElement && typeof document.documentElement.getAttribute === 'function')
+            ? (document.documentElement.getAttribute('data-theme') || 'light')
+            : 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem('veli_form_theme', next); } catch (_) {}
+        return next;
+    }
+
+    (function initTheme() {
+        let saved = '';
+        try { saved = localStorage.getItem('veli_form_theme') || ''; } catch (_) {}
+        if (saved === 'dark' || saved === 'light') {
+            applyTheme(saved);
+        } else if (typeof window.matchMedia === 'function') {
+            try {
+                applyTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            } catch (_) {
+                applyTheme('light');
+            }
+        } else {
+            applyTheme('light');
+        }
+    })();
+    window.applyTheme = applyTheme;
+    window.toggleTheme = toggleTheme;
+
     // ═══════════════════════════════════════════════════════
     // YEREL TARİH VE GÜVENLİ KAÇIŞ YARDIMCILARI (UTC HATASIZ)
     // ═══════════════════════════════════════════════════════
@@ -1764,6 +2633,9 @@
     function switchMode(mode) {
         const allModes = ['weekly', 'manual', 'photo', 'omr'];
         if (!allModes.includes(mode)) mode = 'weekly';
+        if (mode !== 'omr' && typeof stopCamera === 'function') {
+            stopCamera();
+        }
         allModes.forEach(m => {
             const p = document.getElementById('panel-' + m);
             const t = document.getElementById('tab-' + m);
@@ -1791,18 +2663,34 @@
 
     function isFirebaseReady() {
         return typeof firebase !== 'undefined'
-            && typeof firebase.auth === 'function'
             && typeof firebase.database === 'function'
             && Array.isArray(firebase.apps)
             && firebase.apps.length > 0;
+    }
+
+    async function resolveFirebaseAuthorUid() {
+        if (!isFirebaseReady() || typeof firebase.auth !== 'function') return '';
+        try {
+            const authInst = firebase.auth();
+            if (authInst && authInst.currentUser && authInst.currentUser.uid) {
+                return authInst.currentUser.uid;
+            }
+            if (authInst && typeof authInst.signInAnonymously === 'function') {
+                const cred = await authInst.signInAnonymously();
+                return (cred && cred.user && cred.user.uid) ? cred.user.uid : '';
+            }
+            return '';
+        } catch (authErr) {
+            console.warn('[VeliForm] Anonim giriş kullanılamıyor, girişsiz devam ediliyor:', authErr && (authErr.code || authErr.message || authErr));
+            return '';
+        }
     }
 
     async function sendToFirebase(data) {
         if (!isFirebaseReady()) {
             throw new Error('Firebase bağlantısı hazır değil.');
         }
-        const cred = await firebase.auth().signInAnonymously();
-        const authorUid = cred && cred.user ? cred.user.uid : (firebase.auth().currentUser ? firebase.auth().currentUser.uid : '');
+        const authorUid = await resolveFirebaseAuthorUid();
         if (startDate && endDate) {
             data.takipBaslangic = startDate;
             data.takipBitis     = endDate;
@@ -1824,6 +2712,13 @@
         const DAY_NAMES_FULL  = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
         const DAY_NAMES_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
         const DYB_FIELDS      = ['d', 'y', 'b'];
+        const META_FIELDS     = ['kaynak', 'konu', 'soruTipi', 'ogrSoru'];
+        const VALID_SORU_TIPLERI = ['temel', 'yeni-nesil', 'karisik'];
+        const SORU_TIPI_META = {
+            'temel':      { icon: '🎯', short: 'Temel',   full: '🎯 Temel (Kazanım)' },
+            'yeni-nesil': { icon: '🧠', short: 'YN',      full: '🧠 Yeni Nesil (LGS)' },
+            'karisik':    { icon: '🔀', short: 'Karışık', full: '🔀 Karışık (Her İkisi)' }
+        };
 
         const SUBJECTS = [
             { key: 'matematik', label: 'Matematik',       icon: '📐' },
@@ -1849,18 +2744,24 @@
             return slug;
         }
 
-        // Eski sayısal (haftalik5) veya yeni { d, y, b } (haftalik7) kaydı güvenli normalize eder
+        // Eski sayısal (haftalik5) veya yeni { d, y, b, kaynak, konu, soruTipi, ogrSoru? } (haftalik7) kaydı güvenli normalize eder
         function normalizeLessonDYB(val) {
             if (val === null || val === undefined) return null;
             if (typeof val === 'object') {
                 const d = Math.max(0, parseInt(val.d, 10) || 0);
                 const y = Math.max(0, parseInt(val.y, 10) || 0);
                 const b = Math.max(0, parseInt(val.b, 10) || 0);
-                return { d, y, b, total: d + y + b, legacyTotalOnly: false };
+                const kaynak = typeof val.kaynak === 'string' ? val.kaynak.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80) : '';
+                const konu = typeof val.konu === 'string' ? val.konu.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 100) : '';
+                const soruTipi = VALID_SORU_TIPLERI.includes(val.soruTipi) ? val.soruTipi : 'temel';
+                const ogrSoru = Math.min(999, Math.max(0, parseInt(val.ogrSoru, 10) || 0));
+                const out = { d, y, b, total: d + y + b, kaynak, konu, soruTipi, legacyTotalOnly: false };
+                if (ogrSoru > 0) out.ogrSoru = ogrSoru;
+                return out;
             }
             if (typeof val === 'number' && !isNaN(val)) {
                 const total = Math.max(0, Math.floor(val));
-                return { d: 0, y: 0, b: 0, total, legacyTotalOnly: true };
+                return { d: 0, y: 0, b: 0, total, kaynak: '', konu: '', soruTipi: 'temel', legacyTotalOnly: true };
             }
             return null;
         }
@@ -1950,12 +2851,26 @@
         };
 
         // ── 2. Giriş Temizleme ve Doğrulama ──
+        const MAX_DYB_VALUE = 999;
+
         const InputSanitizer = {
+            MAX_VALUE: MAX_DYB_VALUE,
+
             sanitizeString(raw) {
                 if (raw === null || raw === undefined) return '';
                 const digitsOnly = String(raw).replace(/[^0-9]/g, '');
                 if (digitsOnly === '') return '';
-                return String(parseInt(digitsOnly, 10));
+                const parsed = parseInt(digitsOnly, 10);
+                if (isNaN(parsed)) return '';
+                return String(Math.min(MAX_DYB_VALUE, Math.max(0, parsed)));
+            },
+
+            wasClamped(raw) {
+                if (raw === null || raw === undefined) return false;
+                const digitsOnly = String(raw).replace(/[^0-9]/g, '');
+                if (digitsOnly === '') return false;
+                const parsed = parseInt(digitsOnly, 10);
+                return !isNaN(parsed) && parsed > MAX_DYB_VALUE;
             },
 
             parseValue(raw) {
@@ -1964,7 +2879,7 @@
                 if (str === '') return null;
                 if (!/^\d+$/.test(str)) return null;
                 const num = Number(str);
-                if (!Number.isSafeInteger(num) || num < 0) return null;
+                if (!Number.isSafeInteger(num) || num < 0 || num > MAX_DYB_VALUE) return null;
                 return num;
             },
 
@@ -1980,10 +2895,23 @@
                 if (!Number.isSafeInteger(num) || num < 0) {
                     return { valid: false, value: null, error: 'Geçersiz sayı değeri.' };
                 }
+                if (num > MAX_DYB_VALUE) {
+                    return { valid: false, value: null, error: `Tek alana en fazla ${MAX_DYB_VALUE} soru girilebilir.` };
+                }
                 return { valid: true, value: num };
             },
 
-            // M1 Kuralı: D/Y/B nesnesinde en az 1 alan doluysa boş kalanlar 0 sayılır; 3'ü de boşsa null döner
+            sanitizeMetaText(raw, maxLen = 100) {
+                if (raw === null || raw === undefined) return '';
+                return String(raw).replace(/[\r\n\t]+/g, ' ').slice(0, maxLen);
+            },
+
+            normalizeSoruTipi(raw) {
+                return VALID_SORU_TIPLERI.includes(raw) ? raw : 'temel';
+            },
+
+            // M1 Kuralı: D/Y/B nesnesinde en az 1 alan doluysa boş kalanlar 0 sayılır; 3'ü de boşsa ve detay da yoksa null döner.
+            // Yalnızca detay (Kaynak/Konu/Soru Tipi) girilip D/Y/B boş bırakılmışsa taslak kaybını önlemek için doğrulama hatası döner.
             validateDYBEntry(entry) {
                 if (entry === null || entry === undefined) {
                     return { valid: true, value: null };
@@ -1994,20 +2922,41 @@
                 const cD = this.validateStrictInput(entry.d);
                 const cY = this.validateStrictInput(entry.y);
                 const cB = this.validateStrictInput(entry.b);
+                const cOgr = this.validateStrictInput(entry.ogrSoru);
                 if (!cD.valid) return { valid: false, value: null, error: `Doğru: ${cD.error}` };
                 if (!cY.valid) return { valid: false, value: null, error: `Yanlış: ${cY.error}` };
                 if (!cB.valid) return { valid: false, value: null, error: `Boş: ${cB.error}` };
+                if (!cOgr.valid) return { valid: false, value: null, error: `Öğretmene Sorulacak Soru: ${cOgr.error}` };
+
+                const cleanKaynak = this.sanitizeMetaText(entry.kaynak, 80).trim();
+                const cleanKonu = this.sanitizeMetaText(entry.konu, 100).trim();
+                const cleanSoruTipi = this.normalizeSoruTipi(entry.soruTipi);
+                const cleanOgrSoru = cOgr.value === null ? 0 : cOgr.value;
+                const hasCustomMeta = (cleanKaynak !== '' || cleanKonu !== '' || cleanSoruTipi !== 'temel' || cleanOgrSoru > 0);
 
                 if (cD.value === null && cY.value === null && cB.value === null) {
+                    if (hasCustomMeta) {
+                        return {
+                            valid: false,
+                            code: 'META_WITHOUT_DYB',
+                            value: null,
+                            error: 'Kaynak/Konu, Soru Tipi veya Öğretmene Sorulacak Soru girdiniz ancak Doğru/Yanlış/Boş soru sayısı girmediniz.'
+                        };
+                    }
                     return { valid: true, value: null };
                 }
+                const outVal = {
+                    d: cD.value === null ? 0 : cD.value,
+                    y: cY.value === null ? 0 : cY.value,
+                    b: cB.value === null ? 0 : cB.value,
+                    kaynak: cleanKaynak,
+                    konu: cleanKonu,
+                    soruTipi: cleanSoruTipi
+                };
+                if (cleanOgrSoru > 0) outVal.ogrSoru = cleanOgrSoru;
                 return {
                     valid: true,
-                    value: {
-                        d: cD.value === null ? 0 : cD.value,
-                        y: cY.value === null ? 0 : cY.value,
-                        b: cB.value === null ? 0 : cB.value
-                    }
+                    value: outVal
                 };
             }
         };
@@ -2071,18 +3020,29 @@
                 if (filter.dersKey) {
                     list = list.filter(r => r.dersler && r.dersler[filter.dersKey] !== undefined && r.dersler[filter.dersKey] !== null);
                 }
+                if (filter.soruTipi && VALID_SORU_TIPLERI.includes(filter.soruTipi)) {
+                    list = list.filter(r => {
+                        const keys = filter.dersKey ? [filter.dersKey] : Object.keys(r.dersler || {});
+                        return keys.some(k => {
+                            const norm = normalizeLessonDYB(r.dersler[k]);
+                            return norm && norm.soruTipi === filter.soruTipi;
+                        });
+                    });
+                }
 
                 list.sort((a, b) => String(b.gunTarihi).localeCompare(String(a.gunTarihi)));
                 return list;
             },
 
-            computeRecordStats(record, dersKeyFilter) {
+            computeRecordStats(record, dersKeyFilter, soruTipiFilter) {
                 const stats = { d: 0, y: 0, b: 0, total: 0, hasLegacyOnly: false };
                 if (!record || !record.dersler) return stats;
                 const keys = dersKeyFilter ? [dersKeyFilter] : Object.keys(record.dersler);
+                const validType = (soruTipiFilter && VALID_SORU_TIPLERI.includes(soruTipiFilter)) ? soruTipiFilter : '';
                 keys.forEach(k => {
                     const norm = normalizeLessonDYB(record.dersler[k]);
                     if (!norm) return;
+                    if (validType && norm.soruTipi !== validType) return;
                     stats.d += norm.d;
                     stats.y += norm.y;
                     stats.b += norm.b;
@@ -2118,7 +3078,13 @@
                 for (const [k, rawEntry] of Object.entries(inputDersler)) {
                     const check = InputSanitizer.validateDYBEntry(rawEntry);
                     if (!check.valid) {
-                        return { ok: false, code: 'INVALID_VALUE', message: `${k}: ${check.error}` };
+                        const subjObj = SUBJECTS.find(s => s.key === k);
+                        const subjLabel = subjObj ? subjObj.label : k;
+                        return {
+                            ok: false,
+                            code: check.code || 'INVALID_VALUE',
+                            message: `${subjLabel} (${DateLockGuard.formatDateTR(gunTarihi)}): ${check.error}`
+                        };
                     }
                     if (check.value !== null) {
                         cleanDersler[k] = check.value;
@@ -2132,10 +3098,12 @@
                 let toplamDogru = 0;
                 let toplamYanlis = 0;
                 let toplamBos = 0;
+                let toplamOgrSoru = 0;
                 Object.values(cleanDersler).forEach(v => {
                     toplamDogru += v.d;
                     toplamYanlis += v.y;
                     toplamBos += v.b;
+                    toplamOgrSoru += (Number(v.ogrSoru) || 0);
                 });
                 const toplamSoru = toplamDogru + toplamYanlis + toplamBos;
 
@@ -2157,7 +3125,11 @@
                     toplamYanlis,
                     toplamBos,
                     toplamSoru,
-                    firebaseSyncedOnce: isSameFormatExisting ? !!existing.firebaseSyncedOnce : false
+                    toplamOgrSoru,
+                    ogrSoru: toplamOgrSoru,
+                    firebaseSyncedOnce: isSameFormatExisting ? !!existing.firebaseSyncedOnce : false,
+                    cloudSynced: false,
+                    lastCloudError: null
                 };
 
                 store[gunTarihi] = record;
@@ -2168,14 +3140,21 @@
                 if (!options.localOnly && uid && sid && isFirebaseReady()) {
                     try {
                         const res = await this._syncToFirebase(record);
-                        cloudSynced = res.synced;
+                        cloudSynced = Boolean(res && res.synced);
                         if (cloudSynced) {
                             record.firebaseSyncedOnce = true;
+                            record.cloudSynced = true;
+                            record.lastCloudError = null;
                             store[gunTarihi] = record;
                             this._writeStore(store);
                         }
                     } catch (err) {
                         cloudError = err && err.message ? err.message : String(err);
+                        record.cloudSynced = false;
+                        record.lastCloudError = cloudError;
+                        store[gunTarihi] = record;
+                        this._writeStore(store);
+                        console.error('[VeliForm] Bulut senkronizasyon hatası:', err);
                     }
                 }
 
@@ -2188,10 +3167,54 @@
                 };
             },
 
-            async _syncToFirebase(record) {
-                const cred = await firebase.auth().signInAnonymously();
-                const authorUid = cred && cred.user ? cred.user.uid : (firebase.auth().currentUser ? firebase.auth().currentUser.uid : '');
-                const ref = firebase.database().ref(`soru_takip_forms/${uid}/${sid}/${record.id}`);
+            getUnsyncedRecords() {
+                if (!uid || !sid) return [];
+                const store = this._readStore();
+                return Object.values(store).filter(r =>
+                    r && r.mod === 'haftalik7' && r.gunTarihi && r.dersler &&
+                    !(r.cloudSynced === true || (r.cloudSynced === undefined && r.firebaseSyncedOnce === true))
+                );
+            },
+
+            async syncPendingRecords() {
+                if (!uid || !sid || !isFirebaseReady()) {
+                    return { attempted: 0, synced: 0, errors: [] };
+                }
+                const pending = this.getUnsyncedRecords();
+                if (pending.length === 0) {
+                    return { attempted: 0, synced: 0, errors: [] };
+                }
+                const store = this._readStore();
+                let synced = 0;
+                const errors = [];
+
+                for (const rec of pending) {
+                    try {
+                        const res = await this._syncToFirebase(rec, { allowHistoricalSync: true });
+                        if (res && res.synced) {
+                            rec.firebaseSyncedOnce = true;
+                            rec.cloudSynced = true;
+                            rec.lastCloudError = null;
+                            store[rec.gunTarihi] = rec;
+                            synced++;
+                        }
+                    } catch (err) {
+                        const msg = err && err.message ? err.message : String(err);
+                        rec.cloudSynced = false;
+                        rec.lastCloudError = msg;
+                        store[rec.gunTarihi] = rec;
+                        errors.push(`${rec.gunTarihi}: ${msg}`);
+                        console.error('[VeliForm] Bekleyen kayıt senkron hatası:', rec.gunTarihi, err);
+                    }
+                }
+                this._writeStore(store);
+                return { attempted: pending.length, synced, errors };
+            },
+
+            async _syncToFirebase(record, syncOpts = {}) {
+                const authorUid = await resolveFirebaseAuthorUid();
+                const basePath = `soru_takip_forms/${uid}/${sid}`;
+                const ref = firebase.database().ref(`${basePath}/${record.id}`);
 
                 const updatePayload = {
                     mod: 'haftalik7',
@@ -2205,6 +3228,7 @@
                     toplamYanlis: record.toplamYanlis,
                     toplamBos: record.toplamBos,
                     toplamSoru: record.toplamSoru,
+                    ogrSoru: Number(record.toplamOgrSoru || record.ogrSoru) || 0,
                     timestamp: firebase.database.ServerValue.TIMESTAMP
                 };
                 if (startDate && endDate) {
@@ -2213,23 +3237,47 @@
                     updatePayload.takipHaftasi = weekNo || '';
                 }
 
+                const createPayload = {
+                    ...updatePayload,
+                    olusturmaTarihi: record.olusturmaTarihi,
+                    createdAt: firebase.database.ServerValue.TIMESTAMP
+                };
+                if (authorUid) {
+                    createPayload.authorUid = authorUid;
+                }
+
+                const tryUpdateOrRevision = async () => {
+                    try {
+                        await ref.update(updatePayload);
+                        return { synced: true };
+                    } catch (updateErr) {
+                        // Firebase Console'da Anonymous Sign-In kapalıysa (auth == null) veya eski (!data.exists()) kuralı yayındaysa,
+                        // yalnızca aynı gün düzenlemeleri veya daha önce hiç buluta gidememiş bekleyen kayıtlar için yeni revizyon düğümü oluştur.
+                        const isSameDay = String(record.olusturmaTarihi || '') === String(DateLockGuard.getTodayISO());
+                        if (isSameDay || syncOpts.allowHistoricalSync) {
+                            const randSuffix = Math.random().toString(36).slice(2, 6);
+                            const revId = `${record.id}_rev_${Date.now()}_${randSuffix}`;
+                            const revRef = firebase.database().ref(`${basePath}/${revId}`);
+                            await revRef.set({
+                                ...createPayload,
+                                replacesId: record.id,
+                                revisionTs: Date.now()
+                            });
+                            return { synced: true, usedRevisionFallback: true, revId };
+                        }
+                        throw updateErr;
+                    }
+                };
+
                 if (!record.firebaseSyncedOnce) {
-                    const createPayload = {
-                        ...updatePayload,
-                        olusturmaTarihi: record.olusturmaTarihi,
-                        authorUid,
-                        createdAt: firebase.database.ServerValue.TIMESTAMP
-                    };
                     try {
                         await ref.set(createPayload);
                         return { synced: true };
                     } catch (_) {
-                        await ref.update(updatePayload);
-                        return { synced: true };
+                        return await tryUpdateOrRevision();
                     }
                 } else {
-                    await ref.update(updatePayload);
-                    return { synced: true };
+                    return await tryUpdateOrRevision();
                 }
             },
 
@@ -2248,10 +3296,10 @@
                         donemBaslangic: prevMon,
                         olusturmaTarihi: prevMon,
                         dersler: {
-                            matematik: { d: 34, y: 5, b: 1 },
-                            turkce:    { d: 28, y: 4, b: 3 },
-                            fen:       { d: 24, y: 4, b: 2 },
-                            sosyal:    { d: 18, y: 2, b: 0 }
+                            matematik: { d: 34, y: 5, b: 1, kaynak: 'Okyanus Master', konu: 'Çarpanlar ve Katlar', soruTipi: 'yeni-nesil' },
+                            turkce:    { d: 28, y: 4, b: 3, kaynak: 'Hız Yayınları', konu: 'Paragrafta Anlam', soruTipi: 'karisik' },
+                            fen:       { d: 24, y: 4, b: 2, kaynak: 'MEB Çalışma Kitabı', konu: 'Mevsimler ve İklim', soruTipi: 'temel' },
+                            sosyal:    { d: 18, y: 2, b: 0, kaynak: '', konu: '', soruTipi: 'temel' }
                         }
                     },
                     {
@@ -2259,9 +3307,9 @@
                         donemBaslangic: prevMon,
                         olusturmaTarihi: DateLockGuard.addDaysISO(prevMon, 3),
                         dersler: {
-                            matematik: { d: 40, y: 6, b: 4 },
-                            fen:       { d: 30, y: 3, b: 2 },
-                            ingilizce: { d: 22, y: 2, b: 1 }
+                            matematik: { d: 40, y: 6, b: 4, kaynak: 'Fenomen', konu: 'Üslü İfadeler', soruTipi: 'yeni-nesil' },
+                            fen:       { d: 30, y: 3, b: 2, kaynak: 'Palme', konu: 'DNA ve Genetik Kod', soruTipi: 'karisik' },
+                            ingilizce: { d: 22, y: 2, b: 1, kaynak: '', konu: 'Friendship', soruTipi: 'temel' }
                         }
                     },
                     {
@@ -2269,9 +3317,9 @@
                         donemBaslangic: prevMon,
                         olusturmaTarihi: DateLockGuard.addDaysISO(prevMon, 5),
                         dersler: {
-                            matematik: { d: 42, y: 5, b: 3 },
-                            turkce:    { d: 31, y: 3, b: 1 },
-                            din:       { d: 19, y: 1, b: 0 }
+                            matematik: { d: 42, y: 5, b: 3, kaynak: 'Sinan Kuzucu', konu: 'Kareköklü İfadeler', soruTipi: 'yeni-nesil' },
+                            turkce:    { d: 31, y: 3, b: 1, kaynak: 'Hız Yayınları', konu: 'Fiilimsiler', soruTipi: 'temel' },
+                            din:       { d: 19, y: 1, b: 0, kaynak: '', konu: 'Kader İnancı', soruTipi: 'temel' }
                         }
                     },
                     // Dün — K2 kilitli geçmiş gün kaydı
@@ -2280,9 +3328,9 @@
                         donemBaslangic: DateLockGuard.getMondayISO(yesterdayISO),
                         olusturmaTarihi: yesterdayISO,
                         dersler: {
-                            matematik: { d: 28, y: 5, b: 2 },
-                            turkce:    { d: 22, y: 3, b: 0 },
-                            ingilizce: { d: 16, y: 2, b: 2 }
+                            matematik: { d: 28, y: 5, b: 2, kaynak: 'Okyanus Master', konu: 'Veri Analizi', soruTipi: 'yeni-nesil' },
+                            turkce:    { d: 22, y: 3, b: 0, kaynak: 'Paragrafın Ritmi', konu: 'Sözel Mantık', soruTipi: 'karisik' },
+                            ingilizce: { d: 16, y: 2, b: 2, kaynak: '', konu: 'Teen Life', soruTipi: 'temel' }
                         }
                     },
                     // Bugün — Aynı gün düzenlenebilir kayıt
@@ -2291,8 +3339,8 @@
                         donemBaslangic: thisMon,
                         olusturmaTarihi: todayISO,
                         dersler: {
-                            matematik: { d: 25, y: 4, b: 1 },
-                            turkce:    { d: 18, y: 2, b: 0 }
+                            matematik: { d: 25, y: 4, b: 1, kaynak: 'Okyanus Master', konu: 'Kesirler, Sf:47', soruTipi: 'yeni-nesil' },
+                            turkce:    { d: 18, y: 2, b: 0, kaynak: 'Hız Yayınları', konu: 'Cümlenin Ögeleri', soruTipi: 'temel' }
                         }
                     }
                 ];
@@ -2344,8 +3392,108 @@
             selectedSubject: initialSubjectKey,
             periodLockedByTeacher: Boolean(startDate && endDate),
             openMobileDays: new Set([DateLockGuard.getTodayISO()]),
-            draft: {} // { [gunTarihi]: { [dersKey]: { d: string, y: string, b: string } } }
+            openMetaCells: new Set(), // 'YYYY-MM-DD__dersKey' bazlı açık kompakt detay panelleri
+            activeModalCell: null,    // { day, subjKey } masaüstü detay modalı
+            draft: {} // { [gunTarihi]: { [dersKey]: { d, y, b, kaynak, konu, soruTipi, ogrSoru } } }
         };
+
+        // ── Taslak Otomatik Kayıt (Debounced localStorage + beforeunload) ──
+        let draftSaveTimer = null;
+
+        function getDraftStorageKey() {
+            return `veli_7gun_draft_v1_${uid || 'demo'}_${sid || 'demo'}`;
+        }
+
+        function persistDraftNow() {
+            try {
+                const cleanDraft = {};
+                Object.keys(state.draft || {}).forEach(day => {
+                    const rec = DataService.getRecordByDate(day);
+                    if (!DataService.canEditRecord(rec).allowed) return;
+                    if (isDayDirty(day)) {
+                        cleanDraft[day] = state.draft[day];
+                    }
+                });
+                if (Object.keys(cleanDraft).length > 0) {
+                    localStorage.setItem(getDraftStorageKey(), JSON.stringify({
+                        savedAt: Date.now(),
+                        todayISO: DateLockGuard.getTodayISO(),
+                        draft: cleanDraft
+                    }));
+                } else {
+                    localStorage.removeItem(getDraftStorageKey());
+                }
+            } catch (_) {}
+        }
+
+        function scheduleDraftSave() {
+            if (draftSaveTimer) clearTimeout(draftSaveTimer);
+            draftSaveTimer = setTimeout(() => {
+                draftSaveTimer = null;
+                persistDraftNow();
+            }, 500);
+        }
+
+        function updateDraftRestoreBanner(show, dayCount = 0) {
+            const banner = document.getElementById('draftRestoreBanner');
+            const textEl = document.getElementById('draftRestoreText');
+            if (!banner) return;
+            if (show && dayCount > 0) {
+                if (textEl) {
+                    textEl.textContent = `💾 Kaydedilmemiş ${dayCount} günlük taslağınız otomatik geri yüklendi.`;
+                }
+                banner.style.display = 'flex';
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+
+        function restoreSavedDraft() {
+            try {
+                const raw = localStorage.getItem(getDraftStorageKey());
+                if (!raw) return 0;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.draft || typeof parsed.draft !== 'object') return 0;
+                const todayISO = DateLockGuard.getTodayISO();
+                let restoredDays = 0;
+                Object.entries(parsed.draft).forEach(([day, dayObj]) => {
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !dayObj || typeof dayObj !== 'object') return;
+                    const existing = DataService.getRecordByDate(day);
+                    if (!DataService.canEditRecord(existing, todayISO).allowed) return;
+                    state.draft[day] = dayObj;
+                    if (isDayDirty(day)) {
+                        state.openMobileDays.add(day);
+                        restoredDays++;
+                    } else {
+                        delete state.draft[day];
+                    }
+                });
+                if (restoredDays > 0) {
+                    updateDraftRestoreBanner(true, restoredDays);
+                } else {
+                    localStorage.removeItem(getDraftStorageKey());
+                }
+                return restoredDays;
+            } catch (_) {
+                return 0;
+            }
+        }
+
+        function discardSavedDraft() {
+            if (draftSaveTimer) {
+                clearTimeout(draftSaveTimer);
+                draftSaveTimer = null;
+            }
+            state.draft = {};
+            try { localStorage.removeItem(getDraftStorageKey()); } catch (_) {}
+            updateDraftRestoreBanner(false);
+            renderAll();
+            showToast('🗑️ Kaydedilmemiş taslak temizlendi.', 'info');
+        }
+
+        function hasAnyDirtyDraft() {
+            return Object.keys(state.draft || {}).some(day => isDayDirty(day));
+        }
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('w5-toast-container');
@@ -2371,12 +3519,109 @@
             return String(norm[field]);
         }
 
+        function getSavedMetaValue(gunTarihi, dersKey, metaField) {
+            const fallback = metaField === 'soruTipi' ? 'temel' : '';
+            const rec = DataService.getRecordByDate(gunTarihi);
+            if (!rec || !rec.dersler || rec.dersler[dersKey] === undefined || rec.dersler[dersKey] === null) {
+                return fallback;
+            }
+            const norm = normalizeLessonDYB(rec.dersler[dersKey]);
+            if (!norm || norm.legacyTotalOnly) return fallback;
+            if (metaField === 'soruTipi') return InputSanitizer.normalizeSoruTipi(norm.soruTipi);
+            if (metaField === 'ogrSoru') return norm.ogrSoru > 0 ? String(norm.ogrSoru) : '';
+            return String(norm[metaField] || '');
+        }
+
+        function ensureDraftCell(gunTarihi, dersKey) {
+            if (!state.draft[gunTarihi]) state.draft[gunTarihi] = {};
+            if (!state.draft[gunTarihi][dersKey]) {
+                state.draft[gunTarihi][dersKey] = {
+                    d: getSavedFieldString(gunTarihi, dersKey, 'd'),
+                    y: getSavedFieldString(gunTarihi, dersKey, 'y'),
+                    b: getSavedFieldString(gunTarihi, dersKey, 'b'),
+                    kaynak: getSavedMetaValue(gunTarihi, dersKey, 'kaynak'),
+                    konu: getSavedMetaValue(gunTarihi, dersKey, 'konu'),
+                    soruTipi: getSavedMetaValue(gunTarihi, dersKey, 'soruTipi'),
+                    ogrSoru: getSavedMetaValue(gunTarihi, dersKey, 'ogrSoru')
+                };
+            }
+            return state.draft[gunTarihi][dersKey];
+        }
+
         function getFieldDisplayValue(gunTarihi, dersKey, field) {
             if (state.draft[gunTarihi] && state.draft[gunTarihi][dersKey] &&
                 Object.prototype.hasOwnProperty.call(state.draft[gunTarihi][dersKey], field)) {
                 return state.draft[gunTarihi][dersKey][field];
             }
             return getSavedFieldString(gunTarihi, dersKey, field);
+        }
+
+        function getMetaDisplayValue(gunTarihi, dersKey, metaField) {
+            if (state.draft[gunTarihi] && state.draft[gunTarihi][dersKey] &&
+                Object.prototype.hasOwnProperty.call(state.draft[gunTarihi][dersKey], metaField)) {
+                return state.draft[gunTarihi][dersKey][metaField];
+            }
+            return getSavedMetaValue(gunTarihi, dersKey, metaField);
+        }
+
+        function getCellMetaInfo(gunTarihi, dersKey) {
+            const kaynak = String(getMetaDisplayValue(gunTarihi, dersKey, 'kaynak') || '');
+            const konu = String(getMetaDisplayValue(gunTarihi, dersKey, 'konu') || '');
+            const soruTipi = InputSanitizer.normalizeSoruTipi(getMetaDisplayValue(gunTarihi, dersKey, 'soruTipi'));
+            const ogrSoruRaw = String(getMetaDisplayValue(gunTarihi, dersKey, 'ogrSoru') || '');
+            const ogrSoruNum = InputSanitizer.parseValue(ogrSoruRaw) || 0;
+            const kaynakTrim = kaynak.trim();
+            const konuTrim = konu.trim();
+            const hasDetail = Boolean(kaynakTrim !== '' || konuTrim !== '' || soruTipi !== 'temel' || ogrSoruNum > 0);
+            const tipMeta = SORU_TIPI_META[soruTipi] || SORU_TIPI_META.temel;
+
+            // Masaüstü matris hücresi kısa etiket & tooltip
+            const textParts = [kaynakTrim, konuTrim].filter(Boolean);
+            let badgeText = '+ Detay';
+            if (hasDetail) {
+                if (textParts.length > 0) {
+                    const joined = textParts.join(' / ');
+                    const shortLabel = joined.length > 13 ? joined.slice(0, 12) + '…' : joined;
+                    badgeText = `${tipMeta.icon} ${shortLabel}${ogrSoruNum > 0 ? ' 🙋' + ogrSoruNum : ''}`;
+                } else if (ogrSoruNum > 0 && soruTipi === 'temel') {
+                    badgeText = `🙋 ${ogrSoruNum} soru`;
+                } else {
+                    badgeText = `${tipMeta.icon} ${tipMeta.short}${ogrSoruNum > 0 ? ' 🙋' + ogrSoruNum : ''}`;
+                }
+            }
+
+            const tooltipParts = [`Soru Tipi: ${tipMeta.full}`];
+            if (kaynakTrim) tooltipParts.push(`Kaynak: ${kaynakTrim}`);
+            if (konuTrim) tooltipParts.push(`Konu: ${konuTrim}`);
+            if (ogrSoruNum > 0) tooltipParts.push(`Öğretmene Sorulacak: ${ogrSoruNum}`);
+            const tooltip = hasDetail
+                ? tooltipParts.join(' | ')
+                : 'Kaynak / Yayın, Konu, Soru Tipi ve Öğretmene Sorulacak Soru eklemek için tıklayın';
+
+            // Mobil & Ders Ders tek satırlık özet
+            let inlineSummary = '🏷️ Kaynak, Konu, Soru Tipi & Öğretmene Soru (isteğe bağlı)';
+            if (hasDetail) {
+                const detailSegs = [`${tipMeta.icon} ${tipMeta.short}`];
+                if (kaynakTrim) detailSegs.push(`📚 ${kaynakTrim}`);
+                if (konuTrim) detailSegs.push(`📖 ${konuTrim}`);
+                if (ogrSoruNum > 0) detailSegs.push(`🙋 ${ogrSoruNum} soru`);
+                inlineSummary = detailSegs.join(' · ');
+            }
+
+            return {
+                kaynak,
+                konu,
+                kaynakTrim,
+                konuTrim,
+                soruTipi,
+                ogrSoru: ogrSoruRaw,
+                ogrSoruNum,
+                tipMeta,
+                hasDetail,
+                badgeText,
+                tooltip,
+                inlineSummary
+            };
         }
 
         function getCellDYBStats(gunTarihi, dersKey) {
@@ -2408,10 +3653,33 @@
             return String(state.draft[gunTarihi][dersKey][field]) !== getSavedFieldString(gunTarihi, dersKey, field);
         }
 
+        function isMetaFieldDirty(gunTarihi, dersKey, metaField) {
+            if (!state.draft[gunTarihi] || !state.draft[gunTarihi][dersKey] ||
+                !Object.prototype.hasOwnProperty.call(state.draft[gunTarihi][dersKey], metaField)) {
+                return false;
+            }
+            const draftVal = state.draft[gunTarihi][dersKey][metaField];
+            const savedVal = getSavedMetaValue(gunTarihi, dersKey, metaField);
+            if (metaField === 'soruTipi') {
+                return InputSanitizer.normalizeSoruTipi(draftVal) !== savedVal;
+            }
+            if (metaField === 'ogrSoru') {
+                const dNum = InputSanitizer.parseValue(draftVal) || 0;
+                const sNum = InputSanitizer.parseValue(savedVal) || 0;
+                return dNum !== sNum;
+            }
+            return String(draftVal || '').trim() !== String(savedVal || '').trim();
+        }
+
+        function isCellMetaDirty(gunTarihi, dersKey) {
+            return META_FIELDS.some(mf => isMetaFieldDirty(gunTarihi, dersKey, mf));
+        }
+
         function isDayDirty(gunTarihi) {
             if (!state.draft[gunTarihi]) return false;
             return Object.keys(state.draft[gunTarihi]).some(subjKey =>
-                DYB_FIELDS.some(f => isFieldDirty(gunTarihi, subjKey, f))
+                DYB_FIELDS.some(f => isFieldDirty(gunTarihi, subjKey, f)) ||
+                isCellMetaDirty(gunTarihi, subjKey)
             );
         }
 
@@ -2470,31 +3738,499 @@
                 return;
             }
 
+            const clamped = InputSanitizer.wasClamped(inputEl.value);
             const cleaned = InputSanitizer.sanitizeString(inputEl.value);
             if (inputEl.value !== cleaned) {
                 inputEl.value = cleaned;
             }
-
-            if (!state.draft[gunTarihi]) state.draft[gunTarihi] = {};
-            if (!state.draft[gunTarihi][dersKey]) {
-                state.draft[gunTarihi][dersKey] = {
-                    d: getSavedFieldString(gunTarihi, dersKey, 'd'),
-                    y: getSavedFieldString(gunTarihi, dersKey, 'y'),
-                    b: getSavedFieldString(gunTarihi, dersKey, 'b')
-                };
+            if (clamped) {
+                showToast(`⚠️ Tek alana en fazla ${InputSanitizer.MAX_VALUE} soru girilebilir.`, 'warning');
             }
-            state.draft[gunTarihi][dersKey][field] = cleaned;
+
+            const draftCell = ensureDraftCell(gunTarihi, dersKey);
+            draftCell[field] = cleaned;
 
             document.querySelectorAll(`[data-w5-day="${gunTarihi}"][data-w5-subj="${dersKey}"][data-w5-field="${field}"]`).forEach(el => {
                 if (el !== inputEl) el.value = cleaned;
                 el.classList.toggle('dirty', isFieldDirty(gunTarihi, dersKey, field));
             });
 
+            scheduleDraftSave();
             updateLiveTotalsOnly();
         }
 
+        // Yerinde (Focus Korumalı) Meta Güncelleyici (Kaynak / Konu / Soru Tipi)
+        function syncCellMetaIndicators(gunTarihi, dersKey) {
+            const cellKey = `${gunTarihi}__${dersKey}`;
+            const meta = getCellMetaInfo(gunTarihi, dersKey);
+            const metaDirty = isCellMetaDirty(gunTarihi, dersKey);
+
+            document.querySelectorAll(`[data-w5-cell-badge="${cellKey}"]`).forEach(btn => {
+                btn.textContent = meta.badgeText;
+                btn.title = meta.tooltip;
+                btn.classList.toggle('has-detail', meta.hasDetail);
+                btn.classList.toggle('tip-yeni-nesil', meta.hasDetail && meta.soruTipi === 'yeni-nesil');
+                btn.classList.toggle('tip-karisik', meta.hasDetail && meta.soruTipi === 'karisik');
+                btn.classList.toggle('is-dirty', metaDirty);
+            });
+
+            document.querySelectorAll(`[data-w5-meta-toggle="${cellKey}"]`).forEach(btn => {
+                btn.classList.toggle('has-detail', meta.hasDetail);
+            });
+            document.querySelectorAll(`[data-w5-meta-summary="${cellKey}"]`).forEach(span => {
+                span.textContent = meta.inlineSummary;
+            });
+        }
+
+        function handleMetaTextInput(gunTarihi, dersKey, metaField, rawOrEl) {
+            if (metaField !== 'kaynak' && metaField !== 'konu') return;
+            const isElement = rawOrEl && typeof rawOrEl === 'object' && 'value' in rawOrEl;
+            const rawVal = isElement ? rawOrEl.value : rawOrEl;
+
+            const existing = DataService.getRecordByDate(gunTarihi);
+            const lockCheck = DataService.canEditRecord(existing);
+            if (!lockCheck.allowed) {
+                if (isElement) rawOrEl.value = getMetaDisplayValue(gunTarihi, dersKey, metaField);
+                showToast(`🔒 ${DateLockGuard.formatDateTR(gunTarihi)}: ${lockCheck.reason}`, 'warning');
+                return;
+            }
+
+            const maxLen = metaField === 'kaynak' ? 80 : 100;
+            const cleaned = InputSanitizer.sanitizeMetaText(rawVal, maxLen);
+            if (isElement && rawOrEl.value !== cleaned) {
+                rawOrEl.value = cleaned;
+            }
+
+            const draftCell = ensureDraftCell(gunTarihi, dersKey);
+            draftCell[metaField] = cleaned;
+            const dirty = isMetaFieldDirty(gunTarihi, dersKey, metaField);
+
+            document.querySelectorAll(`[data-w5-day="${gunTarihi}"][data-w5-subj="${dersKey}"][data-w5-meta="${metaField}"]`).forEach(el => {
+                if (el !== rawOrEl) el.value = cleaned;
+                el.classList.toggle('dirty', dirty);
+            });
+
+            if (state.activeModalCell && state.activeModalCell.day === gunTarihi && state.activeModalCell.subjKey === dersKey) {
+                const modalInput = document.getElementById(metaField === 'kaynak' ? 'w5-modal-kaynak' : 'w5-modal-konu');
+                if (modalInput && modalInput !== rawOrEl && modalInput.value !== cleaned) {
+                    modalInput.value = cleaned;
+                }
+            }
+
+            syncCellMetaIndicators(gunTarihi, dersKey);
+            scheduleDraftSave();
+            updateLiveTotalsOnly();
+        }
+
+        function handleMetaTypeSelect(gunTarihi, dersKey, tipValue) {
+            const existing = DataService.getRecordByDate(gunTarihi);
+            const lockCheck = DataService.canEditRecord(existing);
+            if (!lockCheck.allowed) {
+                showToast(`🔒 ${DateLockGuard.formatDateTR(gunTarihi)}: ${lockCheck.reason}`, 'warning');
+                return;
+            }
+
+            const cleanTip = InputSanitizer.normalizeSoruTipi(tipValue);
+            const draftCell = ensureDraftCell(gunTarihi, dersKey);
+            draftCell.soruTipi = cleanTip;
+
+            document.querySelectorAll(`[data-w5-day="${gunTarihi}"][data-w5-subj="${dersKey}"][data-w5-tip]`).forEach(btn => {
+                btn.classList.toggle('selected', btn.getAttribute('data-w5-tip') === cleanTip);
+            });
+
+            if (state.activeModalCell && state.activeModalCell.day === gunTarihi && state.activeModalCell.subjKey === dersKey) {
+                const grp = document.getElementById('w5-modal-soru-tipi-group');
+                if (grp && typeof grp.querySelectorAll === 'function') {
+                    grp.querySelectorAll('.soru-tipi-btn').forEach(b => {
+                        b.classList.toggle('selected', b.getAttribute('data-value') === cleanTip);
+                    });
+                }
+            }
+
+            syncCellMetaIndicators(gunTarihi, dersKey);
+            scheduleDraftSave();
+            updateLiveTotalsOnly();
+        }
+
+        function handleMetaOgrSoruInput(gunTarihi, dersKey, rawOrEl) {
+            const isElement = rawOrEl && typeof rawOrEl === 'object' && 'value' in rawOrEl;
+            const rawVal = isElement ? rawOrEl.value : rawOrEl;
+
+            const existing = DataService.getRecordByDate(gunTarihi);
+            const lockCheck = DataService.canEditRecord(existing);
+            if (!lockCheck.allowed) {
+                if (isElement) rawOrEl.value = getMetaDisplayValue(gunTarihi, dersKey, 'ogrSoru');
+                showToast(`🔒 ${DateLockGuard.formatDateTR(gunTarihi)}: ${lockCheck.reason}`, 'warning');
+                return;
+            }
+
+            const clamped = InputSanitizer.wasClamped(rawVal);
+            let cleaned = InputSanitizer.sanitizeString(rawVal);
+            if (cleaned === '0') cleaned = '';
+            if (isElement && rawOrEl.value !== cleaned) {
+                rawOrEl.value = cleaned;
+            }
+            if (clamped) {
+                showToast(`⚠️ En fazla ${InputSanitizer.MAX_VALUE} soru girilebilir.`, 'warning');
+            }
+
+            const draftCell = ensureDraftCell(gunTarihi, dersKey);
+            draftCell.ogrSoru = cleaned;
+            const dirty = isMetaFieldDirty(gunTarihi, dersKey, 'ogrSoru');
+
+            document.querySelectorAll(`[data-w5-day="${gunTarihi}"][data-w5-subj="${dersKey}"][data-w5-meta="ogrSoru"]`).forEach(el => {
+                if (el !== rawOrEl) el.value = cleaned;
+                el.classList.toggle('dirty', dirty);
+            });
+
+            if (state.activeModalCell && state.activeModalCell.day === gunTarihi && state.activeModalCell.subjKey === dersKey) {
+                const modalOgr = document.getElementById('w5-modal-ogr-soru');
+                if (modalOgr && modalOgr !== rawOrEl && modalOgr.value !== cleaned) {
+                    modalOgr.value = cleaned;
+                }
+            }
+
+            syncCellMetaIndicators(gunTarihi, dersKey);
+            scheduleDraftSave();
+            updateLiveTotalsOnly();
+        }
+
+        function getRecentSources(limit = 5) {
+            const list = [];
+            const seen = new Set();
+            const pushSrc = s => {
+                const t = String(s || '').trim();
+                if (!t) return;
+                const key = t.toLocaleLowerCase('tr-TR');
+                if (seen.has(key)) return;
+                seen.add(key);
+                list.push(t);
+            };
+            Object.values(state.draft || {}).forEach(dayMap => {
+                Object.values(dayMap || {}).forEach(cell => {
+                    if (cell && cell.kaynak) pushSrc(cell.kaynak);
+                });
+            });
+            DataService.getRecords().forEach(rec => {
+                Object.values(rec.dersler || {}).forEach(v => {
+                    const norm = normalizeLessonDYB(v);
+                    if (norm && norm.kaynak) pushSrc(norm.kaynak);
+                });
+            });
+            return list.slice(0, limit);
+        }
+
+        function findPreviousMetaForSubject(gunTarihi, dersKey) {
+            // 1. Önce aynı ders için bu günden önceki en yakın kaydı/taslağı bul
+            const records = DataService.getRecords({ dersKey })
+                .filter(r => r.gunTarihi < gunTarihi);
+            for (const rec of records) {
+                const norm = normalizeLessonDYB(rec.dersler && rec.dersler[dersKey]);
+                if (norm && (norm.kaynak || norm.konu || norm.soruTipi !== 'temel')) {
+                    return {
+                        gunTarihi: rec.gunTarihi,
+                        kaynak: norm.kaynak || '',
+                        konu: norm.konu || '',
+                        soruTipi: norm.soruTipi || 'temel'
+                    };
+                }
+            }
+            // 2. Taslak içinde bu günden önceki aynı derse bak
+            const draftDays = Object.keys(state.draft || {}).filter(d => d < gunTarihi).sort((a, b) => b.localeCompare(a));
+            for (const d of draftDays) {
+                const cell = state.draft[d] && state.draft[d][dersKey];
+                if (cell && (String(cell.kaynak || '').trim() || String(cell.konu || '').trim() || InputSanitizer.normalizeSoruTipi(cell.soruTipi) !== 'temel')) {
+                    return {
+                        gunTarihi: d,
+                        kaynak: String(cell.kaynak || '').trim(),
+                        konu: String(cell.konu || '').trim(),
+                        soruTipi: InputSanitizer.normalizeSoruTipi(cell.soruTipi)
+                    };
+                }
+            }
+            return null;
+        }
+
+        function applyQuickSource(gunTarihi, dersKey, sourceText) {
+            handleMetaTextInput(gunTarihi, dersKey, 'kaynak', sourceText);
+        }
+
+        function copyPreviousMeta(gunTarihi, dersKey) {
+            const prev = findPreviousMetaForSubject(gunTarihi, dersKey);
+            if (!prev) {
+                showToast('ℹ️ Bu ders için önceki günlerde kayıtlı kaynak/konu bulunamadı.', 'info');
+                return false;
+            }
+            if (prev.kaynak) handleMetaTextInput(gunTarihi, dersKey, 'kaynak', prev.kaynak);
+            if (prev.konu) handleMetaTextInput(gunTarihi, dersKey, 'konu', prev.konu);
+            if (prev.soruTipi) handleMetaTypeSelect(gunTarihi, dersKey, prev.soruTipi);
+            showToast(`📋 ${DateLockGuard.formatDateTR(prev.gunTarihi)} detayları kopyalandı.`, 'success');
+            return true;
+        }
+
+        function buildQuickSourcesHtml(gunTarihi, dersKey, allowed) {
+            if (!allowed) return '';
+            const prev = findPreviousMetaForSubject(gunTarihi, dersKey);
+            const recent = getRecentSources(4);
+            if (!prev && recent.length === 0) return '';
+
+            const parts = [];
+            if (prev) {
+                const prevHint = prev.kaynak || prev.konu || SORU_TIPI_META[prev.soruTipi]?.short || 'Önceki';
+                parts.push(`<button type="button" class="w5-source-chip copy-prev" onclick="Veli5GunApp.copyPreviousMeta('${gunTarihi}', '${dersKey}')" title="${escapeHtmlSafe(DateLockGuard.formatDateTR(prev.gunTarihi) + ' tarihli kaynak/konuyu kopyala')}">📋 Önceki: ${escapeHtmlSafe(prevHint.slice(0, 22))}</button>`);
+            }
+            recent.forEach(src => {
+                const safeJs = src.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                parts.push(`<button type="button" class="w5-source-chip" onclick="Veli5GunApp.applyQuickSource('${gunTarihi}', '${dersKey}', '${safeJs}')">📚 ${escapeHtmlSafe(src.slice(0, 22))}</button>`);
+            });
+            return parts.join('');
+        }
+
+        function toggleInlineMetaPanel(gunTarihi, dersKey) {
+            const cellKey = `${gunTarihi}__${dersKey}`;
+            const willOpen = !state.openMetaCells.has(cellKey);
+            if (willOpen) state.openMetaCells.add(cellKey);
+            else state.openMetaCells.delete(cellKey);
+
+            document.querySelectorAll(`[data-w5-meta-panel="${cellKey}"]`).forEach(panel => {
+                panel.classList.toggle('open', willOpen);
+            });
+            document.querySelectorAll(`[data-w5-meta-arrow="${cellKey}"]`).forEach(arr => {
+                arr.textContent = willOpen ? '▴' : '▾';
+            });
+        }
+
+        function refreshKaynakSuggestions() {
+            const dl = document.getElementById('w5-kaynak-suggestions');
+            if (!dl) return;
+            const sources = new Set();
+            DataService.getRecords().forEach(rec => {
+                Object.values(rec.dersler || {}).forEach(v => {
+                    const norm = normalizeLessonDYB(v);
+                    if (norm && norm.kaynak) sources.add(norm.kaynak);
+                });
+            });
+            Object.values(state.draft || {}).forEach(dayMap => {
+                Object.values(dayMap || {}).forEach(cell => {
+                    if (cell && cell.kaynak && cell.kaynak.trim()) sources.add(cell.kaynak.trim());
+                });
+            });
+            dl.innerHTML = Array.from(sources).slice(0, 25).map(src =>
+                `<option value="${escapeHtmlSafe(src)}"></option>`
+            ).join('');
+        }
+
+        function openDetailModal(gunTarihi, dersKey) {
+            const modal = document.getElementById('w5-detail-modal');
+            if (!modal) return;
+            const subj = SUBJECTS.find(s => s.key === dersKey) || { key: dersKey, label: dersKey, icon: '📚' };
+            const rec = DataService.getRecordByDate(gunTarihi);
+            const lc = DataService.canEditRecord(rec);
+            const meta = getCellMetaInfo(gunTarihi, dersKey);
+
+            state.activeModalCell = { day: gunTarihi, subjKey: dersKey };
+            refreshKaynakSuggestions();
+
+            const titleEl = document.getElementById('w5-detail-modal-title');
+            const subEl = document.getElementById('w5-detail-modal-sub');
+            const kaynakEl = document.getElementById('w5-modal-kaynak');
+            const konuEl = document.getElementById('w5-modal-konu');
+            const ogrEl = document.getElementById('w5-modal-ogr-soru');
+            const quickEl = document.getElementById('w5-modal-quick-sources');
+            const clearBtn = document.getElementById('w5-modal-clear-btn');
+            const grp = document.getElementById('w5-modal-soru-tipi-group');
+
+            if (titleEl) titleEl.textContent = `${subj.icon} ${subj.label} — Soru Detayı`;
+            if (subEl) {
+                const lockText = !lc.allowed
+                    ? '🔒 Geçmiş gün kaydı (salt okunur)'
+                    : '✏️ Kaynak, konu, soru tipi ve öğretmene sorulacak soruyu belirleyin';
+                subEl.textContent = `${DateLockGuard.getDayName(gunTarihi)} · ${DateLockGuard.formatDateTR(gunTarihi)} · ${lockText}`;
+            }
+            if (kaynakEl) {
+                kaynakEl.value = meta.kaynak;
+                kaynakEl.disabled = !lc.allowed;
+            }
+            if (konuEl) {
+                konuEl.value = meta.konu;
+                konuEl.disabled = !lc.allowed;
+            }
+            if (ogrEl) {
+                ogrEl.value = meta.ogrSoru;
+                ogrEl.disabled = !lc.allowed;
+            }
+            if (quickEl) {
+                const qHtml = buildQuickSourcesHtml(gunTarihi, dersKey, lc.allowed);
+                quickEl.innerHTML = qHtml;
+                quickEl.style.display = qHtml ? 'flex' : 'none';
+            }
+            if (clearBtn) {
+                clearBtn.style.display = lc.allowed ? 'inline-flex' : 'none';
+            }
+            if (grp && typeof grp.querySelectorAll === 'function') {
+                grp.querySelectorAll('.soru-tipi-btn').forEach(btn => {
+                    btn.disabled = !lc.allowed;
+                    btn.classList.toggle('selected', btn.getAttribute('data-value') === meta.soruTipi);
+                });
+            }
+
+            modal.classList.add('open');
+            if (lc.allowed && kaynakEl && typeof kaynakEl.focus === 'function') {
+                setTimeout(() => kaynakEl.focus(), 30);
+            }
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('w5-detail-modal');
+            if (modal) modal.classList.remove('open');
+            state.activeModalCell = null;
+        }
+
+        function handleModalMetaInput(metaField, value) {
+            if (!state.activeModalCell) return;
+            handleMetaTextInput(state.activeModalCell.day, state.activeModalCell.subjKey, metaField, value);
+        }
+
+        function handleModalTypeSelect(tipValue) {
+            if (!state.activeModalCell) return;
+            handleMetaTypeSelect(state.activeModalCell.day, state.activeModalCell.subjKey, tipValue);
+        }
+
+        function handleModalOgrSoruInput(elOrVal) {
+            if (!state.activeModalCell) return;
+            handleMetaOgrSoruInput(state.activeModalCell.day, state.activeModalCell.subjKey, elOrVal);
+        }
+
+        function clearModalMeta() {
+            if (!state.activeModalCell) return;
+            const { day, subjKey } = state.activeModalCell;
+            handleMetaTextInput(day, subjKey, 'kaynak', '');
+            handleMetaTextInput(day, subjKey, 'konu', '');
+            handleMetaTypeSelect(day, subjKey, 'temel');
+            handleMetaOgrSoruInput(day, subjKey, '');
+            const kaynakEl = document.getElementById('w5-modal-kaynak');
+            const konuEl = document.getElementById('w5-modal-konu');
+            const ogrEl = document.getElementById('w5-modal-ogr-soru');
+            if (kaynakEl) kaynakEl.value = '';
+            if (konuEl) konuEl.value = '';
+            if (ogrEl) ogrEl.value = '';
+        }
+
+        function buildInlineMetaAccordionHtml(day, subj, lc) {
+            const cellKey = `${day}__${subj.key}`;
+            const isOpen = state.openMetaCells.has(cellKey);
+            const meta = getCellMetaInfo(day, subj.key);
+            const kaynakDirty = isMetaFieldDirty(day, subj.key, 'kaynak');
+            const konuDirty = isMetaFieldDirty(day, subj.key, 'konu');
+            const ogrDirty = isMetaFieldDirty(day, subj.key, 'ogrSoru');
+            const disAttr = !lc.allowed ? 'disabled title="Geçmiş gün kaydı — düzenlenemez"' : '';
+            const quickSourcesHtml = buildQuickSourcesHtml(day, subj.key, lc.allowed);
+
+            const tipButtonsHtml = [
+                { val: 'temel',      html: '🎯 Temel<br><small>(Kazanım)</small>' },
+                { val: 'yeni-nesil', html: '🧠 Yeni Nesil<br><small>(LGS)</small>' },
+                { val: 'karisik',    html: '🔀 Karışık<br><small>(Her İkisi)</small>' }
+            ].map(t => `<button type="button"
+                class="soru-tipi-btn ${meta.soruTipi === t.val ? 'selected' : ''}"
+                data-w5-day="${day}"
+                data-w5-subj="${subj.key}"
+                data-w5-tip="${t.val}"
+                ${disAttr}
+                onclick="Veli5GunApp.handleMetaTypeSelect('${day}', '${subj.key}', '${t.val}')">${t.html}</button>`
+            ).join('');
+
+            return `<div class="w5-meta-wrap">
+                <button type="button"
+                    class="w5-meta-toggle-btn ${meta.hasDetail ? 'has-detail' : ''}"
+                    data-w5-meta-toggle="${cellKey}"
+                    onclick="Veli5GunApp.toggleInlineMetaPanel('${day}', '${subj.key}')">
+                    <span class="w5-meta-toggle-summary" data-w5-meta-summary="${cellKey}">${escapeHtmlSafe(meta.inlineSummary)}</span>
+                    <span data-w5-meta-arrow="${cellKey}" style="font-size:0.78rem; flex-shrink:0;">${isOpen ? '▴' : '▾'}</span>
+                </button>
+                <div class="w5-meta-panel ${isOpen ? 'open' : ''}" data-w5-meta-panel="${cellKey}">
+                    ${quickSourcesHtml ? `<div class="w5-quick-sources-row">${quickSourcesHtml}</div>` : ''}
+                    <div class="grid-kaynak">
+                        <div class="form-group" style="margin-bottom:0.65rem;">
+                            <label>📚 Kaynak / Yayın <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
+                            <input type="text"
+                                list="w5-kaynak-suggestions"
+                                maxlength="80"
+                                placeholder="Örn: Okyanus Master"
+                                class="${kaynakDirty ? 'dirty' : ''}"
+                                value="${escapeHtmlSafe(meta.kaynak)}"
+                                data-w5-day="${day}"
+                                data-w5-subj="${subj.key}"
+                                data-w5-meta="kaynak"
+                                ${disAttr}
+                                oninput="Veli5GunApp.handleMetaTextInput('${day}', '${subj.key}', 'kaynak', this)">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0.65rem;">
+                            <label>📖 Konu <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
+                            <input type="text"
+                                maxlength="100"
+                                placeholder="Örn: Kesirler, Sf:47"
+                                class="${konuDirty ? 'dirty' : ''}"
+                                value="${escapeHtmlSafe(meta.konu)}"
+                                data-w5-day="${day}"
+                                data-w5-subj="${subj.key}"
+                                data-w5-meta="konu"
+                                ${disAttr}
+                                oninput="Veli5GunApp.handleMetaTextInput('${day}', '${subj.key}', 'konu', this)">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.65rem;">
+                        <label>🙋 Öğretmene Sorulacak Soru <span style="color:var(--text-muted); font-weight:400;">(isteğe bağlı)</span></label>
+                        <input type="text"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            autocomplete="off"
+                            placeholder="0"
+                            style="max-width:140px;"
+                            class="${ogrDirty ? 'dirty' : ''}"
+                            value="${escapeHtmlSafe(meta.ogrSoru)}"
+                            data-w5-day="${day}"
+                            data-w5-subj="${subj.key}"
+                            data-w5-meta="ogrSoru"
+                            ${disAttr}
+                            onkeydown="Veli5GunApp.handleNumericKeydown(event)"
+                            onpaste="Veli5GunApp.handleNumericPaste(event)"
+                            oninput="Veli5GunApp.handleMetaOgrSoruInput('${day}', '${subj.key}', this)">
+                    </div>
+                    <div>
+                        <label>Soru Tipi</label>
+                        <div class="soru-tipi-group">${tipButtonsHtml}</div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function focusNextNumericInput(currentEl) {
+            if (!currentEl || typeof document.querySelectorAll !== 'function') return;
+            let scope = null;
+            if (typeof currentEl.closest === 'function') {
+                scope = currentEl.closest('#w5-matrix-desktop, #w5-matrix-mobile, #w5-subject-day-list');
+            }
+            const root = scope || document;
+            const list = Array.from(root.querySelectorAll('input.w5-num-input:not(:disabled)'));
+            const idx = list.indexOf(currentEl);
+            if (idx >= 0 && idx + 1 < list.length) {
+                const nextEl = list[idx + 1];
+                if (nextEl && typeof nextEl.focus === 'function') {
+                    nextEl.focus();
+                    if (typeof nextEl.select === 'function') nextEl.select();
+                }
+            }
+        }
+
         function handleNumericKeydown(e) {
-            const allowedKeys = ['Backspace', 'Delete', 'Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+            if (e.key === 'Enter') {
+                if (e.target && e.target.classList && e.target.classList.contains('w5-num-input')) {
+                    e.preventDefault();
+                    focusNextNumericInput(e.target);
+                }
+                return;
+            }
+            const allowedKeys = ['Backspace', 'Delete', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
             if (allowedKeys.includes(e.key) || e.ctrlKey || e.metaKey) return;
             if (!/^[0-9]$/.test(e.key)) {
                 e.preventDefault();
@@ -2583,8 +4319,12 @@
             if (kpiTodayEd) kpiTodayEd.textContent = `${editableTodayCount} bugün açık`;
 
             const dirtyDays = getDirtyDaysInPeriod();
+            const saveBarEl = document.getElementById('w5-save-bar');
             const saveSum = document.getElementById('w5-save-summary');
             const saveBtn = document.getElementById('w5-btn-save-all');
+            if (saveBarEl && saveBarEl.classList) {
+                saveBarEl.classList.toggle('has-dirty', dirtyDays.length > 0);
+            }
             const selectedSubjObj = SUBJECTS.find(s => s.key === state.selectedSubject) || SUBJECTS[0];
             const selectedSubjStats = getSubjectPeriodStats(selectedSubjObj.key, days);
 
@@ -2610,15 +4350,45 @@
             const demoBox = document.getElementById('w5-demo-actions');
             if (badge) {
                 if (uid && sid && isFirebaseReady()) {
-                    badge.className = 'w5-conn-badge cloud';
-                    badge.textContent = '☁️ Öğretmen paneline canlı bağlı (7 Günlük D/Y/B · K2 Korumalı)';
+                    const unsynced = DataService.getUnsyncedRecords();
+                    if (unsynced.length > 0) {
+                        badge.className = 'w5-conn-badge local';
+                        badge.style.cursor = 'pointer';
+                        badge.title = 'Bekleyen kayıtları öğretmene göndermek için tıklayın';
+                        badge.onclick = () => retryPendingCloudSync(true);
+                        badge.textContent = `⚠️ ${unsynced.length} kayıt öğretmene gönderilmeyi bekliyor — Tekrar Gönder ↻`;
+                    } else {
+                        badge.className = 'w5-conn-badge cloud';
+                        badge.style.cursor = '';
+                        badge.title = '';
+                        badge.onclick = null;
+                        badge.textContent = '☁️ Öğretmen paneline canlı bağlı (7 Günlük D/Y/B · K2 Korumalı)';
+                    }
+                } else if (!uid || !sid) {
+                    badge.className = 'w5-conn-badge local';
+                    badge.textContent = '⚠️ Öğretmen linki olmadan açıldı (Yerel Demo Modu — veriler öğretmene gitmez)';
                 } else {
                     badge.className = 'w5-conn-badge local';
-                    badge.textContent = '💾 Yerel / Demo Mod (Bu cihazda kalıcı saklanır)';
+                    badge.textContent = '⚠️ Sunucu bağlantısı kurulamadı (Veriler cihazda saklanıyor)';
                 }
             }
             if (demoBox) {
                 demoBox.style.display = isDemoMode ? 'flex' : 'none';
+            }
+        }
+
+        async function retryPendingCloudSync(showFeedback = false) {
+            if (!uid || !sid || !isFirebaseReady()) return;
+            const res = await DataService.syncPendingRecords();
+            if (res.attempted > 0) {
+                renderTopMeta();
+                if (showFeedback) {
+                    if (res.synced === res.attempted) {
+                        showToast(`☁️ Bekleyen ${res.synced} kayıt öğretmene başarıyla iletildi!`, 'success');
+                    } else if (res.errors.length > 0) {
+                        showToast(`⚠️ Bulut gönderim hatası: ${res.errors[0]}`, 'error');
+                    }
+                }
             }
         }
 
@@ -2687,6 +4457,7 @@
                                 class="w5-num-input w5-matrix-mini-input f-${f} ${dirty ? 'dirty' : ''}"
                                 inputmode="numeric"
                                 pattern="[0-9]*"
+                                enterkeyhint="next"
                                 autocomplete="off"
                                 placeholder="${f.toUpperCase()}"
                                 aria-label="${escapeHtmlSafe(subj.label)} ${DateLockGuard.formatDateTR(day)} ${lblMap[f]}"
@@ -2704,9 +4475,24 @@
                             ? `Top: ${cs.total} (eski)`
                             : (cs.hasAny ? `Top: ${cs.total}${pct !== null ? ' · %' + pct : ''}` : '—');
 
+                        const metaInfo = getCellMetaInfo(day, subj.key);
+                        const metaDirty = isCellMetaDirty(day, subj.key);
+                        const tipCls = metaInfo.hasDetail
+                            ? `has-detail ${metaInfo.soruTipi === 'yeni-nesil' ? 'tip-yeni-nesil' : (metaInfo.soruTipi === 'karisik' ? 'tip-karisik' : '')}`
+                            : '';
+                        const showDetailBtn = lc.allowed || metaInfo.hasDetail;
+                        const detailBtnHtml = showDetailBtn
+                            ? `<button type="button"
+                                class="w5-cell-detail-btn ${tipCls} ${metaDirty ? 'is-dirty' : ''}"
+                                data-w5-cell-badge="${cellKey}"
+                                title="${escapeHtmlSafe(metaInfo.tooltip)}"
+                                onclick="Veli5GunApp.openDetailModal('${day}', '${subj.key}')">${escapeHtmlSafe(metaInfo.badgeText)}</button>`
+                            : '';
+
                         return `<td class="${tdCls}">
                             <div class="w5-cell-dyb">${inputs}</div>
                             <div class="w5-cell-meta" data-w5-cell-total="${cellKey}">${metaText}</div>
+                            ${detailBtnHtml}
                         </td>`;
                     }).join('');
 
@@ -2802,6 +4588,7 @@
                                     class="w5-num-input f-${item.f} ${dirty ? 'dirty' : ''}"
                                     inputmode="numeric"
                                     pattern="[0-9]*"
+                                    enterkeyhint="next"
                                     autocomplete="off"
                                     placeholder="0"
                                     value="${escapeHtmlSafe(val)}"
@@ -2821,6 +4608,7 @@
                                 <span style="font-size:0.74rem; color:var(--primary);" data-w5-cell-total="${cellKey}">${metaText}</span>
                             </div>
                             <div class="w5-acc-dyb-grid">${fields}</div>
+                            ${(lc.allowed || getCellMetaInfo(day, subj.key).hasDetail) ? buildInlineMetaAccordionHtml(day, subj, lc) : ''}
                         </div>`;
                     }).join('');
 
@@ -2908,6 +4696,7 @@
                             class="w5-num-input f-${item.f} ${dirty ? 'dirty' : ''}"
                             inputmode="numeric"
                             pattern="[0-9]*"
+                            enterkeyhint="next"
                             autocomplete="off"
                             placeholder="0"
                             aria-label="${escapeHtmlSafe(subj.label)} ${DateLockGuard.formatDateTR(day)} ${item.label}"
@@ -2927,19 +4716,22 @@
                     : (cs.hasAny ? `Top: ${cs.total}${pct !== null ? ' · %' + pct : ''}` : '—');
 
                 return `<div class="w5-day-row-card ${cardClass}">
-                    <div class="w5-day-info">
-                        <div class="w5-day-header">
-                            <span class="w5-day-name">${DateLockGuard.getDayName(day)}</span>
-                            <span class="w5-day-date">${DateLockGuard.formatDateTR(day)}</span>
-                            <span class="w5-period-pill" data-w5-cell-total="${cellKey}">${cellSummary}</span>
+                    <div class="w5-day-row-main">
+                        <div class="w5-day-info">
+                            <div class="w5-day-header">
+                                <span class="w5-day-name">${DateLockGuard.getDayName(day)}</span>
+                                <span class="w5-day-date">${DateLockGuard.formatDateTR(day)}</span>
+                                <span class="w5-period-pill" data-w5-cell-total="${cellKey}">${cellSummary}</span>
+                            </div>
+                            ${badgeHtml}
+                            <div class="w5-day-subtotals">
+                                Günün tüm dersleri: <strong data-w5-day-total="${day}">${ds.total}</strong> soru
+                                (<span data-w5-day-dyb="${day}"><span class="c-d">${ds.d}D</span> · <span class="c-y">${ds.y}Y</span> · <span class="c-b">${ds.b}B</span></span>)
+                            </div>
                         </div>
-                        ${badgeHtml}
-                        <div class="w5-day-subtotals">
-                            Günün tüm dersleri: <strong data-w5-day-total="${day}">${ds.total}</strong> soru
-                            (<span data-w5-day-dyb="${day}"><span class="c-d">${ds.d}D</span> · <span class="c-y">${ds.y}Y</span> · <span class="c-b">${ds.b}B</span></span>)
-                        </div>
+                        <div class="w5-dyb-input-group">${dybInputsHtml}</div>
                     </div>
-                    <div class="w5-dyb-input-group">${dybInputsHtml}</div>
+                    ${(lc.allowed || getCellMetaInfo(day, subj.key).hasDetail) ? buildInlineMetaAccordionHtml(day, subj, lc) : ''}
                 </div>`;
             }).join('');
         }
@@ -2958,12 +4750,14 @@
             const startVal = document.getElementById('w5-hist-start')?.value || '';
             const endVal = document.getElementById('w5-hist-end')?.value || '';
             const subjKey = document.getElementById('w5-hist-subject')?.value || '';
+            const typeFilter = document.getElementById('w5-hist-type')?.value || '';
             const todayISO = DateLockGuard.getTodayISO();
 
             const records = DataService.getRecords({
                 startDate: startVal || undefined,
                 endDate: endVal || undefined,
-                dersKey: subjKey || undefined
+                dersKey: subjKey || undefined,
+                soruTipi: typeFilter || undefined
             });
 
             const summaryEl = document.getElementById('w5-history-summary');
@@ -2976,7 +4770,7 @@
                 const pStart = rec.donemBaslangic || DateLockGuard.getMondayISO(rec.gunTarihi);
                 if (!grouped.has(pStart)) grouped.set(pStart, []);
                 grouped.get(pStart).push(rec);
-                const st = DataService.computeRecordStats(rec, subjKey || null);
+                const st = DataService.computeRecordStats(rec, subjKey || null, typeFilter || null);
                 grand.d += st.d;
                 grand.y += st.y;
                 grand.b += st.b;
@@ -3031,6 +4825,7 @@
                         if (subjKey && k !== subjKey) return;
                         const norm = normalizeLessonDYB(v);
                         if (!norm) return;
+                        if (typeFilter && norm.soruTipi !== typeFilter) return;
                         if (!subjectSums[k]) subjectSums[k] = { d: 0, y: 0, b: 0, total: 0, legacyTotalOnly: norm.legacyTotalOnly };
                         subjectSums[k].d += norm.d;
                         subjectSums[k].y += norm.y;
@@ -3057,17 +4852,35 @@
 
                 const rowsHtml = pRecords.map(r => {
                     const lc = DataService.canEditRecord(r, todayISO);
-                    const rs = DataService.computeRecordStats(r, subjKey || null);
+                    const rs = DataService.computeRecordStats(r, subjKey || null, typeFilter || null);
                     const rAcc = calcAccuracyPercent(rs.d, rs.y);
                     const breakdown = Object.entries(r.dersler || {})
-                        .filter(([k]) => !subjKey || k === subjKey)
+                        .filter(([k, v]) => {
+                            if (subjKey && k !== subjKey) return false;
+                            if (typeFilter) {
+                                const nm = normalizeLessonDYB(v);
+                                if (!nm || nm.soruTipi !== typeFilter) return false;
+                            }
+                            return true;
+                        })
                         .map(([k, v]) => {
                             const sObj = SUBJECTS.find(s => s.key === k);
                             const norm = normalizeLessonDYB(v);
                             if (!norm) return '';
                             const name = escapeHtmlSafe(sObj ? sObj.label : k);
                             if (norm.legacyTotalOnly) return `${name}: <strong>${norm.total}</strong>`;
-                            return `${name}: <span class="c-d">${norm.d}D</span>/<span class="c-y">${norm.y}Y</span>/<span class="c-b">${norm.b}B</span>`;
+                            const tipMeta = SORU_TIPI_META[norm.soruTipi] || SORU_TIPI_META.temel;
+                            const metaSegs = [norm.kaynak, norm.konu].filter(Boolean).map(escapeHtmlSafe);
+                            const tipBadgeHtml = (norm.soruTipi !== 'temel' || metaSegs.length > 0)
+                                ? ` <span class="w5-type-mini-tag ${norm.soruTipi}">${tipMeta.icon} ${tipMeta.short}</span>`
+                                : '';
+                            const metaTextHtml = metaSegs.length > 0
+                                ? ` <span style="font-size:0.72rem; color:var(--text-muted);">(${metaSegs.join(' / ')})</span>`
+                                : '';
+                            const ogrHtml = norm.ogrSoru > 0
+                                ? ` <span style="font-size:0.7rem; color:var(--orange); font-weight:700;" title="Öğretmene Sorulacak Soru">🙋${norm.ogrSoru}</span>`
+                                : '';
+                            return `${name}: <span class="c-d">${norm.d}D</span>/<span class="c-y">${norm.y}Y</span>/<span class="c-b">${norm.b}B</span>${tipBadgeHtml}${metaTextHtml}${ogrHtml}`;
                         })
                         .filter(Boolean)
                         .join(' · ');
@@ -3101,9 +4914,16 @@
                                 ${pRecords.length} gün kayıtlı · ${hasEditable ? '🟢 Bugün girilen düzenlenebilir kayıt içeriyor' : '🔒 Tüm kayıtlar salt okunur'}
                             </div>
                         </div>
-                        <span class="w5-period-pill" style="font-size:0.82rem; padding:5px 12px;">
-                            Toplam: ${pStats.total} (${pStats.d}D/${pStats.y}Y/${pStats.b}B${pAcc !== null ? ' · %' + pAcc : ''})
-                        </span>
+                        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                            <span class="w5-period-pill" style="font-size:0.82rem; padding:5px 12px;">
+                                Toplam: ${pStats.total} (${pStats.d}D/${pStats.y}Y/${pStats.b}B${pAcc !== null ? ' · %' + pAcc : ''})
+                            </span>
+                            <div class="w5-history-actions">
+                                <button type="button" class="w5-mini-btn" onclick="Veli5GunApp.copyPeriodSummary('${pStart}')">📋 Kopyala</button>
+                                <button type="button" class="w5-mini-btn accent" onclick="Veli5GunApp.sharePeriodWhatsApp('${pStart}')">💬 WhatsApp</button>
+                                <button type="button" class="w5-mini-btn" onclick="Veli5GunApp.printSummary()">🖨️ Yazdır</button>
+                            </div>
+                        </div>
                     </div>
                     <div class="w5-subject-badges">${subjectPillsHtml}</div>
                     <div style="overflow-x:auto;">
@@ -3145,6 +4965,7 @@
                 populateHistorySubjectFilter();
                 renderHistoryView();
             } else {
+                refreshKaynakSuggestions();
                 renderPeriodBar();
                 renderMatrixView();
                 renderSubjectView();
@@ -3202,11 +5023,15 @@
             const startEl = document.getElementById('w5-hist-start');
             const endEl = document.getElementById('w5-hist-end');
             const subjEl = document.getElementById('w5-hist-subject');
+            const typeEl = document.getElementById('w5-hist-type');
             const today = DateLockGuard.getTodayISO();
             if (preset === 'all' || preset === 'reset') {
                 if (startEl) startEl.value = '';
                 if (endEl) endEl.value = '';
-                if (preset === 'reset' && subjEl) subjEl.value = '';
+                if (preset === 'reset') {
+                    if (subjEl) subjEl.value = '';
+                    if (typeEl) typeEl.value = '';
+                }
             } else if (preset === 'month') {
                 if (startEl) startEl.value = today.slice(0, 7) + '-01';
                 if (endEl) endEl.value = today;
@@ -3219,8 +5044,13 @@
 
         async function saveAllPeriodChanges() {
             const dirtyDays = getDirtyDaysInPeriod();
-            if (dirtyDays.length === 0) {
+            const pendingBefore = DataService.getUnsyncedRecords();
+            if (dirtyDays.length === 0 && pendingBefore.length === 0) {
                 showToast('Kaydedilecek yeni bir değişiklik bulunmuyor.', 'info');
+                return;
+            }
+            if (dirtyDays.length === 0 && pendingBefore.length > 0) {
+                await retryPendingCloudSync(true);
                 return;
             }
 
@@ -3234,6 +5064,7 @@
             let updatedCount = 0;
             let lockedRejected = 0;
             let cloudSyncedCount = 0;
+            let cloudFailedErrors = [];
             let lastErrorMsg = '';
 
             try {
@@ -3244,8 +5075,22 @@
                         const dStr = getFieldDisplayValue(day, s.key, 'd');
                         const yStr = getFieldDisplayValue(day, s.key, 'y');
                         const bStr = getFieldDisplayValue(day, s.key, 'b');
-                        if (dStr !== '' || yStr !== '' || bStr !== '') {
-                            mergedDersler[s.key] = { d: dStr, y: yStr, b: bStr };
+                        const kaynakStr = getMetaDisplayValue(day, s.key, 'kaynak');
+                        const konuStr = getMetaDisplayValue(day, s.key, 'konu');
+                        const soruTipiVal = getMetaDisplayValue(day, s.key, 'soruTipi');
+                        const ogrSoruStr = getMetaDisplayValue(day, s.key, 'ogrSoru');
+                        const hasDyb = (dStr !== '' || yStr !== '' || bStr !== '');
+                        const hasCustomMeta = (String(kaynakStr || '').trim() !== '' || String(konuStr || '').trim() !== '' || InputSanitizer.normalizeSoruTipi(soruTipiVal) !== 'temel' || (InputSanitizer.parseValue(ogrSoruStr) || 0) > 0);
+                        if (hasDyb || hasCustomMeta) {
+                            mergedDersler[s.key] = {
+                                d: dStr,
+                                y: yStr,
+                                b: bStr,
+                                kaynak: kaynakStr,
+                                konu: konuStr,
+                                soruTipi: soruTipiVal,
+                                ogrSoru: ogrSoruStr
+                            };
                         }
                     });
 
@@ -3270,7 +5115,7 @@
                         if (res.isUpdate) updatedCount++;
                         else savedCount++;
                         if (res.cloudSynced) cloudSyncedCount++;
-                        if (res.cloudError) lastErrorMsg = `Yerel kaydedildi; bulut uyarısı: ${res.cloudError}`;
+                        if (res.cloudError) cloudFailedErrors.push(res.cloudError);
                     } else if (res.code === 'LOCKED') {
                         lockedRejected++;
                         delete state.draft[day];
@@ -3279,8 +5124,16 @@
                         lastErrorMsg = res.message || 'Kayıt hatası.';
                     }
                 }
+
+                // Daha önceden cihazda bekleyen senkronize olmamış kayıtlar varsa onları da buluta ilet
+                if (uid && sid && isFirebaseReady()) {
+                    const retryRes = await DataService.syncPendingRecords();
+                    if (retryRes.synced > 0) cloudSyncedCount += retryRes.synced;
+                }
             } finally {
                 if (btn) btn.disabled = false;
+                persistDraftNow();
+                if (!hasAnyDirtyDraft()) updateDraftRestoreBanner(false);
                 renderAll();
             }
 
@@ -3289,13 +5142,131 @@
                 const parts = [];
                 if (savedCount > 0) parts.push(`${savedCount} yeni gün kaydedildi`);
                 if (updatedCount > 0) parts.push(`${updatedCount} gün güncellendi`);
-                const cloudNote = (uid && sid && cloudSyncedCount > 0) ? ' (Öğretmene iletildi ☁️)' : '';
-                showToast(`✅ ${parts.join(', ')}${cloudNote}`, 'success');
+
+                if (!uid || !sid) {
+                    showToast(`💾 ${parts.join(', ')} (Yalnızca bu cihaza kaydedildi — öğretmene gitmesi için öğretmen linkini kullanın)`, 'warning');
+                } else if (cloudFailedErrors.length > 0) {
+                    showToast(`⚠️ Cihaza kaydedildi ancak veritabanına iletilemedi: ${cloudFailedErrors[0]}`, 'error');
+                } else if (cloudSyncedCount > 0) {
+                    showToast(`✅ ${parts.join(', ')} (Öğretmene iletildi ☁️)`, 'success');
+                } else {
+                    showToast(`✅ ${parts.join(', ')}`, 'success');
+                }
             }
             if (lockedRejected > 0) {
                 showToast(`🔒 ${lockedRejected} geçmiş gün kaydı kilitli olduğu için reddedildi.`, 'error');
             } else if (lastErrorMsg && totalSuccess === 0) {
                 showToast(`⚠️ ${lastErrorMsg}`, 'warning');
+            }
+        }
+
+        function buildPeriodSummaryText(pStartOverride) {
+            const pStart = pStartOverride || state.periodStart;
+            const days = DateLockGuard.getPeriodDays(pStart);
+            const spanEnd = days[days.length - 1];
+            const subjMap = {};
+            let gD = 0, gY = 0, gB = 0, gOgr = 0, activeDayCount = 0;
+
+            days.forEach(day => {
+                const rec = DataService.getRecordByDate(day);
+                let dayHasAny = false;
+                SUBJECTS.forEach(s => {
+                    const useLive = !pStartOverride;
+                    let d = 0, y = 0, b = 0, total = 0, ogr = 0, hasAny = false;
+                    if (useLive) {
+                        const cs = getCellDYBStats(day, s.key);
+                        const cm = getCellMetaInfo(day, s.key);
+                        d = cs.d; y = cs.y; b = cs.b; total = cs.total;
+                        ogr = cm.ogrSoruNum || 0;
+                        hasAny = cs.hasAny;
+                    } else if (rec && rec.dersler && rec.dersler[s.key] !== undefined && rec.dersler[s.key] !== null) {
+                        const norm = normalizeLessonDYB(rec.dersler[s.key]);
+                        if (norm) {
+                            d = norm.d; y = norm.y; b = norm.b; total = norm.total;
+                            ogr = Number(norm.ogrSoru) || 0;
+                            hasAny = true;
+                        }
+                    }
+                    if (!hasAny) return;
+                    dayHasAny = true;
+                    if (!subjMap[s.key]) subjMap[s.key] = { label: s.label, icon: s.icon, d: 0, y: 0, b: 0, total: 0, ogr: 0 };
+                    subjMap[s.key].d += d;
+                    subjMap[s.key].y += y;
+                    subjMap[s.key].b += b;
+                    subjMap[s.key].total += total;
+                    subjMap[s.key].ogr += ogr;
+                    gD += d; gY += y; gB += b; gOgr += ogr;
+                });
+                if (dayHasAny) activeDayCount++;
+            });
+
+            const gTotal = gD + gY + gB;
+            const gAcc = calcAccuracyPercent(gD, gY);
+            let studentLabel = '';
+            if (sName) {
+                try { studentLabel = decodeURIComponent(sName); } catch (_) { studentLabel = sName; }
+            } else if (sid) {
+                studentLabel = `Öğrenci No: ${sid}`;
+            }
+
+            const lines = [
+                '📊 *7 GÜNLÜK SORU ÇÖZÜM ÖZETİ*',
+                ...(studentLabel ? [`👤 *Öğrenci:* ${studentLabel}`] : []),
+                `📅 *Dönem:* ${DateLockGuard.formatDateTR(pStart)} – ${DateLockGuard.formatDateTR(spanEnd)} (${activeDayCount}/7 gün)`,
+                `🎯 *Genel Toplam:* ${gTotal} soru (${gD}D / ${gY}Y / ${gB}B${gAcc !== null ? ' · %' + gAcc + ' başarı' : ''})`
+            ];
+            if (gOgr > 0) lines.push(`🙋 *Öğretmene Sorulacak Soru:* ${gOgr}`);
+
+            const subjEntries = Object.values(subjMap).sort((a, b) => b.total - a.total);
+            if (subjEntries.length > 0) {
+                lines.push('');
+                lines.push('📚 *Ders Dağılımı:*');
+                subjEntries.forEach(st => {
+                    const sAcc = calcAccuracyPercent(st.d, st.y);
+                    const ogrNote = st.ogr > 0 ? ` · 🙋${st.ogr}` : '';
+                    lines.push(`• ${st.icon} ${st.label}: ${st.total} soru (${st.d}D/${st.y}Y/${st.b}B${sAcc !== null ? ' · %' + sAcc : ''}${ogrNote})`);
+                });
+            }
+            return lines.join('\n');
+        }
+
+        async function copyPeriodSummary(pStartOverride) {
+            const text = buildPeriodSummaryText(pStartOverride);
+            try {
+                if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    if (document.body) {
+                        document.body.appendChild(ta);
+                        if (typeof ta.select === 'function') ta.select();
+                        if (typeof document.execCommand === 'function') document.execCommand('copy');
+                        ta.remove();
+                    }
+                }
+                showToast('📋 7 günlük soru özeti panoya kopyalandı!', 'success');
+                return text;
+            } catch (_) {
+                showToast('⚠️ Pano izni alınamadı.', 'warning');
+                return text;
+            }
+        }
+
+        function sharePeriodWhatsApp(pStartOverride) {
+            const text = buildPeriodSummaryText(pStartOverride);
+            const url = `https://api.whatsapp.com/send/?text=${encodeURIComponent(text)}`;
+            if (typeof window.open === 'function') {
+                window.open(url, '_blank');
+            }
+            return url;
+        }
+
+        function printSummary() {
+            if (typeof window.print === 'function') {
+                window.print();
             }
         }
 
@@ -3336,12 +5307,37 @@
             jumpToEditableDay,
             setHistoryPreset,
             handleFieldInput,
+            handleMetaTextInput,
+            handleMetaTypeSelect,
+            handleMetaOgrSoruInput,
+            toggleInlineMetaPanel,
+            openDetailModal,
+            closeDetailModal,
+            handleModalMetaInput,
+            handleModalTypeSelect,
+            handleModalOgrSoruInput,
+            clearModalMeta,
+            applyQuickSource,
+            copyPreviousMeta,
+            getRecentSources,
+            findPreviousMetaForSubject,
             handleNumericKeydown,
             handleNumericPaste,
             saveAllPeriodChanges,
+            retryPendingCloudSync,
             handleLoadTestData,
             handleClearDemoData,
+            buildPeriodSummaryText,
+            copyPeriodSummary,
+            sharePeriodWhatsApp,
+            printSummary,
+            discardSavedDraft,
+            restoreSavedDraft,
+            persistDraftNow,
+            hasAnyDirtyDraft,
             getFieldDisplayValue,
+            getMetaDisplayValue,
+            getCellMetaInfo,
             getCellDYBStats,
             getDayStats,
             getSubjectPeriodStats,
@@ -3353,16 +5349,141 @@
     window.Veli5GunApp = Veli5GunApp;
     window.Veli7GunApp = Veli5GunApp;
 
+    // Kaydedilmemiş taslak varsa geri yükle
+    Veli5GunApp.restoreSavedDraft();
+
     if (['weekly', 'manual', 'photo', 'omr'].includes(initialModeParam)) {
         switchMode(initialModeParam);
     } else {
         Veli5GunApp.renderAll();
     }
 
+    // Çevrimdışı / Çevrimiçi canlı takip + bağlantı dönünce otomatik kuyruk kurtarma
+    function updateNetworkStatusUI() {
+        const offlineEl = document.getElementById('offlineBanner');
+        const browserOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        const fbDisconnected = (window.isFirebaseConnected === false && uid && sid && isFirebaseReady());
+        const showOffline = Boolean(browserOffline || fbDisconnected);
+        if (offlineEl) {
+            offlineEl.style.display = showOffline ? 'flex' : 'none';
+        }
+        if (window.Veli5GunApp && typeof window.Veli5GunApp.renderAll === 'function') {
+            const badge = document.getElementById('w5-conn-badge');
+            if (badge && showOffline && uid && sid) {
+                badge.className = 'w5-conn-badge local';
+                badge.textContent = '📡 Çevrimdışı — Kayıtlar cihazda saklanır, internet gelince gönderilir';
+            }
+        }
+    }
+
+    window.onFirebaseConnectionChange = function(connected) {
+        updateNetworkStatusUI();
+        if (connected && uid && sid && isFirebaseReady()) {
+            Veli5GunApp.retryPendingCloudSync(true);
+            Veli5GunApp.renderAll();
+        }
+    };
+
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('online', () => {
+            updateNetworkStatusUI();
+            if (uid && sid && isFirebaseReady()) {
+                Veli5GunApp.retryPendingCloudSync(true);
+            }
+            Veli5GunApp.renderAll();
+        });
+        window.addEventListener('offline', () => {
+            updateNetworkStatusUI();
+        });
+        window.addEventListener('beforeunload', (e) => {
+            if (window.Veli5GunApp && window.Veli5GunApp.hasAnyDirtyDraft()) {
+                window.Veli5GunApp.persistDraftNow();
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    }
+
+    if (typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && typeof stopCamera === 'function') {
+                stopCamera();
+            }
+            if (document.hidden && window.Veli5GunApp && window.Veli5GunApp.hasAnyDirtyDraft()) {
+                window.Veli5GunApp.persistDraftNow();
+            }
+        });
+    }
+
+    updateNetworkStatusUI();
+
+    // Mobil sanal klavye açıkken Sticky Kaydet Çubuğunu geçici gizle (Visual Viewport API)
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+        const syncKeyboardSaveBar = () => {
+            const bar = document.getElementById('w5-save-bar');
+            if (!bar || !bar.classList) return;
+            const winH = window.innerHeight || 0;
+            const vpH = window.visualViewport.height || winH;
+            const keyboardOpen = winH > 0 && (winH - vpH) > 150 && vpH < winH * 0.82;
+            bar.classList.toggle('keyboard-hidden', keyboardOpen);
+        };
+        window.visualViewport.addEventListener('resize', syncKeyboardSaveBar);
+    }
+
+    // WhatsApp / Instagram / Facebook Uygulama İçi Tarayıcı (IAB) Bilgilendirmesi
+    function detectInAppBrowser(uaOverride) {
+        const ua = typeof uaOverride === 'string'
+            ? uaOverride
+            : ((typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '');
+        return /WhatsApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(ua);
+    }
+    window.detectInAppBrowser = detectInAppBrowser;
+
+    function dismissIabHint() {
+        const el = document.getElementById('iabHintBanner');
+        if (el) el.style.display = 'none';
+        try { localStorage.setItem('veli_form_iab_dismissed', '1'); } catch (_) {}
+    }
+    window.dismissIabHint = dismissIabHint;
+
+    (function initIabHint() {
+        const el = document.getElementById('iabHintBanner');
+        if (!el) return;
+        let dismissed = false;
+        try { dismissed = localStorage.getItem('veli_form_iab_dismissed') === '1'; } catch (_) {}
+        if (!dismissed && detectInAppBrowser()) {
+            el.style.display = 'flex';
+        }
+    })();
+
+    // Gece Yarısı (23:59 -> 00:00) K2 Kilit Durumu Otomatik Yenileme
+    let lastKnownTodayISO = getLocalTodayISO();
+    setInterval(() => {
+        const nowToday = getLocalTodayISO();
+        if (nowToday !== lastKnownTodayISO) {
+            lastKnownTodayISO = nowToday;
+            if (window.Veli5GunApp) {
+                window.Veli5GunApp.renderAll();
+                window.Veli5GunApp.showToast('🕛 Yeni güne geçildi — önceki gün kayıtları K2 kuralı gereği kilitlendi.', 'info');
+            }
+        }
+    }, 60000);
+
+    // Sayfa açılışında daha önceden yerel depoda kalıp buluta iletilememiş kayıtlar varsa otomatik gönder
+    if (uid && sid && isFirebaseReady()) {
+        setTimeout(() => {
+            Veli5GunApp.retryPendingCloudSync(true);
+        }, 400);
+    }
+
     // ═══════════════════════════════════════════════════════
     // MEVCUT MODLAR (Tekli Detaylı Wizard, Fotoğraflı, OMR)
     // ═══════════════════════════════════════════════════════
-    function showSuccessScreen() {
+    let lastSubmittedMode = 'manual';
+
+    function showSuccessScreen(submittedMode) {
+        if (submittedMode) lastSubmittedMode = submittedMode;
+        if (typeof stopCamera === 'function') stopCamera();
         document.querySelector('.mode-tabs').style.opacity = '0.4';
         document.querySelector('.mode-tabs').style.pointerEvents = 'none';
         ['weekly','manual','photo','omr'].forEach(m => {
@@ -3380,7 +5501,11 @@
         if (startDate && endDate) {
             applyDatePeriodLock(startDate, endDate, weekNo);
         } else {
-            document.getElementById('tarih').value = getLocalTodayISO();
+            const todayNow = getLocalTodayISO();
+            const tarihEl = document.getElementById('tarih');
+            const omrTarihEl = document.getElementById('omr-tarih');
+            if (tarihEl) tarihEl.value = todayNow;
+            if (omrTarihEl) omrTarihEl.value = todayNow;
         }
         document.getElementById('ders').value   = '';
         document.getElementById('kaynak').value = '';
@@ -3389,23 +5514,31 @@
         document.getElementById('yanlis').value = '';
         document.getElementById('bos').value    = '';
         document.getElementById('ogrSoru').value = '';
-        document.getElementById('manualFotoPreview').style.display = 'none';
-        manualFotoBase64 = null;
+        clearManualPhoto();
         ['soruTipiGroup', 'fotoSoruTipiGroup', 'omrSoruTipiGroup'].forEach(gid => {
             const g = document.getElementById(gid);
             if (!g) return;
             g.querySelectorAll('.soru-tipi-btn').forEach((b, i) => b.classList.toggle('selected', i === 0));
         });
 
-        document.getElementById('fotoForm').reset();
-        document.getElementById('fotoPreview').style.display = 'none';
-        fotoBase64 = null;
+        const fotoFormEl = document.getElementById('fotoForm');
+        if (fotoFormEl && typeof fotoFormEl.reset === 'function') fotoFormEl.reset();
+        clearDirectPhoto();
+
+        const omrFormEl = document.getElementById('omrForm');
+        if (omrFormEl && typeof omrFormEl.reset === 'function') omrFormEl.reset();
+        const omrTarihEl2 = document.getElementById('omr-tarih');
+        if (omrTarihEl2 && !(startDate && endDate)) omrTarihEl2.value = getLocalTodayISO();
+        const omrResBox = document.getElementById('omrResultBox');
+        if (omrResBox) omrResBox.style.display = 'none';
+
+        if (dersName) applyDersSelection(dersName);
 
         document.querySelector('.mode-tabs').style.opacity = '1';
         document.querySelector('.mode-tabs').style.pointerEvents = '';
 
         document.getElementById('successScreen').style.display = 'none';
-        switchMode('manual');
+        switchMode(lastSubmittedMode || 'weekly');
     }
 
     let currentStep = 1;
@@ -3508,27 +5641,185 @@
         });
         el.addEventListener('input', () => {
             if (el.value !== '' && Number(el.value) < 0) el.value = 0;
+            if (el.value !== '' && Number(el.value) > 999) {
+                el.value = 999;
+                if (window.Veli5GunApp) window.Veli5GunApp.showToast('⚠️ En fazla 999 girilebilir.', 'warning');
+            }
         });
     });
 
+    // ═══════════════════════════════════════════════════════
+    // İSTEMCİ TARAFLI FOTOĞRAF SIKIŞTIRMA (Canvas JPEG 0.72)
+    // ═══════════════════════════════════════════════════════
+    function formatFileSizeTR(bytes) {
+        if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+        if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function readBlobAsDataURL(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Görsel okunamadı.'));
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    async function compressImageFileToBase64(file, options = {}) {
+        const maxDim = options.maxDim || 1280;
+        const quality = options.quality || 0.72;
+        const originalBytes = file && file.size ? file.size : 0;
+
+        let bitmap = null;
+        let imgEl = null;
+        let origW = 0;
+        let origH = 0;
+
+        try {
+            if (typeof createImageBitmap === 'function') {
+                bitmap = await createImageBitmap(file);
+                origW = bitmap.width;
+                origH = bitmap.height;
+            } else {
+                const rawUrl = await readBlobAsDataURL(file);
+                imgEl = await new Promise((resolve, reject) => {
+                    const im = new Image();
+                    im.onload = () => resolve(im);
+                    im.onerror = () => reject(new Error('Fotoğraf yüklenemedi.'));
+                    im.src = rawUrl;
+                });
+                origW = imgEl.naturalWidth || imgEl.width;
+                origH = imgEl.naturalHeight || imgEl.height;
+            }
+
+            let targetW = origW;
+            let targetH = origH;
+            if (origW > maxDim || origH > maxDim) {
+                if (origW >= origH) {
+                    targetW = maxDim;
+                    targetH = Math.max(1, Math.round((origH * maxDim) / origW));
+                } else {
+                    targetH = maxDim;
+                    targetW = Math.max(1, Math.round((origW * maxDim) / origH));
+                }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(bitmap || imgEl, 0, 0, targetW, targetH);
+
+            if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+
+            let dataUrl = '';
+            let compressedBytes = 0;
+
+            if (typeof canvas.toBlob === 'function') {
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+                if (blob) {
+                    compressedBytes = blob.size;
+                    dataUrl = await readBlobAsDataURL(blob);
+                }
+            }
+            if (!dataUrl) {
+                dataUrl = canvas.toDataURL('image/jpeg', quality);
+                compressedBytes = Math.round((dataUrl.length * 3) / 4);
+            }
+
+            // Çok küçük bir dosya sıkıştırma sonrası büyüdüyse orijinali koru (150 KB altı)
+            if (originalBytes > 0 && originalBytes <= 150 * 1024 && compressedBytes > originalBytes) {
+                const origUrl = await readBlobAsDataURL(file);
+                return {
+                    dataUrl: origUrl,
+                    originalBytes,
+                    compressedBytes: originalBytes,
+                    width: origW,
+                    height: origH,
+                    savedPercent: 0
+                };
+            }
+
+            const savedPercent = originalBytes > 0
+                ? Math.max(0, Math.round((1 - (compressedBytes / originalBytes)) * 100))
+                : 0;
+
+            return {
+                dataUrl,
+                originalBytes,
+                compressedBytes,
+                width: targetW,
+                height: targetH,
+                savedPercent
+            };
+        } catch (err) {
+            if (bitmap && typeof bitmap.close === 'function') {
+                try { bitmap.close(); } catch (_) {}
+            }
+            // Canvas desteklenmiyorsa ama dosya 2 MB altındaysa güvenli yedek
+            if (originalBytes > 0 && originalBytes <= 2 * 1024 * 1024) {
+                const fallbackUrl = await readBlobAsDataURL(file);
+                return {
+                    dataUrl: fallbackUrl,
+                    originalBytes,
+                    compressedBytes: originalBytes,
+                    width: 0,
+                    height: 0,
+                    savedPercent: 0
+                };
+            }
+            throw err;
+        }
+    }
+    window.compressImageFileToBase64 = compressImageFileToBase64;
+
     let manualFotoBase64 = null;
 
-    document.getElementById('manualFotoInput').addEventListener('change', (e) => {
+    function clearManualPhoto() {
+        manualFotoBase64 = null;
+        const inp = document.getElementById('manualFotoInput');
+        if (inp) inp.value = '';
+        const prev = document.getElementById('manualFotoPreview');
+        if (prev) { prev.src = ''; prev.style.display = 'none'; }
+        const wrap = document.getElementById('manualFotoPreviewWrap');
+        if (wrap) wrap.style.display = 'none';
+        const meta = document.getElementById('manualFotoMeta');
+        if (meta) meta.textContent = '';
+    }
+    window.clearManualPhoto = clearManualPhoto;
+
+    document.getElementById('manualFotoInput').addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
         if (!file.type.startsWith('image/')) {
-            alert('Yalnızca resim dosyası (JPG, PNG vb.) yükleyebilirsiniz.');
+            if (window.Veli5GunApp) window.Veli5GunApp.showToast('⚠️ Yalnızca resim dosyası (JPG, PNG, WEBP) yükleyebilirsiniz.', 'warning');
             e.target.value = '';
             return;
         }
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            manualFotoBase64 = ev.target.result;
+        const metaEl = document.getElementById('manualFotoMeta');
+        const wrapEl = document.getElementById('manualFotoPreviewWrap');
+        if (wrapEl) wrapEl.style.display = 'block';
+        if (metaEl) metaEl.textContent = '⏳ Fotoğraf optimize ediliyor...';
+        try {
+            const res = await compressImageFileToBase64(file);
+            manualFotoBase64 = res.dataUrl;
             const prev = document.getElementById('manualFotoPreview');
-            prev.src = manualFotoBase64;
-            prev.style.display = 'block';
-        };
-        reader.readAsDataURL(file);
+            if (prev) {
+                prev.src = manualFotoBase64;
+                prev.style.display = 'block';
+            }
+            if (metaEl) {
+                metaEl.textContent = res.savedPercent > 0
+                    ? `📦 ${formatFileSizeTR(res.originalBytes)} → ${formatFileSizeTR(res.compressedBytes)} (%${res.savedPercent} küçültüldü)`
+                    : `📦 ${formatFileSizeTR(res.compressedBytes)}`;
+            }
+        } catch (err) {
+            clearManualPhoto();
+            if (window.Veli5GunApp) window.Veli5GunApp.showToast('❌ Fotoğraf işlenemedi: ' + (err.message || err), 'error');
+        }
     });
 
     async function submitManualForm() {
@@ -3560,7 +5851,7 @@
             if (manualFotoBase64) payload.fotoBase64 = manualFotoBase64;
 
             await sendToFirebase(payload);
-            showSuccessScreen();
+            showSuccessScreen('manual');
         } catch (err) {
             showStatus('Hata: ' + err.message, true);
         } finally {
@@ -3570,22 +5861,48 @@
 
     let fotoBase64 = null;
 
-    document.getElementById('fotoInput').addEventListener('change', (e) => {
+    function clearDirectPhoto() {
+        fotoBase64 = null;
+        const inp = document.getElementById('fotoInput');
+        if (inp) inp.value = '';
+        const prev = document.getElementById('fotoPreview');
+        if (prev) { prev.src = ''; prev.style.display = 'none'; }
+        const wrap = document.getElementById('fotoPreviewWrap');
+        if (wrap) wrap.style.display = 'none';
+        const meta = document.getElementById('fotoMeta');
+        if (meta) meta.textContent = '';
+    }
+    window.clearDirectPhoto = clearDirectPhoto;
+
+    document.getElementById('fotoInput').addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
         if (!file.type.startsWith('image/')) {
-            alert('Yalnızca resim dosyası yükleyebilirsiniz.');
+            if (window.Veli5GunApp) window.Veli5GunApp.showToast('⚠️ Yalnızca resim dosyası (JPG, PNG, WEBP) yükleyebilirsiniz.', 'warning');
             e.target.value = '';
             return;
         }
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            fotoBase64 = ev.target.result;
+        const metaEl = document.getElementById('fotoMeta');
+        const wrapEl = document.getElementById('fotoPreviewWrap');
+        if (wrapEl) wrapEl.style.display = 'block';
+        if (metaEl) metaEl.textContent = '⏳ Fotoğraf optimize ediliyor...';
+        try {
+            const res = await compressImageFileToBase64(file);
+            fotoBase64 = res.dataUrl;
             const preview = document.getElementById('fotoPreview');
-            preview.src = fotoBase64;
-            preview.style.display = 'block';
-        };
-        reader.readAsDataURL(file);
+            if (preview) {
+                preview.src = fotoBase64;
+                preview.style.display = 'block';
+            }
+            if (metaEl) {
+                metaEl.textContent = res.savedPercent > 0
+                    ? `📦 ${formatFileSizeTR(res.originalBytes)} → ${formatFileSizeTR(res.compressedBytes)} (%${res.savedPercent} küçültüldü)`
+                    : `📦 ${formatFileSizeTR(res.compressedBytes)}`;
+            }
+        } catch (err) {
+            clearDirectPhoto();
+            if (window.Veli5GunApp) window.Veli5GunApp.showToast('❌ Fotoğraf işlenemedi: ' + (err.message || err), 'error');
+        }
     });
 
     document.getElementById('fotoForm').addEventListener('submit', async (e) => {
@@ -3618,7 +5935,7 @@
                 aciklama : document.getElementById('foto-aciklama').value || '',
                 fotoBase64: fotoBase64,
             });
-            showSuccessScreen();
+            showSuccessScreen('photo');
         } catch (err) {
             showStatus('Hata: ' + err.message, true);
         } finally {
@@ -3626,31 +5943,294 @@
         }
     });
 
+    // ═══════════════════════════════════════════════════════
+    // GELİŞMİŞ QR / BARKOD TARAYICI (BarcodeDetector + jsQR + Fotoğraf Yedeği)
+    // ═══════════════════════════════════════════════════════
     let videoStream = null;
     let omrScanLoop = null;
+    let omrFacingMode = 'environment';
 
-    const videoEl   = document.getElementById('cameraVideo');
-    const canvasEl  = document.getElementById('cameraCanvas');
-    const cameraDiv = document.getElementById('cameraWrapper');
-    const resultBox = document.getElementById('omrResultBox');
+    const videoEl      = document.getElementById('cameraVideo');
+    const canvasEl     = document.getElementById('cameraCanvas');
+    const cameraDiv    = document.getElementById('cameraWrapper');
+    const resultBox    = document.getElementById('omrResultBox');
+    const omrFeedback  = document.getElementById('omrScanFeedback');
+    const omrTapEl     = document.getElementById('omrTapToPlay');
+    const switchCamBtn = document.getElementById('switchCameraBtn');
+    const omrQrFileEl  = document.getElementById('omrQrFileInput');
 
-    document.getElementById('startCameraBtn').addEventListener('click', async () => {
+    function setOmrFeedback(html, isError = false) {
+        if (!omrFeedback) return;
+        omrFeedback.innerHTML = html;
+        omrFeedback.style.display = html ? 'block' : 'none';
+        omrFeedback.style.color = isError ? 'var(--error)' : 'var(--text-main)';
+    }
+
+    function playScanSuccessFeedback() {
         try {
-            videoStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'environment' }
-            });
-            videoEl.srcObject = videoStream;
-            cameraDiv.style.display = 'block';
-            document.getElementById('startCameraBtn').style.display = 'none';
-            document.getElementById('stopCameraBtn').style.display  = 'block';
-            resultBox.style.display = 'none';
-            startOMRScan();
-        } catch (err) {
-            showStatus('Kamera açılamadı: ' + err.message, true);
-        }
-    });
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(80);
+            }
+        } catch (_) {}
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.15);
+        } catch (_) {}
+    }
 
-    document.getElementById('stopCameraBtn').addEventListener('click', stopCamera);
+    // QR/Barkod ham metnini ayrıştırır (URL, JSON, ST-101-W05-MAT)
+    function parseOmrQrPayload(rawText) {
+        const raw = String(rawText || '').trim();
+        if (!raw) return { kind: 'empty', raw: '' };
+
+        if (raw.startsWith('http://') || raw.startsWith('https://')) {
+            try {
+                const urlObj = new URL(raw);
+                const qUid   = urlObj.searchParams.get('uid') || urlObj.searchParams.get('u') || '';
+                const qSid   = urlObj.searchParams.get('sid') || urlObj.searchParams.get('s') || '';
+                const qSname = urlObj.searchParams.get('sname') || urlObj.searchParams.get('sn') || '';
+                const qStart = urlObj.searchParams.get('start') || urlObj.searchParams.get('st') || '';
+                const qEnd   = urlObj.searchParams.get('end') || urlObj.searchParams.get('ed') || '';
+                const qWeek  = urlObj.searchParams.get('week') || urlObj.searchParams.get('w') || '';
+                const qDers  = urlObj.searchParams.get('ders') || urlObj.searchParams.get('d') || '';
+                const differsUid = Boolean(qUid && uid && String(qUid) !== String(uid));
+                const differsSid = Boolean(qSid && sid && String(qSid) !== String(sid));
+                const missingCurrentContext = Boolean((qUid || qSid) && (!uid || !sid));
+                return {
+                    kind: 'url',
+                    raw,
+                    qUid,
+                    qSid,
+                    qSname,
+                    qStart,
+                    qEnd,
+                    qWeek,
+                    qDers,
+                    requiresSwitch: Boolean(differsUid || differsSid || missingCurrentContext)
+                };
+            } catch (_) {}
+        }
+
+        if (raw.startsWith('ST-')) {
+            const parts = raw.split('-');
+            const codeMap = {
+                MAT: 'Matematik', TUR: 'Türkçe', 'TÜR': 'Türkçe',
+                FEN: 'Fen Bilimleri', SOS: 'Sosyal Bilgiler',
+                ING: 'İngilizce', 'İNG': 'İngilizce',
+                DIN: 'Din Kültürü', 'DİN': 'Din Kültürü',
+                INK: 'T.C. İnkılap Tarihi', 'İNK': 'T.C. İnkılap Tarihi'
+            };
+            const qSid = parts[1] || '';
+            const rawWeekDigits = parts[2] ? parts[2].replace(/\D/g, '') : '';
+            const qWeek = rawWeekDigits ? String(parseInt(rawWeekDigits, 10)) : '';
+            const dCode = parts[3] ? parts[3].toUpperCase() : '';
+            const qDers = codeMap[dCode] || '';
+            return {
+                kind: 'short_code',
+                raw,
+                qSid,
+                qWeek,
+                qDers,
+                differsSid: Boolean(qSid && sid && String(qSid) !== String(sid))
+            };
+        }
+
+        if (raw.startsWith('{')) {
+            try {
+                const parsed = JSON.parse(raw);
+                return { kind: 'json', raw, data: parsed };
+            } catch (_) {}
+        }
+
+        return { kind: 'raw', raw };
+    }
+    window.parseOmrQrPayload = parseOmrQrPayload;
+
+    function handleOmrDecodedText(rawText) {
+        const parsedRes = parseOmrQrPayload(rawText);
+        if (parsedRes.kind === 'empty') return;
+
+        playScanSuccessFeedback();
+        stopCamera();
+        setOmrFeedback('');
+
+        if (parsedRes.kind === 'url') {
+            const { qUid, qSid, qSname, qStart, qEnd, qWeek, qDers, requiresSwitch, raw } = parsedRes;
+            let safeDecodedName = qSname;
+            try { if (qSname) safeDecodedName = decodeURIComponent(qSname); } catch (_) {}
+            const safeQName = escapeHtmlSafe(safeDecodedName || (qSid ? 'No: ' + qSid : 'Öğrenci'));
+            const safeQDers = qDers ? escapeHtmlSafe(resolveCanonicalLessonName(qDers)) : '';
+
+            if (requiresSwitch) {
+                const safeHref = escapeHtmlSafe(raw);
+                resultBox.style.display = 'block';
+                resultBox.innerHTML = `⚠️ <strong>Farklı Öğrenci / Bağlantı QR Kodu Algılandı</strong><br>
+                    Taranan: <strong>${safeQName}</strong>${qSid ? ' (No: ' + escapeHtmlSafe(qSid) + ')' : ''}${safeQDers ? ' &middot; ' + safeQDers : ''}<br>
+                    <em>Verilerin yanlış öğrenciye gitmemesi için mevcut oturum değiştirilmedi. Bu öğrencinin formuna geçmek için aşağıdaki butona dokunun:</em>
+                    <div style="margin-top:0.65rem;">
+                        <a href="${safeHref}" style="display:inline-flex; align-items:center; gap:6px; padding:0.55rem 0.95rem; background:var(--primary); color:#fff; border-radius:8px; text-decoration:none; font-weight:700; font-size:0.84rem;">🔀 ${safeQName} Formuna Geç</a>
+                    </div>`;
+                return;
+            }
+
+            if (qStart && qEnd) applyDatePeriodLock(qStart, qEnd, qWeek);
+            if (qDers) applyDersSelection(qDers);
+            resultBox.style.display = 'block';
+            resultBox.innerHTML = `✅ <strong>Dönem ve Ders Bilgisi Tanındı!</strong><br>
+                Öğrenci: <strong>${safeQName}</strong> &middot; Hafta: <strong>${escapeHtmlSafe(qWeek || '1')}. Hafta</strong>${safeQDers ? ' &middot; Ders: <strong>' + safeQDers + '</strong>' : ''}<br>
+                <em>Dönem: ${escapeHtmlSafe(qStart || '-')} – ${escapeHtmlSafe(qEnd || '-')}</em>`;
+            return;
+        }
+
+        if (parsedRes.kind === 'short_code') {
+            const { qSid, qWeek, qDers, differsSid } = parsedRes;
+            if (qDers && !differsSid) applyDersSelection(qDers);
+            resultBox.style.display = 'block';
+            if (differsSid) {
+                resultBox.innerHTML = `⚠️ <strong>Farklı Öğrenci Barkodu Okundu (No: ${escapeHtmlSafe(qSid)})</strong><br>
+                    <em>Şu an No: ${escapeHtmlSafe(sid)} oturumundasınız. Lütfen bu öğrenciye ait doğru linki kullanınız.</em>`;
+            } else {
+                resultBox.innerHTML = `✅ <strong>Optik Kağıt Barkodu Tanındı!</strong><br>
+                    Öğrenci No: <strong>${escapeHtmlSafe(qSid || sid || '-')}</strong>${qWeek ? ' &middot; <strong>' + escapeHtmlSafe(qWeek) + '. Hafta</strong>' : ''}${qDers ? ' &middot; Ders: <strong>' + escapeHtmlSafe(qDers) + '</strong>' : ''}`;
+            }
+            return;
+        }
+
+        if (parsedRes.kind === 'json') {
+            const parsed = parsedRes.data;
+            fillOMRForm(parsed);
+            resultBox.style.display = 'block';
+            resultBox.innerHTML = `✅ <strong>QR Kodu Başarıyla Okundu!</strong><br>
+                Ders: ${escapeHtmlSafe(parsed.ders || '?')} | Doğru: ${escapeHtmlSafe(parsed.dogru ?? '?')} |
+                Yanlış: ${escapeHtmlSafe(parsed.yanlis ?? '?')} | Boş: ${escapeHtmlSafe(parsed.bos ?? '?')}<br>
+                <em>Lütfen verileri kontrol edin ve onaylayın.</em>`;
+            return;
+        }
+
+        resultBox.style.display = 'block';
+        resultBox.innerHTML = `📄 <strong>QR Okundu (ham veri):</strong> ${escapeHtmlSafe(parsedRes.raw)}<br>
+            <em>Verileri manuel olarak tamamlayınız.</em>`;
+    }
+
+    async function startCamera(preferredFacing) {
+        stopCamera();
+        if (preferredFacing) omrFacingMode = preferredFacing;
+
+        if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            setOmrFeedback('⚠️ Bu tarayıcı doğrudan kamera erişimini desteklemiyor. Lütfen <strong>"🖼️ Fotoğraftan / Galeriden QR Tara"</strong> butonunu kullanın.', true);
+            return;
+        }
+
+        setOmrFeedback('📷 Kamera başlatılıyor...');
+        if (resultBox) resultBox.style.display = 'none';
+        if (omrTapEl) omrTapEl.style.display = 'none';
+
+        if (videoEl) {
+            videoEl.playsInline = true;
+            videoEl.muted = true;
+            if (typeof videoEl.setAttribute === 'function') {
+                videoEl.setAttribute('playsinline', '');
+                videoEl.setAttribute('webkit-playsinline', '');
+                videoEl.setAttribute('muted', '');
+            }
+        }
+
+        const constraintsList = [
+            { video: { facingMode: { ideal: omrFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+            { video: { facingMode: { ideal: omrFacingMode } }, audio: false },
+            { video: { facingMode: omrFacingMode }, audio: false },
+            { video: true, audio: false }
+        ];
+
+        let stream = null;
+        let lastErr = null;
+        for (const c of constraintsList) {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia(c);
+                if (stream) break;
+            } catch (err) {
+                lastErr = err;
+            }
+        }
+
+        if (!stream) {
+            let msg = 'Kamera açılamadı';
+            if (lastErr) {
+                if (lastErr.name === 'NotAllowedError' || lastErr.name === 'PermissionDeniedError') {
+                    msg = '🔒 Kamera izni reddedildi. Adres çubuğundan izin verebilir veya aşağıdaki <strong>"🖼️ Fotoğraftan / Galeriden QR Tara"</strong> butonunu kullanabilirsiniz.';
+                } else if (lastErr.name === 'NotFoundError' || lastErr.name === 'DevicesNotFoundError') {
+                    msg = 'Cihazda kullanılabilir kamera bulunamadı. Fotoğraftan QR taramayı kullanabilirsiniz.';
+                } else {
+                    msg = 'Kamera açılamadı: ' + escapeHtmlSafe(lastErr.message || lastErr.name);
+                }
+            }
+            setOmrFeedback('⚠️ ' + msg, true);
+            return;
+        }
+
+        videoStream = stream;
+        videoEl.srcObject = stream;
+        cameraDiv.style.display = 'block';
+        document.getElementById('startCameraBtn').style.display = 'none';
+        document.getElementById('stopCameraBtn').style.display  = 'flex';
+        if (switchCamBtn) switchCamBtn.style.display = 'flex';
+
+        let loopStarted = false;
+        const beginPlayAndScan = () => {
+            if (loopStarted || !videoStream) return;
+            const p = typeof videoEl.play === 'function' ? videoEl.play() : null;
+            if (p && typeof p.then === 'function') {
+                p.then(() => {
+                    loopStarted = true;
+                    if (omrTapEl) omrTapEl.style.display = 'none';
+                    startOMRScan();
+                }).catch(() => {
+                    if (omrTapEl) omrTapEl.style.display = 'flex';
+                    setOmrFeedback('👆 Kamerayı başlatmak için video alanına dokunun.');
+                });
+            } else {
+                loopStarted = true;
+                startOMRScan();
+            }
+        };
+
+        videoEl.onloadedmetadata = beginPlayAndScan;
+        setTimeout(() => { if (!loopStarted && videoStream) beginPlayAndScan(); }, 500);
+    }
+
+    if (document.getElementById('startCameraBtn')) {
+        document.getElementById('startCameraBtn').addEventListener('click', () => startCamera(omrFacingMode));
+    }
+    if (document.getElementById('stopCameraBtn')) {
+        document.getElementById('stopCameraBtn').addEventListener('click', stopCamera);
+    }
+    if (switchCamBtn) {
+        switchCamBtn.addEventListener('click', () => {
+            const nextMode = omrFacingMode === 'environment' ? 'user' : 'environment';
+            startCamera(nextMode);
+        });
+    }
+    if (omrTapEl) {
+        omrTapEl.addEventListener('click', () => {
+            if (videoEl && typeof videoEl.play === 'function') {
+                videoEl.play().then(() => {
+                    omrTapEl.style.display = 'none';
+                    startOMRScan();
+                }).catch(() => {});
+            }
+        });
+    }
 
     function stopCamera() {
         if (videoStream) {
@@ -3661,74 +6241,165 @@
             clearInterval(omrScanLoop);
             omrScanLoop = null;
         }
-        cameraDiv.style.display = 'none';
-        document.getElementById('startCameraBtn').style.display = 'block';
-        document.getElementById('stopCameraBtn').style.display  = 'none';
+        if (videoEl) videoEl.srcObject = null;
+        if (cameraDiv) cameraDiv.style.display = 'none';
+        if (omrTapEl) omrTapEl.style.display = 'none';
+        const startBtn = document.getElementById('startCameraBtn');
+        const stopBtn = document.getElementById('stopCameraBtn');
+        if (startBtn) startBtn.style.display = 'flex';
+        if (stopBtn) stopBtn.style.display = 'none';
+        if (switchCamBtn) switchCamBtn.style.display = 'none';
     }
 
     function startOMRScan() {
-        const ctx = canvasEl.getContext('2d');
-        omrScanLoop = setInterval(() => {
-            if (videoEl.readyState !== videoEl.HAVE_ENOUGH_DATA) return;
-            canvasEl.width  = videoEl.videoWidth;
-            canvasEl.height = videoEl.videoHeight;
-            ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+        if (omrScanLoop) {
+            clearInterval(omrScanLoop);
+            omrScanLoop = null;
+        }
+        const ctx = canvasEl.getContext('2d', { willReadFrequently: true });
+        const camLabel = omrFacingMode === 'environment' ? 'Arka Kamera' : 'Ön Kamera';
+        setOmrFeedback(`🎯 Kağıdın sağ üstündeki QR kodu çerçeveye getirin... <span style="color:var(--text-muted);">(${camLabel})</span>`);
 
-            const imageData = ctx.getImageData(0, 0, canvasEl.width, canvasEl.height);
-            if (typeof jsQR === 'undefined') return;
-            const code = jsQR(imageData.data, imageData.width, imageData.height, {
-                inversionAttempts: 'dontInvert'
-            });
+        let detector = null;
+        if (typeof window.BarcodeDetector === 'function') {
+            try {
+                detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'upc_a'] });
+            } catch (_) { detector = null; }
+        }
 
-            if (code && code.data) {
-                if (code.data.startsWith('http://') || code.data.startsWith('https://')) {
+        let busy = false;
+        omrScanLoop = setInterval(async () => {
+            if (busy || !videoEl || videoEl.readyState < 2 || videoEl.paused || !videoEl.videoWidth) return;
+            busy = true;
+            try {
+                if (detector) {
                     try {
-                        const urlObj = new URL(code.data);
-                        const qSid   = urlObj.searchParams.get('sid') || urlObj.searchParams.get('s');
-                        const qSname = urlObj.searchParams.get('sname') || urlObj.searchParams.get('sn');
-                        const qStart = urlObj.searchParams.get('start') || urlObj.searchParams.get('st');
-                        const qEnd   = urlObj.searchParams.get('end') || urlObj.searchParams.get('ed');
-                        const qWeek  = urlObj.searchParams.get('week') || urlObj.searchParams.get('w');
-                        const qDers  = urlObj.searchParams.get('ders') || urlObj.searchParams.get('d');
-
-                        if (qStart && qEnd) {
-                            applyDatePeriodLock(qStart, qEnd, qWeek);
+                        const codes = await detector.detect(videoEl);
+                        if (codes && codes.length > 0 && codes[0].rawValue) {
+                            handleOmrDecodedText(codes[0].rawValue);
+                            return;
                         }
-                        if (qDers) {
-                            applyDersSelection(qDers);
-                        }
-                        if (qSname) {
-                            document.getElementById('studentNameDisplay').textContent =
-                                `${decodeURIComponent(qSname)} için veri girişi yapıyorsunuz.`;
-                        }
-                        stopCamera();
-                        resultBox.style.display = 'block';
-                        const safeQName = escapeHtmlSafe(qSname ? decodeURIComponent(qSname) : ('No: ' + qSid));
-                        const safeQDers = qDers ? escapeHtmlSafe(resolveCanonicalLessonName(qDers)) : '';
-                        resultBox.innerHTML = `✅ <strong>Öğrenci, Hafta ve Ders Tanındı!</strong><br>
-                            Öğrenci: <strong>${safeQName}</strong> &middot; Hafta: <strong>${escapeHtmlSafe(qWeek || '1')}. Hafta</strong>${safeQDers ? ' &middot; Ders: <strong>' + safeQDers + '</strong>' : ''}<br>
-                            <em>Dönem: ${escapeHtmlSafe(qStart || '-')} – ${escapeHtmlSafe(qEnd || '-')} (Tarih Kilitlendi).</em>`;
-                        return;
-                    } catch(_) {}
+                    } catch (_) {}
                 }
-
-                try {
-                    const parsed = JSON.parse(code.data);
-                    fillOMRForm(parsed);
-                    stopCamera();
-                    resultBox.style.display = 'block';
-                    resultBox.innerHTML = `✅ <strong>QR Kodu Başarıyla Okundu!</strong><br>
-                        Ders: ${escapeHtmlSafe(parsed.ders || '?')} | Doğru: ${escapeHtmlSafe(parsed.dogru ?? '?')} |
-                        Yanlış: ${escapeHtmlSafe(parsed.yanlis ?? '?')} | Boş: ${escapeHtmlSafe(parsed.bos ?? '?')}<br>
-                        <em>Lütfen verileri kontrol edin ve onaylayın.</em>`;
-                } catch (_) {
-                    resultBox.style.display = 'block';
-                    resultBox.innerHTML = `📄 <strong>QR Okundu (ham veri):</strong> ${escapeHtmlSafe(code.data)}<br>
-                        <em>Verileri manuel olarak tamamlayınız.</em>`;
-                    stopCamera();
+                if (typeof jsQR !== 'undefined') {
+                    canvasEl.width  = videoEl.videoWidth;
+                    canvasEl.height = videoEl.videoHeight;
+                    ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+                    const imageData = ctx.getImageData(0, 0, canvasEl.width, canvasEl.height);
+                    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                        inversionAttempts: 'attemptBoth'
+                    });
+                    if (code && code.data) {
+                        handleOmrDecodedText(code.data);
+                    }
                 }
+            } finally {
+                busy = false;
             }
-        }, 300);
+        }, 220);
+    }
+
+    // Çok Kademeli Fotoğraftan / Galeriden QR Çözücü (ui-soru-takip.js algoritması)
+    async function decodeQRFromImageElement(img) {
+        if (typeof window.BarcodeDetector === 'function') {
+            try {
+                const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'upc_a'] });
+                const codes = await detector.detect(img);
+                if (codes && codes.length > 0 && codes[0].rawValue) return codes[0].rawValue;
+            } catch (_) {}
+        }
+        if (typeof jsQR === 'undefined') return null;
+
+        const nw = img.naturalWidth || img.width;
+        const nh = img.naturalHeight || img.height;
+        if (!nw || !nh) return null;
+
+        const c = document.createElement('canvas');
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+
+        const testRegion = (targetW, targetH, sx = 0, sy = 0, sw = nw, sh = nh) => {
+            c.width = targetW;
+            c.height = targetH;
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+            const idata = ctx.getImageData(0, 0, targetW, targetH);
+            let res = jsQR(idata.data, targetW, targetH, { inversionAttempts: 'attemptBoth' });
+            if (res && res.data) return res.data;
+
+            // Gölgeli / düşük kontrastlı kağıt fotoğrafları için luminance binarizasyon
+            const d = idata.data;
+            let minL = 255, maxL = 0;
+            for (let i = 0; i < d.length; i += 4) {
+                const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                if (lum < minL) minL = lum;
+                if (lum > maxL) maxL = lum;
+            }
+            if (maxL - minL > 25) {
+                const thresh = minL + (maxL - minL) * 0.52;
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    const v = lum < thresh ? 0 : 255;
+                    d[i] = v; d[i + 1] = v; d[i + 2] = v;
+                }
+                res = jsQR(d, targetW, targetH, { inversionAttempts: 'attemptBoth' });
+                if (res && res.data) return res.data;
+            }
+            return null;
+        };
+
+        const w1 = Math.min(nw, 1400);
+        let found = testRegion(w1, Math.max(1, Math.round(nh * (w1 / nw))));
+        if (found) return found;
+
+        const w2 = Math.min(nw, 800);
+        found = testRegion(w2, Math.max(1, Math.round(nh * (w2 / nw))));
+        if (found) return found;
+
+        // A4 sağ üst köşe odak kırpmaları (%45x%35 ve %60x%45)
+        const cw1 = Math.round(nw * 0.45), ch1 = Math.round(nh * 0.35);
+        found = testRegion(cw1, ch1, Math.round(nw - cw1), 0, cw1, ch1);
+        if (found) return found;
+
+        const cw2 = Math.round(nw * 0.60), ch2 = Math.round(nh * 0.45);
+        found = testRegion(cw2, ch2, Math.round(nw - cw2), 0, cw2, ch2);
+        if (found) return found;
+
+        if (nw <= 2600 && nh <= 2600) {
+            found = testRegion(nw, nh);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    if (omrQrFileEl) {
+        omrQrFileEl.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                setOmrFeedback('⚠️ Lütfen geçerli bir resim dosyası seçiniz (JPG, PNG, WEBP).', true);
+                e.target.value = '';
+                return;
+            }
+            setOmrFeedback('⏳ Fotoğraftaki karekod taranıyor...');
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = async () => {
+                    const decoded = await decodeQRFromImageElement(img);
+                    e.target.value = '';
+                    if (decoded) {
+                        handleOmrDecodedText(decoded);
+                    } else {
+                        setOmrFeedback('❌ Görselde karekod bulunamadı. Kağıdın sağ üst köşesini net ve aydınlık çekip tekrar deneyiniz.', true);
+                    }
+                };
+                img.onerror = () => {
+                    e.target.value = '';
+                    setOmrFeedback('❌ Fotoğraf okunamadı.', true);
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
     }
 
     function fillOMRForm(data) {
@@ -3777,7 +6448,7 @@
                 bos      : parseInt(document.getElementById('omr-bos').value, 10)      || 0,
                 ogrSoru  : parseInt(document.getElementById('omr-ogrSoru').value, 10)  || 0,
             });
-            showSuccessScreen();
+            showSuccessScreen('omr');
             document.getElementById('omr-tarih').value = getLocalTodayISO();
             resultBox.style.display = 'none';
         } catch (err) {

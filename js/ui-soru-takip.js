@@ -72,6 +72,69 @@ document.addEventListener('DOMContentLoaded', () => {
             window.SoruTakipUI = this;
         },
 
+        getEffectiveTeacherUid() {
+            return window.activeWorkspaceUid || (window.currentUser && window.currentUser.uid) || '';
+        },
+
+        // Aynı gunTarihi için revizyon (7g_YYYY-MM-DD_rev_*) düğümleri oluşmuşsa yalnızca en güncel kaydı seçer
+        dedupeHaftalik7Data(rawData) {
+            if (!rawData || typeof rawData !== 'object') {
+                return { cleanMap: rawData, revisionGroups: [] };
+            }
+            const cleanMap = {};
+            const byDay = new Map();
+
+            Object.entries(rawData).forEach(([key, entry]) => {
+                if (!entry || typeof entry !== 'object') return;
+                if (entry.mod === 'haftalik7') {
+                    const dayKey = String(entry.gunTarihi || entry.tarih || key).slice(0, 10);
+                    if (!byDay.has(dayKey)) byDay.set(dayKey, []);
+                    byDay.get(dayKey).push({ key, entry });
+                } else {
+                    cleanMap[key] = entry;
+                }
+            });
+
+            const revisionGroups = [];
+            byDay.forEach((group, dayKey) => {
+                if (group.length === 1) {
+                    cleanMap[group[0].key] = group[0].entry;
+                    revisionGroups.push({
+                        dayKey,
+                        canonicalKey: `7g_${dayKey}`,
+                        winner: group[0],
+                        losers: [],
+                        all: group
+                    });
+                    return;
+                }
+
+                const scoreOf = item => {
+                    const e = item.entry || {};
+                    const revTs = Number(e.revisionTs) || 0;
+                    if (revTs > 0) return revTs;
+                    const isoTs = e.sonGuncelleme ? Date.parse(e.sonGuncelleme) : 0;
+                    if (!isNaN(isoTs) && isoTs > 0) return isoTs;
+                    return Number(e.timestamp) || 0;
+                };
+
+                const sorted = group.slice().sort((a, b) => scoreOf(b) - scoreOf(a));
+                const winner = sorted[0];
+                const losers = sorted.slice(1);
+                const canonicalKey = `7g_${dayKey}`;
+                cleanMap[canonicalKey] = winner.entry;
+                revisionGroups.push({
+                    dayKey,
+                    canonicalKey,
+                    winner,
+                    losers,
+                    all: group
+                });
+            });
+
+            return { cleanMap, revisionGroups };
+        },
+
         getHaftalikSubjectLabel(key) {
             const map = {
                 matematik: 'Matematik',
@@ -86,14 +149,16 @@ document.addEventListener('DOMContentLoaded', () => {
             return map[k] || (k ? k.charAt(0).toLocaleUpperCase('tr-TR') + k.slice(1) : 'Diğer');
         },
 
-        // haftalik7 ({ d, y, b }) ve eski haftalik5 (sayı) kayıtlarını ortak yapıya çevirir
+        // haftalik7 ({ d, y, b, kaynak, konu, soruTipi }) ve eski haftalik5 (sayı) kayıtlarını ortak yapıya çevirir
         parseHaftalikDersler(entry) {
             const items = [];
             let toplamDogru = 0;
             let toplamYanlis = 0;
             let toplamBos = 0;
             let toplamSoru = 0;
+            let toplamOgrSoru = 0;
             let hasBreakdown = false;
+            const validTypes = ['temel', 'yeni-nesil', 'karisik'];
 
             if (entry && entry.dersler && typeof entry.dersler === 'object') {
                 Object.entries(entry.dersler).forEach(([k, v]) => {
@@ -103,15 +168,46 @@ document.addEventListener('DOMContentLoaded', () => {
                         const y = Math.max(0, parseInt(v.y, 10) || 0);
                         const b = Math.max(0, parseInt(v.b, 10) || 0);
                         const total = d + y + b;
-                        items.push({ key: k, label, d, y, b, total, hasBreakdown: true });
+                        const kaynak = typeof v.kaynak === 'string' ? v.kaynak.trim() : '';
+                        const konu = typeof v.konu === 'string' ? v.konu.trim() : '';
+                        const hasExplicitSoruTipi = validTypes.includes(v.soruTipi);
+                        const soruTipi = hasExplicitSoruTipi ? v.soruTipi : 'temel';
+                        const ogrSoru = Math.max(0, parseInt(v.ogrSoru, 10) || 0);
+                        items.push({
+                            key: k,
+                            label,
+                            d,
+                            y,
+                            b,
+                            total,
+                            kaynak,
+                            konu,
+                            soruTipi,
+                            ogrSoru,
+                            hasExplicitSoruTipi,
+                            hasBreakdown: true
+                        });
                         toplamDogru += d;
                         toplamYanlis += y;
                         toplamBos += b;
                         toplamSoru += total;
+                        toplamOgrSoru += ogrSoru;
                         hasBreakdown = true;
                     } else if (typeof v === 'number' && !isNaN(v)) {
                         const total = Math.max(0, Math.floor(v));
-                        items.push({ key: k, label, d: 0, y: 0, b: 0, total, hasBreakdown: false });
+                        items.push({
+                            key: k,
+                            label,
+                            d: 0,
+                            y: 0,
+                            b: 0,
+                            total,
+                            kaynak: '',
+                            konu: '',
+                            soruTipi: 'temel',
+                            hasExplicitSoruTipi: false,
+                            hasBreakdown: false
+                        });
                         toplamSoru += total;
                     }
                 });
@@ -128,7 +224,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 toplamSoru = entry.toplamSoru;
             }
 
-            return { items, toplamDogru, toplamYanlis, toplamBos, toplamSoru, hasBreakdown };
+            if (toplamOgrSoru === 0 && entry && Number(entry.ogrSoru) > 0) {
+                toplamOgrSoru = Math.max(0, parseInt(entry.ogrSoru, 10) || 0);
+            }
+
+            return { items, toplamDogru, toplamYanlis, toplamBos, toplamSoru, toplamOgrSoru, hasBreakdown };
         },
 
         // 21 Günlük Tek Ders Dönemi Belirleme (1 Sayfa = 21 Gün)
@@ -1024,7 +1124,8 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         // KURAL 1 — WhatsApp Link Üretici
         // ─────────────────────────────────────────────
         generateLink(sid) {
-            if (!window.currentUser?.uid) return;
+            const teacherUid = this.getEffectiveTeacherUid();
+            if (!teacherUid) return;
             
             let baseUrl = "https://mraokul-hub.github.io/ProjeTabanliDersIsleme";
             if (window.location.origin && window.location.origin.startsWith('http')) {
@@ -1038,7 +1139,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             const week    = this.currentWeekNo || 1;
             const ders    = this.dersSelect?.value || '';
 
-            let link = `${baseUrl}/veli-form.html?uid=${window.currentUser.uid}&sid=${sid}&sname=${encodeURIComponent(sname)}`;
+            let link = `${baseUrl}/veli-form.html?uid=${encodeURIComponent(teacherUid)}&sid=${encodeURIComponent(sid)}&sname=${encodeURIComponent(sname)}`;
             if (start && end) {
                 link += `&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&week=${encodeURIComponent(week)}`;
             }
@@ -1056,7 +1157,8 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         // FİREBASE REAL-TIME DİNLEYİCİ
         // ─────────────────────────────────────────────
         loadStudentData(sid) {
-            if (!window.currentUser?.uid) return;
+            const teacherUid = this.getEffectiveTeacherUid();
+            if (!teacherUid) return;
 
             // Önceki dinleyiciyi kapat
             if (this.activeListener) {
@@ -1065,16 +1167,17 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             }
 
             if (this.tableBody) {
-                this.tableBody.innerHTML = '<tr><td colspan="9">Yükleniyor...</td></tr>';
+                this.tableBody.innerHTML = '<tr><td colspan="10">Yükleniyor...</td></tr>';
             }
 
             // Yeni veri yolunu dinle — güvenli ortak havuz (database.rules.json ile korunur)
-            this.activeListener = firebase.database().ref(`soru_takip_forms/${window.currentUser.uid}/${sid}`);
+            this.activeListener = firebase.database().ref(`soru_takip_forms/${teacherUid}/${sid}`);
             this.activeListener.on('value', (snapshot) => {
-                const data = snapshot.val();
-                this.renderTable(data);
-                this.renderCharts(data);   // Kural 3: Grafikleri güncelle
-                this.processUnawardedXP(data, sid); // FAZ 1: Otomatik XP Kazanımı
+                const rawData = snapshot.val();
+                const { cleanMap } = this.dedupeHaftalik7Data(rawData);
+                this.renderTable(cleanMap);
+                this.renderCharts(cleanMap);   // Kural 3: Grafikleri güncelle
+                this.processUnawardedXP(rawData, sid); // FAZ 1: Otomatik XP Kazanımı & Revizyon Konsolidasyonu
             });
         },
 
@@ -1082,29 +1185,60 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         // FAZ 1: Oyunlaştırma ve XP Entegrasyonu
         // ─────────────────────────────────────────────
         async processUnawardedXP(data, sid) {
-            if (!data || !window.studentData || typeof window.saveData !== 'function') return;
+            const teacherUid = this.getEffectiveTeacherUid();
+            if (!data || !teacherUid || !window.studentData || typeof window.saveData !== 'function') return;
             const updates = {};
             let totalDeltaXp = 0;
 
-            Object.entries(data).forEach(([key, entry]) => {
-                if (!entry || entry.mod === 'haftalik5') return;
+            const { revisionGroups } = this.dedupeHaftalik7Data(data);
 
-                // X1 Kararı: 7 günlük D/Y/B kayıtlarında (haftalik7) standart Growth Mindset XP (D*3 + Y*1) delta korumalı uygulanır
-                if (entry.mod === 'haftalik7') {
-                    const parsed = this.parseHaftalikDersler(entry);
-                    const targetXp = (parsed.toplamDogru * 3) + (parsed.toplamYanlis * 1);
-                    const prevAwarded = (entry.awardedXp !== undefined && entry.awardedXp !== null)
-                        ? (parseInt(entry.awardedXp, 10) || 0)
-                        : 0;
-                    const delta = targetXp - prevAwarded;
-
-                    if (delta !== 0 || !entry.xpAdded || entry.awardedXp === undefined) {
-                        totalDeltaXp += delta;
-                        updates[`soru_takip_forms/${window.currentUser.uid}/${sid}/${key}/awardedXp`] = targetXp;
-                        updates[`soru_takip_forms/${window.currentUser.uid}/${sid}/${key}/xpAdded`] = true;
-                    }
-                    return;
+            // 1. 7 Günlük (haftalik7) kayıtları ve varsa revizyon düğümleri için XP delta + kanonik birleştirme
+            revisionGroups.forEach(grp => {
+                const winnerEntry = grp.winner.entry;
+                const parsed = this.parseHaftalikDersler(winnerEntry);
+                let targetXp = 0;
+                if (parsed.items.length > 0 && parsed.hasBreakdown) {
+                    parsed.items.forEach(it => {
+                        let dersXp = (it.d * 3) + (it.y * 1);
+                        if (it.soruTipi === 'yeni-nesil' || it.soruTipi === 'karisik') {
+                            dersXp += Math.floor(dersXp * 0.5);
+                        }
+                        targetXp += dersXp;
+                    });
+                } else {
+                    targetXp = (parsed.toplamDogru * 3) + (parsed.toplamYanlis * 1);
                 }
+
+                const prevGroupAwarded = grp.all.reduce((sum, item) => {
+                    const val = item.entry && item.entry.awardedXp !== undefined && item.entry.awardedXp !== null
+                        ? (parseInt(item.entry.awardedXp, 10) || 0)
+                        : 0;
+                    return sum + val;
+                }, 0);
+                const delta = targetXp - prevGroupAwarded;
+
+                const hasExtraRevisions = grp.all.length > 1 || grp.winner.key !== grp.canonicalKey;
+                if (hasExtraRevisions) {
+                    const consolidated = { ...winnerEntry, awardedXp: targetXp, xpAdded: true };
+                    delete consolidated.replacesId;
+                    delete consolidated.revisionTs;
+                    updates[`soru_takip_forms/${teacherUid}/${sid}/${grp.canonicalKey}`] = consolidated;
+                    grp.all.forEach(item => {
+                        if (item.key !== grp.canonicalKey) {
+                            updates[`soru_takip_forms/${teacherUid}/${sid}/${item.key}`] = null;
+                        }
+                    });
+                    totalDeltaXp += delta;
+                } else if (delta !== 0 || !winnerEntry.xpAdded || winnerEntry.awardedXp === undefined) {
+                    totalDeltaXp += delta;
+                    updates[`soru_takip_forms/${teacherUid}/${sid}/${grp.winner.key}/awardedXp`] = targetXp;
+                    updates[`soru_takip_forms/${teacherUid}/${sid}/${grp.winner.key}/xpAdded`] = true;
+                }
+            });
+
+            // 2. Tekli / Fotoğraflı / OMR kayıtları
+            Object.entries(data).forEach(([key, entry]) => {
+                if (!entry || entry.mod === 'haftalik5' || entry.mod === 'haftalik7') return;
 
                 if (!entry.xpAdded) {
                     const dogru = parseInt(entry.dogru) || 0;
@@ -1125,7 +1259,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                         totalDeltaXp += earned;
                     }
                     // Formun XP'si işlendi olarak işaretle
-                    updates[`soru_takip_forms/${window.currentUser.uid}/${sid}/${key}/xpAdded`] = true;
+                    updates[`soru_takip_forms/${teacherUid}/${sid}/${key}/xpAdded`] = true;
                 }
             });
 
@@ -1161,13 +1295,15 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             this.tableBody.innerHTML = '';
             this.currentData = [];
 
-            if (!data) {
+            const { cleanMap } = this.dedupeHaftalik7Data(data);
+
+            if (!cleanMap || Object.keys(cleanMap).length === 0) {
                 this.tableBody.innerHTML = '<tr><td colspan="10">Henüz veri girişi yapılmamış.</td></tr>';
                 this.destroyCharts();
                 return;
             }
 
-            const entries = Object.entries(data)
+            const entries = Object.entries(cleanMap)
                 .map(([k, v]) => ({ id: k, ...v }))
                 .sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
 
@@ -1211,11 +1347,32 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                         ? Math.round((parsed.toplamDogru / (parsed.toplamDogru + parsed.toplamYanlis)) * 100)
                         : null;
                     safeDers = `📅 7 Günlük (${parsed.items.length} Ders)`;
-                    const dagilim = parsed.items
-                        .map(it => `${it.label}: ${it.d}D/${it.y}Y/${it.b}B`)
+                    const miniTipMap = { 'temel': '🎯 Temel', 'yeni-nesil': '🧠 YN', 'karisik': '🔀 Karışık' };
+                    const dagilimHtml = parsed.items
+                        .map(it => {
+                            const base = `${escFn(it.label)}: ${it.d}D/${it.y}Y/${it.b}B`;
+                            const metaParts = [];
+                            if (it.soruTipi && it.soruTipi !== 'temel') {
+                                metaParts.push(miniTipMap[it.soruTipi] || '');
+                            }
+                            const kk = [it.kaynak, it.konu].filter(Boolean).map(escFn).join(' / ');
+                            if (kk) {
+                                if (it.soruTipi === 'temel' && metaParts.length === 0) metaParts.push('🎯 Temel');
+                                metaParts.push(kk);
+                            }
+                            if (it.ogrSoru > 0) {
+                                metaParts.push(`🙋 ${it.ogrSoru}`);
+                            }
+                            return metaParts.length > 0
+                                ? `${base} <span style="font-size:0.74rem;color:#4f46e5;font-weight:600;">(${metaParts.join(' · ')})</span>`
+                                : base;
+                        })
                         .join(' · ');
-                    safeKonu = escFn(dagilim || '-');
-                    tipStr = `<span title="7 Günlük Toplam Soru & Başarı" style="font-size:0.75rem;background:#e0e7ff;color:#3730a3;padding:2px 7px;border-radius:12px;font-weight:700;white-space:nowrap;">📊 Toplam: ${parsed.toplamSoru}${acc !== null ? ' (%' + acc + ')' : ''}</span>`;
+                    safeKonu = dagilimHtml || '-';
+                    const nonDefaultTypes = [...new Set(parsed.items.map(it => it.soruTipi).filter(t => t && t !== 'temel'))];
+                    const extraTipHtml = nonDefaultTypes.map(t => tipiBadge[t] || '').filter(Boolean).join(' ');
+                    tipStr = `<span title="7 Günlük Toplam Soru & Başarı" style="font-size:0.75rem;background:#e0e7ff;color:#3730a3;padding:2px 7px;border-radius:12px;font-weight:700;white-space:nowrap;">📊 Toplam: ${parsed.toplamSoru}${acc !== null ? ' (%' + acc + ')' : ''}</span>` +
+                        (extraTipHtml ? `<div style="margin-top:3px;display:flex;gap:3px;flex-wrap:wrap;">${extraTipHtml}</div>` : '');
                     dogruCell = parsed.toplamDogru;
                     yanlisCell = parsed.toplamYanlis;
                     bosCell = parsed.toplamBos;
@@ -1237,7 +1394,10 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
 
                 const safeTarih = escFn(entry.tarih || '-');
                 const safeId = (entry.id || '').replace(/['"\\]/g, '');
-                const ogrStr  = entry.ogrSoru > 0 ? `<span style="color:#F97316;font-weight:700;">🙋 ${entry.ogrSoru}</span>` : '-';
+                const ogrCount = isHaftalik7
+                    ? (this.parseHaftalikDersler(entry).toplamOgrSoru || 0)
+                    : (parseInt(entry.ogrSoru, 10) || 0);
+                const ogrStr  = ogrCount > 0 ? `<span style="color:#F97316;font-weight:700;">🙋 ${ogrCount}</span>` : '-';
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
@@ -1293,10 +1453,11 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         },
 
         deleteEntry(entryId) {
-            if (!window.currentUser?.uid || !this.studentSelect.value) return;
+            const teacherUid = this.getEffectiveTeacherUid();
+            if (!teacherUid || !this.studentSelect.value) return;
             if (!confirm('Bu kayıt tamamen silinecek. Öğrenci tablosuna otomatik olarak eklenmiş XP varsa manuel düşmeniz gerekebilir, devam etmek istiyor musunuz?')) return;
             const sid = this.studentSelect.value;
-            firebase.database().ref(`soru_takip_forms/${window.currentUser.uid}/${sid}/${entryId}`).remove()
+            firebase.database().ref(`soru_takip_forms/${teacherUid}/${sid}/${entryId}`).remove()
                 .then(() => {
                     if (typeof window.showStatus === 'function') window.showStatus('Kayıt başarıyla silindi.', false);
                 })
@@ -1312,9 +1473,10 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         // ─────────────────────────────────────────────
         renderCharts(data) {
             this.destroyCharts();
-            if (!data) return;
+            const { cleanMap } = this.dedupeHaftalik7Data(data);
+            if (!cleanMap || Object.keys(cleanMap).length === 0) return;
 
-            const entries = Object.values(data);
+            const entries = Object.values(cleanMap);
 
             // ── A. Radar Grafik: Ders bazlı doğru/yanlış (7 Günlük D/Y/B doğrudan beslenir) ──
             const dersOzet = {};
@@ -1494,11 +1656,19 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                         if (!dersOzet[it.label]) dersOzet[it.label] = {
                             dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                             temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
-                            gun: new Set()
+                            gun: new Set(), konular: new Set()
                         };
                         dersOzet[it.label].dogru  += it.d;
                         dersOzet[it.label].yanlis += it.y;
                         dersOzet[it.label].bos    += it.b;
+                        dersOzet[it.label].ogrSoru += (it.ogrSoru || 0);
+                        if (it.hasExplicitSoruTipi) {
+                            if (it.soruTipi === 'temel') dersOzet[it.label].temel++;
+                            else if (it.soruTipi === 'yeni-nesil') dersOzet[it.label].yeniNesil++;
+                            else if (it.soruTipi === 'karisik') dersOzet[it.label].karisik++;
+                        }
+                        const kk = [it.kaynak, it.konu].filter(Boolean).join(' / ');
+                        if (kk) dersOzet[it.label].konular.add(kk);
                         if (e.tarih) dersOzet[it.label].gun.add(e.tarih);
                     });
                     toplamKayit++;
@@ -1510,7 +1680,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                         if (!dersOzet[label]) dersOzet[label] = {
                             dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                             temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
-                            gun: new Set()
+                            gun: new Set(), konular: new Set()
                         };
                         dersOzet[label].haftalik5Soru += (parseInt(v, 10) || 0);
                         if (e.tarih) dersOzet[label].gun.add(e.tarih);
@@ -1522,7 +1692,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 if (!dersOzet[e.ders]) dersOzet[e.ders] = { 
                     dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                     temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
-                    gun: new Set() 
+                    gun: new Set(), konular: new Set()
                 };
                 dersOzet[e.ders].dogru   += (parseInt(e.dogru)  || 0);
                 dersOzet[e.ders].yanlis  += (parseInt(e.yanlis) || 0);
@@ -1532,6 +1702,9 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 if (e.soruTipi === 'temel') dersOzet[e.ders].temel++;
                 else if (e.soruTipi === 'yeni-nesil') dersOzet[e.ders].yeniNesil++;
                 else if (e.soruTipi === 'karisik') dersOzet[e.ders].karisik++;
+
+                const tekliKk = [e.kaynak, e.konu].filter(Boolean).join(' / ');
+                if (tekliKk) dersOzet[e.ders].konular.add(tekliKk);
 
                 if (e.tarih) dersOzet[e.ders].gun.add(e.tarih);
                 toplamKayit++;
@@ -1550,7 +1723,16 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                     ? Math.round((v.dogru / (v.dogru + v.yanlis)) * 100)
                     : 0;
                 let detay = `- ${ders}: ${v.dogru}D, ${v.yanlis}Y, ${v.bos}B → Başarı: %${basari}`;
-                if (v.temel > 0 || v.yeniNesil > 0) detay += ` | (${v.temel} Temel, ${v.yeniNesil} LGS tarzı test)`;
+                if (v.temel > 0 || v.yeniNesil > 0 || v.karisik > 0) {
+                    const tipParts = [];
+                    if (v.temel > 0) tipParts.push(`${v.temel} Temel`);
+                    if (v.yeniNesil > 0) tipParts.push(`${v.yeniNesil} LGS tarzı test`);
+                    if (v.karisik > 0) tipParts.push(`${v.karisik} Karışık test`);
+                    detay += ` | (${tipParts.join(', ')})`;
+                }
+                if (v.konular && v.konular.size > 0) {
+                    detay += ` | Konu/Kaynak: ${Array.from(v.konular).slice(0, 5).join(', ')}`;
+                }
                 if (v.haftalik5Soru > 0) detay += ` | 📅 Eski Takip: +${v.haftalik5Soru} soru`;
                 if (v.ogrSoru > 0) detay += ` | 🙋 Öğretmene soracağı soru: ${v.ogrSoru}`;
                 return detay;
@@ -1701,11 +1883,19 @@ Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
                         if (!dersOzet[it.label]) dersOzet[it.label] = {
                             dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                             temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
-                            gun: new Set()
+                            gun: new Set(), konular: new Set()
                         };
                         dersOzet[it.label].dogru  += it.d;
                         dersOzet[it.label].yanlis += it.y;
                         dersOzet[it.label].bos    += it.b;
+                        dersOzet[it.label].ogrSoru += (it.ogrSoru || 0);
+                        if (it.hasExplicitSoruTipi) {
+                            if (it.soruTipi === 'temel') dersOzet[it.label].temel++;
+                            else if (it.soruTipi === 'yeni-nesil') dersOzet[it.label].yeniNesil++;
+                            else if (it.soruTipi === 'karisik') dersOzet[it.label].karisik++;
+                        }
+                        const kk = [it.kaynak, it.konu].filter(Boolean).join(' / ');
+                        if (kk) dersOzet[it.label].konular.add(kk);
                         if (e.tarih) dersOzet[it.label].gun.add(e.tarih);
                     });
                     return;
@@ -1716,7 +1906,7 @@ Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
                         if (!dersOzet[label]) dersOzet[label] = {
                             dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                             temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
-                            gun: new Set()
+                            gun: new Set(), konular: new Set()
                         };
                         dersOzet[label].haftalik5Soru += (parseInt(v, 10) || 0);
                         if (e.tarih) dersOzet[label].gun.add(e.tarih);
@@ -1727,7 +1917,7 @@ Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
                 if (!dersOzet[e.ders]) dersOzet[e.ders] = { 
                     dogru: 0, yanlis: 0, bos: 0, haftalik5Soru: 0,
                     temel: 0, yeniNesil: 0, karisik: 0, ogrSoru: 0,
-                    gun: new Set() 
+                    gun: new Set(), konular: new Set()
                 };
                 dersOzet[e.ders].dogru   += (parseInt(e.dogru)  || 0);
                 dersOzet[e.ders].yanlis  += (parseInt(e.yanlis) || 0);
@@ -1738,6 +1928,9 @@ Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
                 else if (e.soruTipi === 'yeni-nesil') dersOzet[e.ders].yeniNesil++;
                 else if (e.soruTipi === 'karisik') dersOzet[e.ders].karisik++;
 
+                const tekliKk = [e.kaynak, e.konu].filter(Boolean).join(' / ');
+                if (tekliKk) dersOzet[e.ders].konular.add(tekliKk);
+
                 if (e.tarih) dersOzet[e.ders].gun.add(e.tarih);
             });
 
@@ -1747,7 +1940,16 @@ Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
                 }
                 const basari = v.dogru + v.yanlis > 0 ? Math.round((v.dogru / (v.dogru + v.yanlis)) * 100) : 0;
                 let msj = `- ${ders}: ${v.dogru}D, ${v.yanlis}Y, ${v.bos}B → Başarı: %${basari}`;
-                if (v.temel > 0 || v.yeniNesil > 0) msj += ` (${v.temel} Temel, ${v.yeniNesil} LGS tarzı test)`;
+                if (v.temel > 0 || v.yeniNesil > 0 || v.karisik > 0) {
+                    const tipParts = [];
+                    if (v.temel > 0) tipParts.push(`${v.temel} Temel`);
+                    if (v.yeniNesil > 0) tipParts.push(`${v.yeniNesil} LGS tarzı test`);
+                    if (v.karisik > 0) tipParts.push(`${v.karisik} Karışık test`);
+                    msj += ` (${tipParts.join(', ')})`;
+                }
+                if (v.konular && v.konular.size > 0) {
+                    msj += ` | Konu/Kaynak: ${Array.from(v.konular).slice(0, 5).join(', ')}`;
+                }
                 if (v.haftalik5Soru > 0) msj += ` | 📅 Eski Takip: +${v.haftalik5Soru} soru`;
                 if (v.ogrSoru > 0) msj += ` | Öğretmene soracağı: ${v.ogrSoru} soru var.`;
                 return msj;
@@ -1828,7 +2030,9 @@ window.openSoruTakipKagitFormu = function() {
     const startVal   = document.getElementById('soru-takip-start-date')?.value || '';
     const endVal     = document.getElementById('soru-takip-end-date')?.value || '';
     const weekVal    = window.SoruTakipUI?.currentWeekNo || 1;
-    const teacherUid = window.currentUser?.uid || '';
+    const teacherUid = window.SoruTakipUI?.getEffectiveTeacherUid
+        ? window.SoruTakipUI.getEffectiveTeacherUid()
+        : (window.activeWorkspaceUid || window.currentUser?.uid || '');
     
     const allStudents = (typeof studentData !== 'undefined' ? studentData : (window.studentData || []));
     
