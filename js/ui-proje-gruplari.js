@@ -847,6 +847,14 @@
     };
 
     // ── A4 Takım Beratı & Görev Dağılım Belgesi ──
+    function _pgGetEffectiveTargetUid() {
+        const activeUid = (window.activeWorkspaceUid && String(window.activeWorkspaceUid).trim()) || '';
+        if (activeUid) return activeUid;
+        const currentUserObj = window.currentUser || ((typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null);
+        const isAdminUser = (currentUserObj && currentUserObj.email && currentUserObj.email.toLowerCase().trim() === 'mremzi@gmail.com') || !!window.isAdminUser;
+        return (!isAdminUser && currentUserObj && currentUserObj.uid) ? String(currentUserObj.uid).trim() : '';
+    }
+
     window.pgPrintCertificate = function (projectId) {
         const g = _pgData().find(x => x && String(x.id) === String(projectId));
         if (!g) return;
@@ -859,7 +867,7 @@
         const milestones = g.milestones || PG_MILESTONES_DEFAULT;
 
         const baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
-        const targetUid = (window.currentUser && window.currentUser.uid) ? window.currentUser.uid : (window.activeWorkspaceUid || "");
+        const targetUid = _pgGetEffectiveTargetUid();
         const formLink = `${baseUrl}/proje_grubu_takip_formu.html?grupAdi=${encodeURIComponent(g.title || g.projeAdi)}&sinif=${encodeURIComponent(g.sinif)}${targetUid ? "&uid=" + encodeURIComponent(targetUid) : ""}`;
         const qrUrl = window.generateLocalQrDataUrl(formLink, 250, '1e293b');
 
@@ -1010,7 +1018,8 @@
 
     function pgCopyFormLink(grupAdi, sinif) {
         let baseURL = window.location.href.split('/').slice(0, -1).join('/') + '/proje_grubu_takip_formu.html';
-        let fullURL = baseURL + '?grupAdi=' + encodeURIComponent(grupAdi) + '&sinif=' + encodeURIComponent(sinif);
+        const targetUid = _pgGetEffectiveTargetUid();
+        let fullURL = baseURL + '?grupAdi=' + encodeURIComponent(grupAdi) + '&sinif=' + encodeURIComponent(sinif) + (targetUid ? '&uid=' + encodeURIComponent(targetUid) : '');
         navigator.clipboard.writeText(fullURL).then(() => {
             alert('Proje Takip Formu linki panoya kopyalandı!\n\nWhatsApp üzerinden gruba gönderebilirsiniz. Link tıklandığında sınıf ve grup adı otomatik doldurulacaktır.');
         }).catch(() => {
@@ -1051,8 +1060,8 @@
             <h3>${safeSinif} Sınıfı Proje Takip Formları</h3>
             <div class="grid">
                 ${members.map(s => {
-                    const targetUid = (window.currentUser && window.currentUser.uid) ? window.currentUser.uid : (window.activeWorkspaceUid || "");
-            const formLink = `${baseUrl}/proje_grubu_takip_formu.html?grupAdi=${encodeURIComponent(grupAdi)}&sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no || '')}&ad=${encodeURIComponent(s.name || s.adSoyad)}${targetUid ? "&uid=" + encodeURIComponent(targetUid) : ""}`;
+                    const targetUid = _pgGetEffectiveTargetUid();
+                    const formLink = `${baseUrl}/proje_grubu_takip_formu.html?grupAdi=${encodeURIComponent(grupAdi)}&sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no || '')}&ad=${encodeURIComponent(s.name || s.adSoyad)}${targetUid ? "&uid=" + encodeURIComponent(targetUid) : ""}`;
                     const qrUrl = window.generateLocalQrDataUrl(formLink, 300, '2563eb');
                     return `
                         <div class="student-card">

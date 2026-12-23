@@ -265,9 +265,9 @@
             const sinifParam = urlParams.get('sinif');
             const noParam = urlParams.get('no');
             const adParam = urlParams.get('ad');
-            if (sinifParam) { document.getElementById('sinif').value = decodeURIComponent(sinifParam); document.getElementById('sinif').readOnly = true; document.getElementById('sinif').style.backgroundColor = "var(--border)"; }
-            if (noParam) { document.getElementById('ogrenciNo').value = decodeURIComponent(noParam); document.getElementById('ogrenciNo').readOnly = true; document.getElementById('ogrenciNo').style.backgroundColor = "var(--border)"; }
-            if (adParam) { document.getElementById('adSoyad').value = decodeURIComponent(adParam); document.getElementById('adSoyad').readOnly = true; document.getElementById('adSoyad').style.backgroundColor = "var(--border)"; }
+            if (sinifParam) { document.getElementById('sinif').value = sinifParam; document.getElementById('sinif').readOnly = true; document.getElementById('sinif').style.backgroundColor = "var(--border)"; }
+            if (noParam) { document.getElementById('ogrenciNo').value = noParam; document.getElementById('ogrenciNo').readOnly = true; document.getElementById('ogrenciNo').style.backgroundColor = "var(--border)"; }
+            if (adParam) { document.getElementById('adSoyad').value = adParam; document.getElementById('adSoyad').readOnly = true; document.getElementById('adSoyad').style.backgroundColor = "var(--border)"; }
         });
         async function submitForm(event) {
             event.preventDefault();
@@ -275,9 +275,9 @@
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gönderiliyor...';
             const formData = {
-                ogrenciNo: document.getElementById('ogrenciNo').value,
-                sinif: document.getElementById('sinif').value,
-                adSoyad: document.getElementById('adSoyad').value,
+                ogrenciNo: String(document.getElementById('ogrenciNo').value || '').trim().slice(0, 30),
+                sinif: String(document.getElementById('sinif').value || '').trim().slice(0, 30),
+                adSoyad: String(document.getElementById('adSoyad').value || '').trim().slice(0, 100),
                 tarih: document.getElementById('tarih').value,
                 type: 'AFTER',
                 formResponse: { 
@@ -285,11 +285,14 @@
                     E: document.getElementById('sectionE').value,
                     "Eksik Kazanım (Ödev)": document.getElementById('sectionF').value
                 },
-                timestamp: firebase.database.ServerValue.TIMESTAMP
+                timestamp: (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) ? firebase.database.ServerValue.TIMESTAMP : Date.now()
             };
             try {
-                const teacherId = urlParams.get("uid") || "_legacy";
-            await db.ref("student_forms/" + teacherId).push(formData);
+                const urlParams = new URLSearchParams(window.location.search);
+                const teacherId = (urlParams.get("uid") || "").trim() || "_legacy";
+                const dbInstance = window.db || ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
+                if (!dbInstance) throw new Error("Firebase veritabanı bağlantısı kurulamadı.");
+                await dbInstance.ref("student_forms/" + teacherId).push(formData);
                 document.getElementById('main-form-container').style.display = 'none';
                 document.getElementById('success-container').style.display = 'block';
             } catch (error) {

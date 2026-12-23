@@ -22,6 +22,11 @@ document.addEventListener('DOMContentLoaded', () => {
         trendChart: null,
         /** @type {Array} Tablodaki mevcut veri seti (AI analizi için saklanır) */
         currentData: [],
+        /** @type {{uid:string, sid:string, data:Object|null, ts:number}|null} */
+        lastRawSnapshot: null,
+        /** @type {Window|null} */
+        _lastOpenedFormWin: null,
+        _handoffMessageBound: false,
         currentWeekNo: 1,
         scannerStream: null,
         scannerInterval: null,
@@ -426,12 +431,31 @@ document.addEventListener('DOMContentLoaded', () => {
             // Doğrudan Forma Git Butonu
             if (this.btnOpenDirect) {
                 this.btnOpenDirect.addEventListener('click', () => {
-                    const link = this.linkOutput?.value;
-                    if (link) {
-                        window.open(link, '_blank');
-                    } else {
-                        alert('Lütfen önce bir öğrenci seçiniz veya A4 formundan karekod okutunuz.');
-                    }
+                    this.openDirectForm();
+                });
+            }
+
+            // Öğretmen "Forma Git" sekmesiyle güvenli postMessage veri el sıkışması
+            if (!this._handoffMessageBound && typeof window.addEventListener === 'function') {
+                this._handoffMessageBound = true;
+                window.addEventListener('message', (e) => {
+                    const msg = e && e.data;
+                    if (!msg || msg.type !== 'VELI_FORM_REQUEST_TEACHER_DATA') return;
+                    if (!this._lastOpenedFormWin || e.source !== this._lastOpenedFormWin) return;
+                    const teacherUid = this.getEffectiveTeacherUid();
+                    const activeSid = String(this.studentSelect ? this.studentSelect.value : '');
+                    if (!teacherUid || !activeSid) return;
+                    if (String(msg.uid || '') !== String(teacherUid) || String(msg.sid || '') !== activeSid) return;
+
+                    const payloadData = this.getSnapshotMapForHandoff(teacherUid, activeSid);
+                    try {
+                        e.source.postMessage({
+                            type: 'VELI_FORM_TEACHER_DATA',
+                            uid: teacherUid,
+                            sid: activeSid,
+                            data: payloadData
+                        }, '*');
+                    } catch (_) {}
                 });
             }
 
@@ -515,23 +539,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 const periodDesc = this.dersSelect?.value ? '21 Günlük Çizelge' : `${this.currentWeekNo}. Hafta Soru Takibi`;
                 const platformTag = platform === 'bip' ? ' (BiP)' : '';
 
-                let msg = `📊 *HAFTALIK SORU ÇÖZÜM TAKİBİ${platformTag}*
-👤 *Öğrenci:* ${sno ? sno + ' - ' : ''}${sname || 'Öğrencimiz'}
-🏫 *Sınıf:* ${sinif}
-📚 *Kapsam:* ${ders} — ${periodDesc}
+                const isBip = platform === 'bip';
+                const b = (t) => (isBip ? t : `*${t}*`);
+                const it = (t) => (isBip ? t : `_${t}_`);
+
+                return `📊 ${b(`HAFTALIK SORU ÇÖZÜM TAKİBİ${platformTag}`)}
+👤 ${b('Öğrenci:')} ${sno ? sno + ' - ' : ''}${sname || 'Öğrencimiz'}
+🏫 ${b('Sınıf:')} ${sinif}
+📚 ${b('Kapsam:')} ${ders} — ${periodDesc}
 
 Değerli Velimiz,
 Öğrencimizin evdeki günlük soru çözüm sayılarını, doğru/yanlışlarını ve çalışma sürelerini aşağıdaki bağlantıdan sisteme girebilirsiniz:
 
-🔗 *Veri Giriş Bağlantısı:*
+🔗 ${b('Veri Giriş Bağlantısı:')}
 ${link}
 
-_Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
-
-                if (platform === 'bip') {
-                    msg = msg.replace(/\*/g, '').replace(/_([^_\r\n]+)_/g, '$1');
-                }
-                return msg;
+${it('Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur.')}`;
             };
 
             // WhatsApp Butonu
@@ -1061,10 +1084,66 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             }, 1800);
         },
 
+        getSnapshotMapForHandoff(teacherUid, sid) {
+            if (this.lastRawSnapshot &&
+                String(this.lastRawSnapshot.uid) === String(teacherUid) &&
+                String(this.lastRawSnapshot.sid) === String(sid)) {
+                return this.lastRawSnapshot.data || {};
+            }
+            const fallbackMap = {};
+            if (Array.isArray(this.currentData)) {
+                this.currentData.forEach((item, idx) => {
+                    if (!item || typeof item !== 'object') return;
+                    const key = item.id || `rec_${idx}`;
+                    const clone = { ...item };
+                    delete clone.id;
+                    fallbackMap[key] = clone;
+                });
+            }
+            return fallbackMap;
+        },
+
+        writeTeacherHandoffSnapshot(teacherUid, sid) {
+            if (!teacherUid || !sid) return false;
+            try {
+                const payload = {
+                    uid: String(teacherUid),
+                    sid: String(sid),
+                    data: this.getSnapshotMapForHandoff(teacherUid, sid),
+                    savedAt: Date.now()
+                };
+                localStorage.setItem(`veli_teacher_handoff_${teacherUid}_${sid}`, JSON.stringify(payload));
+                return true;
+            } catch (err) {
+                console.warn('[SoruTakip] Öğretmen veri aktarım köprüsü yazılamadı:', err);
+                return false;
+            }
+        },
+
+        buildTeacherDirectUrl(baseLink) {
+            if (!baseLink) return '';
+            try {
+                const urlObj = new URL(baseLink, window.location.href);
+                urlObj.searchParams.set('view', 'teacher');
+                urlObj.searchParams.set('v', '11');
+                return urlObj.toString();
+            } catch (_) {
+                const sep = baseLink.includes('?') ? '&' : '?';
+                return `${baseLink}${sep}view=teacher&v=11`;
+            }
+        },
+
         openDirectForm() {
             const link = this.linkOutput?.value;
             if (link) {
-                window.open(link, '_blank');
+                const teacherUid = this.getEffectiveTeacherUid();
+                const activeSid = String(this.studentSelect ? this.studentSelect.value : '');
+                if (teacherUid && activeSid) {
+                    this.writeTeacherHandoffSnapshot(teacherUid, activeSid);
+                }
+                const directUrl = this.buildTeacherDirectUrl(link);
+                const popup = window.open(directUrl, '_blank');
+                if (popup) this._lastOpenedFormWin = popup;
             } else {
                 alert('Lütfen önce bir öğrenci seçiniz veya A4 formundan karekod okutunuz.');
             }
@@ -1127,12 +1206,22 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             const teacherUid = this.getEffectiveTeacherUid();
             if (!teacherUid) return;
             
-            let baseUrl = "https://mraokul-hub.github.io/ProjeTabanliDersIsleme";
+            let baseUrl = "https://mraokul-hub.github.io/ProjeTabanliDers";
             if (window.location.origin && window.location.origin.startsWith('http')) {
                 baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
             }
             
-            const student = typeof studentData !== 'undefined' ? studentData.find(s => s.no == sid) : null;
+            const selectedClass = this.classSelect ? this.classSelect.value : '';
+            const normCls = c => String(c || '').replace(/[\/_-]/g, '').trim().toUpperCase();
+            let student = null;
+            if (typeof studentData !== 'undefined') {
+                if (selectedClass) {
+                    student = studentData.find(s => String(s.no) === String(sid) && normCls(s.sinif) === normCls(selectedClass));
+                }
+                if (!student) {
+                    student = studentData.find(s => String(s.no) === String(sid));
+                }
+            }
             const sname   = student ? student.adSoyad : '';
             const start   = this.startDateInput?.value || '';
             const end     = this.endDateInput?.value || '';
@@ -1165,6 +1254,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 this.activeListener.off();
                 this.activeListener = null;
             }
+            this.lastRawSnapshot = null;
 
             if (this.tableBody) {
                 this.tableBody.innerHTML = '<tr><td colspan="10">Yükleniyor...</td></tr>';
@@ -1174,6 +1264,22 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             this.activeListener = firebase.database().ref(`soru_takip_forms/${teacherUid}/${sid}`);
             this.activeListener.on('value', (snapshot) => {
                 const rawData = snapshot.val();
+                this.lastRawSnapshot = {
+                    uid: String(teacherUid),
+                    sid: String(sid),
+                    data: rawData || null,
+                    ts: Date.now()
+                };
+                if (this._lastOpenedFormWin && !this._lastOpenedFormWin.closed) {
+                    try {
+                        this._lastOpenedFormWin.postMessage({
+                            type: 'VELI_FORM_TEACHER_DATA',
+                            uid: String(teacherUid),
+                            sid: String(sid),
+                            data: rawData || {}
+                        }, '*');
+                    } catch (_) {}
+                }
                 const { cleanMap } = this.dedupeHaftalik7Data(rawData);
                 this.renderTable(cleanMap);
                 this.renderCharts(cleanMap);   // Kural 3: Grafikleri güncelle

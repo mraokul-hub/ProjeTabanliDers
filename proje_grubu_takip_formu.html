@@ -311,7 +311,7 @@
                             <textarea id="kisiselKatki" rows="3" required placeholder="Örn: Raporun 2. sayfasını yazdım / Karton maketini kestim / Sunumu tasarladım..."></textarea>
                         </div>
                         <div class="input-group">
-                            <label>Grup arkadaşlarınızla iletişiminizasıldı? Görevini aksatan oldu mu?</label>
+                            <label>Grup arkadaşlarınızla iletişiminiz nasıldı? Görevini aksatan oldu mu?</label>
                             <textarea id="peerReview" rows="2" placeholder="Geri dönütleriniz (sadece öğretmeniniz ve AI görecektir)..."></textarea>
                         </div>
                     </div>
@@ -359,12 +359,12 @@
             const sinifParam = urlParams.get('sinif');
             const noParam = urlParams.get('no');
             const adParam = urlParams.get('ad');
-            const grupParam = urlParams.get('grup');
+            const grupParam = urlParams.get('grupAdi') || urlParams.get('grup');
 
-            if (sinifParam) { document.getElementById('sinif').value = decodeURIComponent(sinifParam); document.getElementById('sinif').readOnly = true; document.getElementById('sinif').style.backgroundColor = "var(--input-bg)"; }
-            if (noParam) { document.getElementById('ogrenciNo').value = decodeURIComponent(noParam); document.getElementById('ogrenciNo').readOnly = true; document.getElementById('ogrenciNo').style.backgroundColor = "var(--input-bg)"; }
-            if (adParam) { document.getElementById('adSoyad').value = decodeURIComponent(adParam); document.getElementById('adSoyad').readOnly = true; document.getElementById('adSoyad').style.backgroundColor = "var(--input-bg)"; }
-            if (grupParam) { document.getElementById('grupAdi').value = decodeURIComponent(grupParam); document.getElementById('grupAdi').readOnly = true; document.getElementById('grupAdi').style.backgroundColor = "var(--input-bg)"; }
+            if (sinifParam) { document.getElementById('sinif').value = sinifParam; document.getElementById('sinif').readOnly = true; document.getElementById('sinif').style.backgroundColor = "var(--input-bg)"; }
+            if (noParam) { document.getElementById('ogrenciNo').value = noParam; document.getElementById('ogrenciNo').readOnly = true; document.getElementById('ogrenciNo').style.backgroundColor = "var(--input-bg)"; }
+            if (adParam) { document.getElementById('adSoyad').value = adParam; document.getElementById('adSoyad').readOnly = true; document.getElementById('adSoyad').style.backgroundColor = "var(--input-bg)"; }
+            if (grupParam) { document.getElementById('grupAdi').value = grupParam; document.getElementById('grupAdi').readOnly = true; document.getElementById('grupAdi').style.backgroundColor = "var(--input-bg)"; }
         });
 
         async function submitProjectForm(event) {
@@ -391,10 +391,10 @@
             }
 
             const formData = {
-                ogrenciNo: document.getElementById('ogrenciNo').value,
-                sinif: document.getElementById('sinif').value,
-                adSoyad: document.getElementById('adSoyad').value,
-                grupAdi: document.getElementById('grupAdi').value,
+                ogrenciNo: String(document.getElementById('ogrenciNo').value || '').trim().slice(0, 30),
+                sinif: String(document.getElementById('sinif').value || '').trim().slice(0, 30),
+                adSoyad: String(document.getElementById('adSoyad').value || '').trim().slice(0, 100),
+                grupAdi: String(document.getElementById('grupAdi').value || '').trim().slice(0, 100),
                 formResponse: { 
                     icerikIzlendi: document.getElementById('icerikIzlendi').checked,
                     icerikNotu: document.getElementById('icerikNotu').value,
@@ -405,14 +405,17 @@
                     krizSenaryosu: window.activeCrisis || "",
                     krizCozumu: document.getElementById('crisis-response') ? document.getElementById('crisis-response').value : ""
                 },
-                timestamp: firebase.database.ServerValue.TIMESTAMP,
+                timestamp: (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) ? firebase.database.ServerValue.TIMESTAMP : Date.now(),
                 isAIProcessed: false // AI'nin daha okumadığını işaretlemek için bayrak
             };
 
             try {
                 // Veritabanında ayrı bir tabloya yazıyoruz: project_group_forms
-                const teacherId = urlParams.get("uid") || "_legacy";
-            await db.ref("project_group_forms/" + teacherId).push(formData);
+                const urlParams = new URLSearchParams(window.location.search);
+                const teacherId = (urlParams.get("uid") || "").trim() || "_legacy";
+                const dbInstance = window.db || ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
+                if (!dbInstance) throw new Error("Firebase veritabanı bağlantısı kurulamadı.");
+                await dbInstance.ref("project_group_forms/" + teacherId).push(formData);
                 document.getElementById('main-form-container').style.display = 'none';
                 document.getElementById('success-container').style.display = 'block';
             } catch (error) {

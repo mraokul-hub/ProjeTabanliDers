@@ -225,6 +225,13 @@ window.sanitizeTextForBip = function(text) {
     if (!text) return '';
     let s = String(text);
 
+    // 0. URL'leri koruma altına al (alt çizgi / yıldız / emoji filtreleri bağlantıları asla bozmasın)
+    const preservedUrls = [];
+    s = s.replace(/https?:\/\/[^\s<>"]+/gi, (url) => {
+        const idx = preservedUrls.push(url) - 1;
+        return `\uE000BIPURL${idx}\uE001`;
+    });
+
     // 1. Bayraklar (2 bölgesel gösterge sembolü) -> 🔹
     s = s.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '🔹');
 
@@ -267,6 +274,11 @@ window.sanitizeTextForBip = function(text) {
     s = s.replace(/_([^_\n\r]+)_/gu, '$1');
     // e. Kalan tüm '*' yıldız karakterlerini kesin olarak temizle
     s = s.replace(/\*/g, '');
+
+    // 6. Korunan URL'leri eksiksiz ve bozulmamış hâliyle geri yükle
+    if (preservedUrls.length > 0) {
+        s = s.replace(/\uE000BIPURL(\d+)\uE001/g, (_, i) => preservedUrls[Number(i)] || '');
+    }
 
     return s;
 };

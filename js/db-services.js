@@ -1787,7 +1787,15 @@ function listenToStudentForms() {
         }
 
         const fragment = document.createDocumentFragment();
+        const processedVakStudents = new Set();
+        let anyVakUpdated = false;
+
         formsToRender.forEach(data => {
+            const isVakForm = Boolean(
+                (data.formTitle && String(data.formTitle).includes('VAK')) ||
+                (data.formResponse && (data.formResponse['VAK Detay'] || data.formResponse['Öğrenme Stili Envanteri']))
+            );
+
             let typeText = '';
             let borderStyle = '';
             if (data.type === 'LGS_BEFORE') {
@@ -1796,6 +1804,9 @@ function listenToStudentForms() {
             } else if (data.type === 'LGS_AFTER') {
                 typeText = '<span style="color:#059669; font-weight:bold;"><i class="fas fa-clipboard-check"></i> 🏁 LGS Seans Sonu</span>';
                 borderStyle = '4px solid #059669';
+            } else if (isVakForm) {
+                typeText = '<span style="color:#0284c7; font-weight:bold;"><i class="fas fa-brain"></i> 🧠 Bilişsel Stil Envanteri (VAK)</span>';
+                borderStyle = '4px solid #0284c7';
             } else if (data.type === 'BEFORE') {
                 typeText = '<span style="color:var(--yellow); font-weight:bold;"><i class="fas fa-home"></i> Dersten Önce</span>';
                 borderStyle = '4px solid var(--yellow)';
@@ -1804,18 +1815,37 @@ function listenToStudentForms() {
                 borderStyle = '4px solid #8b5cf6';
             }
 
+            let parsedVakDetail = null;
+            if (data.formResponse && data.formResponse['VAK Detay']) {
+                try {
+                    const rawDetail = data.formResponse['VAK Detay'];
+                    const obj = typeof rawDetail === 'string' ? JSON.parse(rawDetail) : rawDetail;
+                    if (obj && obj.vak_scores && obj.vak_scores.dominant_key) {
+                        parsedVakDetail = obj;
+                    }
+                } catch (_) {
+                    parsedVakDetail = null;
+                }
+            }
+
             if (data.type === 'BEFORE' && data.formResponse) {
                 let vakAnswers = [];
-                for (const [key, val] of Object.entries(data.formResponse)) {
-                    if (key.includes("Öğrenme Stili")) {
-                        const answer = val.toString().toLowerCase();
-                        if (answer.includes('(görsel)') || answer.includes('görsel')) vakAnswers.push('V');
-                        else if (answer.includes('(işitsel)') || answer.includes('işitsel')) vakAnswers.push('A');
-                        else if (answer.includes('(kinestetik)') || answer.includes('kinestetik')) vakAnswers.push('K');
+                if (!parsedVakDetail) {
+                    for (const [key, val] of Object.entries(data.formResponse)) {
+                        if (key.includes("Öğrenme Stili") && val != null) {
+                            const tokens = String(val).toLocaleLowerCase('tr-TR').match(/görsel|işitsel|kinestetik/g);
+                            if (tokens && tokens.length > 0) {
+                                tokens.forEach(tok => {
+                                    if (tok === 'görsel') vakAnswers.push('V');
+                                    else if (tok === 'işitsel') vakAnswers.push('A');
+                                    else if (tok === 'kinestetik') vakAnswers.push('K');
+                                });
+                            }
+                        }
                     }
                 }
 
-                if (vakAnswers.length > 0 && data.ogrenciNo) {
+                if ((parsedVakDetail || vakAnswers.length > 0) && data.ogrenciNo) {
                     const sIdx = studentData.findIndex(s => {
                         const noMatch = s.no && s.no.toString() === data.ogrenciNo.toString();
                         const classMatch = s.sinif && (s.sinif === data.sinif || (window.normSinif && window.normSinif(s.sinif) === window.normSinif(data.sinif)));
@@ -1828,22 +1858,32 @@ function listenToStudentForms() {
                         return true;
                     });
 
-                    if (sIdx !== -1) {
-                        const gradeLevel = (window.VakEngine && window.VakEngine.parseGradeLevel)
-                            ? window.VakEngine.parseGradeLevel(studentData[sIdx].sinif || data.sinif)
-                            : 8;
-                        const assessment = (window.VakEngine && window.VakEngine.calculateVakScores)
-                            ? window.VakEngine.calculateVakScores(vakAnswers, gradeLevel, studentData[sIdx])
+                    // formsToRender yeniden eskiye sıralıdır; her öğrenci için yalnızca en güncel VAK kaydı uygulanır
+                    if (sIdx !== -1 && !processedVakStudents.has(sIdx)) {
+                        processedVakStudents.add(sIdx);
+                        let assessment = parsedVakDetail;
+                        if (!assessment && vakAnswers.length > 0 && window.VakEngine && window.VakEngine.calculateVakScores) {
+                            const gradeLevel = window.VakEngine.parseGradeLevel
+                                ? window.VakEngine.parseGradeLevel(studentData[sIdx].sinif || data.sinif)
+                                : 8;
+                            assessment = window.VakEngine.calculateVakScores(vakAnswers, gradeLevel, studentData[sIdx]);
+                        }
+
+                        const newVak = assessment && assessment.vak_scores && assessment.vak_scores.dominant_key
+                            ? assessment.vak_scores.dominant_key
                             : null;
 
-                        const newVak = assessment ? assessment.vak_scores.dominant_key : 'Görsel';
-
-                        if (studentData[sIdx].vak !== newVak || !studentData[sIdx].vakDetails) {
-                            studentData[sIdx].vak = newVak;
-                            studentData[sIdx].ogrenmeStili = newVak;
-                            if (assessment) studentData[sIdx].vakDetails = assessment;
-                            saveData(); // Atomik güncelleme motorunu tetikler
-                            if (!isUIActive() && typeof renderStudentTable === 'function') renderStudentTable();
+                        if (newVak) {
+                            const prevDom = studentData[sIdx].vakDetails && studentData[sIdx].vakDetails.vak_scores
+                                ? studentData[sIdx].vakDetails.vak_scores.dominant_style
+                                : '';
+                            const nextDom = assessment && assessment.vak_scores ? assessment.vak_scores.dominant_style : '';
+                            if (studentData[sIdx].vak !== newVak || !studentData[sIdx].vakDetails || prevDom !== nextDom) {
+                                studentData[sIdx].vak = newVak;
+                                studentData[sIdx].ogrenmeStili = newVak;
+                                if (assessment) studentData[sIdx].vakDetails = assessment;
+                                anyVakUpdated = true;
+                            }
                         }
                     }
                 }
@@ -1880,8 +1920,23 @@ function listenToStudentForms() {
                 ${data.hataDefteriZamani ? `<div style="margin-top:6px; font-size:11.5px; color:var(--text-muted);"><i class="fas fa-book-open text-primary me-1"></i> Hata Defteri Planı: <strong>${escapeHTML(data.hataDefteriZamani)}</strong></div>` : ''}
                 ${data.ogrenciNot ? `<div style="margin-top:6px; font-size:12px; background:var(--bg); padding:6px 10px; border-radius:4px;"><strong>Not:</strong> ${escapeHTML(data.ogrenciNot)}</div>` : ''}
                 `;
+            } else if (isVakForm && parsedVakDetail && parsedVakDetail.vak_scores) {
+                const sc = parsedVakDetail.vak_scores;
+                const summary = parsedVakDetail.pedagogical_insights && parsedVakDetail.pedagogical_insights.summary
+                    ? escapeHTML(parsedVakDetail.pedagogical_insights.summary)
+                    : '';
+                answersHTML = `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(115px, 1fr)); gap:8px; margin-top:8px;">
+                    <div style="background:rgba(2,132,199,0.08); padding:6px 10px; border-radius:6px; font-size:12px; border:1px solid rgba(2,132,199,0.2);"><strong>Baskın Stil:</strong> <span style="font-weight:800; color:#0284c7;">${escapeHTML(sc.dominant_style || sc.dominant_key || '-')}</span></div>
+                    <div style="background:var(--bg); padding:6px 10px; border-radius:6px; font-size:12px;"><strong>Görsel (V):</strong> %${escapeHTML(sc.visual_percentage ?? 0)}</div>
+                    <div style="background:var(--bg); padding:6px 10px; border-radius:6px; font-size:12px;"><strong>İşitsel (A):</strong> %${escapeHTML(sc.auditory_percentage ?? 0)}</div>
+                    <div style="background:var(--bg); padding:6px 10px; border-radius:6px; font-size:12px;"><strong>Kinestetik (K):</strong> %${escapeHTML(sc.kinesthetic_percentage ?? 0)}</div>
+                </div>
+                ${summary ? `<div style="margin-top:8px; font-size:12px; background:rgba(2,132,199,0.05); padding:8px 10px; border-radius:6px; border-left:3px solid #0284c7;">${summary}</div>` : ''}
+                `;
             } else if (data.formResponse) {
                 for (const [key, val] of Object.entries(data.formResponse)) {
+                    if (key === 'VAK Detay') continue;
                     const safeKey = escapeHTML(key);
                     const safeVal = escapeHTML(val);
                     if (key === "Eksik Kazanım (Ödev)") {
@@ -1914,6 +1969,11 @@ function listenToStudentForms() {
             fragment.appendChild(div);
         });
         listContainer.appendChild(fragment);
+
+        if (anyVakUpdated) {
+            saveData(); // Atomik güncelleme motorunu tek seferde tetikler
+            if (!isUIActive() && typeof renderStudentTable === 'function') renderStudentTable();
+        }
     });
 }
 
