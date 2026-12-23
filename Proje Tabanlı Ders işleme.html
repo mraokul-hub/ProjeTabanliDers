@@ -904,7 +904,7 @@
             <div class="grid-layout">
                 <div class="left-panel">
                     <div class="form-box">
-                        <h4><i class="fas fa-plus-circle"></i> Yeni Çalışma Oluştur</h4>
+                        <h4 id="track-form-heading"><i class="fas fa-plus-circle"></i> Yeni Çalışma Oluştur</h4>
                         <div class="form-group">
                             <label>Tür:</label>
                             <select id="track-type">
@@ -934,9 +934,14 @@
                             <label>Varsayılan Ceza XP (Yapmayan / Getirmeyen):</label>
                             <input type="number" id="track-penalty" value="5" min="0" oninput="onTrackPenaltyManualInput()">
                         </div>
-                        <button id="track-add-btn" class="btn" onclick="addTrackingItem()" style="width:100%;"><i
-                                class="fas fa-check"></i>
-                            Çalışmayı Başlat</button>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <button id="track-add-btn" class="btn" onclick="addTrackingItem()" style="flex:1;"><i
+                                    class="fas fa-check"></i>
+                                Çalışmayı Başlat</button>
+                            <button id="track-cancel-edit-btn" type="button" class="btn" onclick="cancelEditTrackingItem()"
+                                style="display:none; background:#64748b; color:#ffffff; white-space:nowrap;"><i
+                                    class="fas fa-times"></i> İptal</button>
+                        </div>
                     </div>
                 </div>
 
@@ -8531,13 +8536,13 @@
     <!-- ============================================================ -->
     <script src="js/pdf-excel-parser.js?v=4"></script>
     <script src="js/app-config.js?v=9"></script>
-    <script src="js/db-services.js?v=11"></script>
+    <script src="js/db-services.js?v=12"></script>
     <script src="js/ui-controller.js?v=6"></script>
     <script src="js/curriculum.js?v=6" onerror="this.onerror=null;this.src='js/curriculum1.js';"></script>
     <script src="js/ui-strategy.js?v=6"></script>
     <script src="js/ui-students.js?v=11"></script>
     <script src="js/ui-schedule.js?v=4"></script>
-    <script src="js/ui-tracking.js?v=7"></script>
+    <script src="js/ui-tracking.js?v=8"></script>
     <script src="js/ui-checklists.js?v=3"></script>
     <script src="js/ui-exams.js?v=11"></script>
 

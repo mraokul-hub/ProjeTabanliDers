@@ -1523,10 +1523,12 @@ function attachListeners(uid) {
                 }
             });
             trackingData = normalizedList;
+            window.trackingData = normalizedList;
             _lastSavedRefs.tracking = JSON.parse(JSON.stringify(normalizedRefs));
         } else {
             if (initialLoadComplete) {
                 trackingData = [];
+                window.trackingData = [];
                 _lastSavedRefs.tracking = {};
             }
         }

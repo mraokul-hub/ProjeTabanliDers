@@ -59,12 +59,135 @@
             const xpEl = document.getElementById('track-xp');
             const penEl = document.getElementById('track-penalty');
             if (!xpEl || !penEl) return;
-            if (!_trackPenaltyManuallyEdited) {
-                const xpVal = Math.max(0, parseInt(xpEl.value, 10) || 0);
-                penEl.value = Math.max(0, Math.floor(xpVal / 2));
-            }
+            // C1 Kuralı: Ödül XP değiştiğinde ceza kutusu her zaman yeni XP'nin yarısına (xp <= 0 ise 0) güncellenir
+            const xpVal = Math.max(0, parseInt(xpEl.value, 10) || 0);
+            penEl.value = xpVal <= 0 ? 0 : Math.floor(xpVal / 2);
+            _trackPenaltyManuallyEdited = false;
         }
         window.onTrackXpInput = onTrackXpInput;
+
+        /**
+         * Ödev/proje/görev XP ödülü veya ceza puanı güncellendiğinde daha önce
+         * değerlendirilmiş tüm öğrencilerin puanlarını yalnızca fark (delta) kadar
+         * atomik olarak senkronize eder (Seçenek A1 — çift puanlama korumalı).
+         */
+        function reconcileTrackingItemXpChanges(item, oldXp, oldPenalty, newXp, newPenalty, oldSinif) {
+            const summary = {
+                affectedStudents: 0,
+                doneAdjusted: 0,
+                penaltyAdjusted: 0,
+                totalNetDelta: 0
+            };
+            if (!item || !item.submissions || typeof item.submissions !== 'object') return summary;
+
+            const safeOldXp = Math.max(0, parseInt(oldXp, 10) || 0);
+            const safeNewXp = Math.max(0, parseInt(newXp, 10) || 0);
+            const safeOldPen = Math.max(0, parseInt(oldPenalty, 10) || 0);
+            const safeNewPen = safeNewXp <= 0 ? 0 : Math.max(0, parseInt(newPenalty, 10) || 0);
+            const oldFallbackItem = {
+                sinif: oldSinif || item.sinif,
+                xp: safeOldXp,
+                penaltyXp: safeOldPen
+            };
+            const nowIso = new Date().toISOString();
+
+            Object.entries(item.submissions).forEach(([name, sub]) => {
+                if (!sub || typeof sub !== 'object') return;
+
+                const isDone = !!sub.done;
+                const isAbsent = !!sub.absent;
+                const isGetirmedi = !!sub.getirmedi;
+                const isMateryaliYok = !!sub.materyaliYok;
+                const isLegacyUnmarked = (!isDone && !isAbsent && !isGetirmedi && !isMateryaliYok && !sub.unmarkedPenalized && Boolean(sub.date));
+                const isUnmarkedPenalized = !!sub.unmarkedPenalized || isLegacyUnmarked;
+
+                const sIdx = findTrackingStudentIndex(oldFallbackItem, name);
+
+                if (isDone) {
+                    const oldSubXp = (sub.xp !== undefined && sub.xp !== null) ? Number(sub.xp) : safeOldXp;
+                    const delta = safeNewXp - oldSubXp;
+                    sub.xp = safeNewXp;
+                    sub.penalty = safeNewPen;
+                    if (delta !== 0) {
+                        if (sIdx !== -1 && typeof studentData !== 'undefined' && Array.isArray(studentData)) {
+                            if (!studentData[sIdx].xpLogs) studentData[sIdx].xpLogs = [];
+                            studentData[sIdx].xp = (studentData[sIdx].xp || 0) + delta;
+                            studentData[sIdx].xpLogs.push({
+                                reason: `${item.title} (XP Güncelleme Farkı: +${oldSubXp} → +${safeNewXp})`,
+                                amount: delta,
+                                date: nowIso
+                            });
+                        }
+                        summary.affectedStudents++;
+                        summary.doneAdjusted++;
+                        summary.totalNetDelta += delta;
+                    }
+                } else if (isGetirmedi || isUnmarkedPenalized) {
+                    const oldAppliedPen = getSubAppliedPenalty(sub, oldFallbackItem);
+                    const delta = oldAppliedPen - safeNewPen;
+                    sub.xp = safeNewXp;
+                    sub.penalty = safeNewPen;
+                    sub.appliedPenalty = safeNewPen;
+                    if (isLegacyUnmarked) sub.unmarkedPenalized = true;
+                    if (delta !== 0) {
+                        if (sIdx !== -1 && typeof studentData !== 'undefined' && Array.isArray(studentData)) {
+                            if (!studentData[sIdx].xpLogs) studentData[sIdx].xpLogs = [];
+                            studentData[sIdx].xp = (studentData[sIdx].xp || 0) + delta;
+                            const label = isGetirmedi ? 'Materyal Getirmedi Ceza Farkı' : 'Yapmadı Ceza Farkı';
+                            studentData[sIdx].xpLogs.push({
+                                reason: `${item.title} (${label}: -${oldAppliedPen} → -${safeNewPen})`,
+                                amount: delta,
+                                date: nowIso
+                            });
+                        }
+                        summary.affectedStudents++;
+                        summary.penaltyAdjusted++;
+                        summary.totalNetDelta += delta;
+                    }
+                } else {
+                    // Gelmedi (Muaf), Materyali Yok (Muaf) veya Bekleyen kayıtlar
+                    sub.xp = safeNewXp;
+                    sub.penalty = safeNewPen;
+                    sub.appliedPenalty = 0;
+                }
+            });
+
+            return summary;
+        }
+        window.reconcileTrackingItemXpChanges = reconcileTrackingItemXpChanges;
+
+        function resetTrackingFormUI() {
+            _editingTrackingId = null;
+            _trackPenaltyManuallyEdited = false;
+            const typeEl = document.getElementById('track-type');
+            const titleEl = document.getElementById('track-title');
+            const dateEl = document.getElementById('track-date');
+            const xpEl = document.getElementById('track-xp');
+            const penEl = document.getElementById('track-penalty');
+            const btn = document.getElementById('track-add-btn');
+            const cancelBtn = document.getElementById('track-cancel-edit-btn');
+            const heading = document.getElementById('track-form-heading');
+
+            if (typeEl) typeEl.value = 'Ödev';
+            if (titleEl) titleEl.value = '';
+            if (dateEl) dateEl.value = '';
+            if (xpEl) xpEl.value = '10';
+            if (penEl) penEl.value = '5';
+            if (btn) btn.innerHTML = '<i class="fas fa-check"></i> Çalışmayı Başlat';
+            if (cancelBtn) cancelBtn.style.display = 'none';
+            if (heading) heading.innerHTML = '<i class="fas fa-plus-circle"></i> Yeni Çalışma Oluştur';
+
+            document.querySelectorAll('.track-class-checkbox, .track-student-checkbox').forEach(cb => cb.checked = false);
+            document.querySelectorAll('[id^="student-list-"]').forEach(el => el.style.display = 'none');
+        }
+
+        function cancelEditTrackingItem() {
+            resetTrackingFormUI();
+            if (typeof showGlobalToast === 'function') {
+                showGlobalToast('ℹ️ Düzenleme iptal edildi.', 'info');
+            }
+        }
+        window.cancelEditTrackingItem = cancelEditTrackingItem;
 
         function onTrackPenaltyManualInput() {
             const penEl = document.getElementById('track-penalty');
@@ -300,12 +423,21 @@
 
             const norm = s => String(s || '').replace(/[\/_-]/g, '').trim().toUpperCase();
 
-            // Düzenle modu: submissions korunarak güncelle
+            // Düzenle modu: submissions korunarak güncelle + A1 otomatik XP/ceza fark senkronizasyonu
+            let editFeedbackMsg = '';
+            let editedItemId = null;
+            let affectedStudentsCount = 0;
+
             if (_editingTrackingId !== null) {
                 const idx = trackingData.findIndex(i => String(i.id) === String(_editingTrackingId));
                 if (idx !== -1) {
-                    const existingSubmissions = trackingData[idx].submissions || {};
-                    trackingData[idx] = { ...trackingData[idx], type, title, date, xp, penaltyXp, submissions: existingSubmissions };
+                    const prevItem = trackingData[idx];
+                    const oldXp = Math.max(0, parseInt(prevItem.xp, 10) || 0);
+                    const oldPenalty = getTrackingPenaltyXp(prevItem);
+                    const oldSinif = prevItem.sinif;
+                    const existingSubmissions = prevItem.submissions || {};
+
+                    trackingData[idx] = { ...prevItem, type, title, date, xp, penaltyXp, submissions: existingSubmissions };
                     // Sınıf değiştiyse sınıfı da güncelle
                     if (selectedClasses.length === 1) trackingData[idx].sinif = selectedClasses[0];
                     const targetSinif = trackingData[idx].sinif;
@@ -316,10 +448,21 @@
                     // Tüm sınıf seçilmişse targetStudents: null yap (böylece yeni eklenen öğrenciler daima dinamik görünür)
                     const isAllClass = isClassChecked && (selectedStudents.length === 0 || selectedStudents.length >= classStudents.length);
                     trackingData[idx].targetStudents = isAllClass ? null : (selectedStudents.length > 0 ? selectedStudents : null);
+
+                    // A1: Mevcut değerlendirilmiş öğrencilerin XP/ceza puanlarını atomik fark (delta) ile eşitle
+                    const reconcileResult = reconcileTrackingItemXpChanges(trackingData[idx], oldXp, oldPenalty, xp, penaltyXp, oldSinif);
+                    affectedStudentsCount = reconcileResult.affectedStudents;
+                    editedItemId = trackingData[idx].id;
+
+                    const penText = penaltyXp > 0 ? ` / Ceza: -${penaltyXp} XP` : '';
+                    if (affectedStudentsCount > 0) {
+                        editFeedbackMsg = `✅ "${title}" güncellendi (+${xp} XP${penText}). ${affectedStudentsCount} öğrencinin puan farkı otomatik işlendi.`;
+                    } else if (oldXp !== xp || oldPenalty !== penaltyXp) {
+                        editFeedbackMsg = `✅ "${title}" puanı güncellendi (+${oldXp} → +${xp} XP${penText}).`;
+                    } else {
+                        editFeedbackMsg = `✅ "${title}" başarıyla güncellendi.`;
+                    }
                 }
-                _editingTrackingId = null;
-                const btn = document.getElementById('track-add-btn');
-                if (btn) btn.innerHTML = '<i class="fas fa-plus"></i> Ekle';
             } else {
                 // Yeni kayıt
                 selectedClasses.forEach(sinif => {
@@ -336,12 +479,20 @@
                 });
             }
 
+            window.trackingData = trackingData;
+            if (affectedStudentsCount > 0 && typeof renderStudentTable === 'function') {
+                renderStudentTable();
+            }
             renderTrackingList();
+            if (editedItemId !== null && typeof activeTrackingId !== 'undefined' && String(activeTrackingId) === String(editedItemId)) {
+                openEvaluation(activeTrackingId);
+            }
             if (typeof saveData === 'function') saveData(true);
-            _trackPenaltyManuallyEdited = false;
-            document.getElementById('track-title').value = ''; document.getElementById('track-date').value = '';
-            document.querySelectorAll('.track-class-checkbox, .track-student-checkbox').forEach(cb => cb.checked = false);
-            document.querySelectorAll('[id^="student-list-"]').forEach(el => el.style.display = 'none');
+            resetTrackingFormUI();
+
+            if (editFeedbackMsg && typeof showGlobalToast === 'function') {
+                showGlobalToast(editFeedbackMsg, 'success');
+            }
         }
 
         function toggleDeadlineDropdown(event) {
@@ -515,11 +666,17 @@
                 const safeType = typeof window.escapeHTML === 'function' ? window.escapeHTML(item.type) : (item.type || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 const safeTitle = typeof window.escapeHTML === 'function' ? window.escapeHTML(item.title) : (item.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 const safeSinif = typeof window.escapeHTML === 'function' ? window.escapeHTML(item.sinif) : (item.sinif || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const cardRewardXp = Math.max(0, parseInt(item.xp, 10) || 0);
+                const cardPenaltyXp = getTrackingPenaltyXp(item);
+                const xpRewardPill = `<span style="font-size:10.5px; background:rgba(16,185,129,0.12); color:#059669; padding:2px 7px; border-radius:4px; font-weight:700; margin-left:6px;">+${cardRewardXp} XP</span>`;
+                const xpPenaltyPill = cardPenaltyXp > 0
+                    ? `<span style="font-size:10.5px; background:rgba(239,68,68,0.1); color:#dc2626; padding:2px 7px; border-radius:4px; font-weight:700; margin-left:4px;">-${cardPenaltyXp} XP</span>`
+                    : '';
                 card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
                 <div style="display:flex; align-items:flex-start;">
                     ${cardSelectHtml}
                     <div>
-                        <span class="xp-badge"${badgeExtra}>${safeType}</span>${pasifLabel}
+                        <span class="xp-badge"${badgeExtra}>${safeType}</span>${xpRewardPill}${xpPenaltyPill}${pasifLabel}
                         <h4 style="margin:5px 0;">${safeTitle} (${safeSinif})</h4>
                         <p style="font-size:12px; margin:0; color:var(--text-muted);">Teslim: ${doneCount} / ${totalCount} | Son Tarih: ${new Date(item.date).toLocaleString('tr-TR')}</p>
                     </div>
@@ -958,7 +1115,7 @@
             document.getElementById('track-title').value = item.title || '';
             document.getElementById('track-xp').value = itemXp;
             document.getElementById('track-penalty').value = itemPenalty;
-            _trackPenaltyManuallyEdited = (itemPenalty !== Math.floor(itemXp / 2));
+            _trackPenaltyManuallyEdited = false;
 
             // Tarihi datetime-local formatına çevir
             if (item.date) {
@@ -986,9 +1143,13 @@
                 });
             }
 
-            // Butonu 'Güncelle' olarak değiştir
+            // Butonu 'Güncelle' olarak değiştir ve İptal butonunu aç
             const btn = document.getElementById('track-add-btn');
             if (btn) btn.innerHTML = '<i class="fas fa-save"></i> Güncelle';
+            const cancelBtn = document.getElementById('track-cancel-edit-btn');
+            if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+            const heading = document.getElementById('track-form-heading');
+            if (heading) heading.innerHTML = '<i class="fas fa-edit" style="color:#f59e0b;"></i> Çalışmayı Düzenle';
 
             // Forma kaydır ve odaklan
             const titleField = document.getElementById('track-title');
@@ -1150,6 +1311,7 @@
                             <span style="opacity:0.4;">·</span>
                             <span style="color:${unmarkedTotalCount > 0 ? '#ef4444' : 'var(--text-muted)'};">Yapmadı: ${unmarkedTotalCount}</span>
                             <span style="opacity:0.4;">·</span>
+                            <span style="background:rgba(16,185,129,0.12); color:#059669; padding:1px 7px; border-radius:6px;">Ödül: +${rewardXp} XP</span>
                             <span style="background:rgba(239,68,68,0.1); color:#dc2626; padding:1px 7px; border-radius:6px;">Ceza: ${cezaBadge}</span>
                         </div>
                     </div>
