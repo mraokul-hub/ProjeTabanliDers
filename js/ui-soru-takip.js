@@ -1632,6 +1632,108 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         },
 
         // ─────────────────────────────────────────────
+        // GÜVENLİ PANO KOPYALAMA YARDIMCISI
+        // Önemli: Her zaman window.open()'dan ÖNCE çağrılmalıdır;
+        // aksi halde yeni sekme açıldığında sayfa odağını (focus) kaybeder
+        // ve navigator.clipboard.writeText 'Document is not focused' ile reddedilir.
+        // ─────────────────────────────────────────────
+        async copyTextReliably(text) {
+            const payload = String(text ?? '');
+            if (!payload) return false;
+
+            // 1. Modern Clipboard API (HTTPS / localhost + odak aktifken)
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(payload);
+                    return true;
+                }
+            } catch (_) {}
+
+            // 2. Senkron Fallback (file:// veya Clipboard API kısıtlı ortamlar)
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = payload;
+                ta.setAttribute('readonly', '');
+                ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;pointer-events:none;';
+                document.body.appendChild(ta);
+                if (typeof ta.focus === 'function') {
+                    try { ta.focus({ preventScroll: true }); } catch (_) { ta.focus(); }
+                }
+                ta.select();
+                if (typeof ta.setSelectionRange === 'function') {
+                    ta.setSelectionRange(0, payload.length);
+                }
+                const ok = typeof document.execCommand === 'function' ? Boolean(document.execCommand('copy')) : false;
+                ta.remove();
+                return ok;
+            } catch (_) {
+                return false;
+            }
+        },
+
+        getGeminiTargetInfo() {
+            const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+            const isAndroid = /Android/i.test(ua);
+            const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+                (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+            const webUrl = 'https://gemini.google.com/app';
+            const androidIntentUrl = 'intent://gemini.google.com/app#Intent;scheme=https;package=com.google.android.apps.bard;S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
+            const isMobile = isAndroid || isIOS;
+            return {
+                isAndroid,
+                isIOS,
+                isMobile,
+                webUrl,
+                href: isAndroid ? androidIntentUrl : webUrl,
+                linkAttrs: isAndroid ? '' : 'target="_blank" rel="noopener noreferrer"',
+                buttonLabel: isMobile ? '✨ Gemini Uygulamasını Aç' : '✨ Gemini\'yi Aç'
+            };
+        },
+
+        openGeminiTarget() {
+            const target = this.getGeminiTargetInfo();
+            try {
+                if (target.isAndroid) {
+                    window.location.href = target.href;
+                } else {
+                    window.open(target.webUrl, '_blank');
+                }
+            } catch (_) {}
+            return target;
+        },
+
+        async shareLastPromptNative() {
+            if (!this.lastGeneratedPrompt) return false;
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({
+                        title: 'AI Koçluk Raporu Promptu',
+                        text: this.lastGeneratedPrompt
+                    });
+                    return true;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return false;
+                }
+            }
+            return await this.copyLastPrompt();
+        },
+
+        async copyLastPrompt(btnEl) {
+            if (!this.lastGeneratedPrompt) return false;
+            const ok = await this.copyTextReliably(this.lastGeneratedPrompt);
+            if (btnEl) {
+                const prevHtml = btnEl.dataset.origHtml || btnEl.innerHTML;
+                btnEl.dataset.origHtml = prevHtml;
+                btnEl.innerHTML = ok ? '✅ Panoya Kopyalandı!' : '⚠️ Kopyalanamadı — Aşağıdan Seçin';
+                setTimeout(() => { btnEl.innerHTML = prevHtml; }, 2200);
+            }
+            if (ok && typeof window.showGlobalToast === 'function') {
+                window.showGlobalToast('📋 Prompt panoya kopyalandı!', 'success');
+            }
+            return ok;
+        },
+
+        // ─────────────────────────────────────────────
         // KURAL 4 — Yapay Zeka (Gemini) Koçluğu
         // API key gereksiz. Prompt otomatik oluşturulur,
         // panoya kopyalanır ve gemini.com açılır.
@@ -1800,45 +1902,53 @@ Lütfen şu başlıkları içeren bir koçluk raporu hazırla:
 
 Türkçe yaz. Sade, anlaşılır ve uygulanabilir ol.`;
 
-            // ── Gemini.com'u doğrudan senkron aç (açılır pencere engelleyicisine takılmaz) ──
-            try {
-                window.open('https://gemini.google.com/', '_blank');
-            } catch (_) {}
+            this.lastGeneratedPrompt = prompt;
 
-            // ── Panoya kopyala ──
-            let kopyalandi = false;
-            try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    await navigator.clipboard.writeText(prompt);
-                    kopyalandi = true;
-                }
-            } catch (_) {}
-            if (!kopyalandi) {
-                // Clipboard API erişimi yoksa fallback
-                const ta = document.createElement('textarea');
-                ta.value = prompt;
-                ta.style.cssText = 'position:fixed;opacity:0;';
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                ta.remove();
-                kopyalandi = true;
-            }
+            // ── 1. ÖNCE Panoya Kopyala (Sayfa hâlâ odaktayken!) ──
+            const kopyalandi = await this.copyTextReliably(prompt);
+
+            // ── 2. SONRA Gemini uygulamasını / web'i aç (Android Intent, iOS Universal Link, Masaüstü Web) ──
+            const geminiTarget = this.openGeminiTarget();
 
             // ── Kullanıcıya bilgi kutusu göster ──
             if (aiBox) {
                 aiBox.style.display = 'block';
+                const statusIcon = kopyalandi ? '✅' : '⚠️';
+                const statusTitle = kopyalandi
+                    ? 'Prompt Panoya Kopyalandı!'
+                    : 'Otomatik Kopyalama Engellendi — Aşağıdaki Butona Tıklayın';
+                const statusColor = kopyalandi ? 'var(--primary,#4F46E5)' : '#d97706';
+                const copyBtnLabel = kopyalandi ? '📋 Prompt\'u Tekrar Kopyala' : '📋 Prompt\'u Panoya Kopyala';
+                const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+                const shareBtnHtml = canNativeShare
+                    ? `<button type="button" onclick="window.SoruTakipUI.shareLastPromptNative()"
+                            style="background:#0ea5e9; color:#fff; border:none; border-radius:8px; padding:7px 13px; font-size:0.82rem; font-weight:700; cursor:pointer;">
+                            📤 Telefonda Paylaş
+                       </button>`
+                    : '';
+
                 aiBox.innerHTML = `
-                    <div style="text-align:center; padding:0.5rem 0 1rem;">
-                        <div style="font-size:2rem; margin-bottom:0.5rem;">✅</div>
-                        <strong style="font-size:1rem; color:var(--primary,#4F46E5);">
-                            Prompt Panoya Kopyalandı!
+                    <div style="text-align:center; padding:0.5rem 0 0.75rem;">
+                        <div style="font-size:2rem; margin-bottom:0.4rem;">${statusIcon}</div>
+                        <strong style="font-size:1rem; color:${statusColor};">
+                            ${statusTitle}
                         </strong>
+                        <div style="margin-top:0.65rem; display:flex; justify-content:center; flex-wrap:wrap; gap:6px;">
+                            <a href="${geminiTarget.href}" ${geminiTarget.linkAttrs}
+                                style="background:linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; text-decoration:none; border-radius:8px; padding:7px 14px; font-size:0.82rem; font-weight:700; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 6px rgba(79,70,229,0.28);">
+                                ${geminiTarget.buttonLabel}
+                            </a>
+                            <button type="button" onclick="window.SoruTakipUI.copyLastPrompt(this)"
+                                style="background:var(--card-bg,#fff); color:var(--primary,#4F46E5); border:1.5px solid var(--primary,#4F46E5); border-radius:8px; padding:6px 13px; font-size:0.82rem; font-weight:700; cursor:pointer;">
+                                ${copyBtnLabel}
+                            </button>
+                            ${shareBtnHtml}
+                        </div>
                     </div>
                     <ol style="margin:0; padding-left:1.25rem; font-size:0.88rem; line-height:1.9; color:var(--text-main,#111827);">
-                        <li>Gemini sekmesi açıldı <em>(açılmadıysa <a href="https://gemini.google.com/" target="_blank" style="color:#4F46E5;">buraya tıkla</a>)</em></li>
-                        <li>Gemini'deki mesaj kutusuna tıkla</li>
-                        <li><kbd style="background:#f3f4f6;border:1px solid #e5e7eb;border-radius:4px;padding:1px 6px;">Ctrl+V</kbd> ile yapıştır</li>
+                        <li>${geminiTarget.isMobile ? 'Gemini uygulaması açılmadıysa yukarıdaki <strong>Gemini Uygulamasını Aç</strong> butonuna dokun' : `Gemini sekmesi açıldı <em>(açılmadıysa <a href="${geminiTarget.webUrl}" target="_blank" rel="noopener noreferrer" style="color:#4F46E5;">buraya tıkla</a>)</em>`}</li>
+                        <li>Gemini'deki mesaj kutusuna dokun / tıkla</li>
+                        <li>${geminiTarget.isMobile ? '<strong>Yapıştır</strong> seçeneğine dokun' : '<kbd style="background:#f3f4f6;border:1px solid #e5e7eb;border-radius:4px;padding:1px 6px;">Ctrl+V</kbd> ile yapıştır'}</li>
                         <li>Gönder → Raporunu oku 📊</li>
                     </ol>
                     <hr style="border:none;border-top:1px dashed var(--border,#e5e7eb);margin:1rem 0 0.75rem;">
@@ -1976,40 +2086,56 @@ BEKLENEN FORMAT (Veliye Hitaben)
 - VAK (öğrenme stili) bilgisine uygun 1-2 çok basit ev içi pratik tavsiyesi verilmeli.
 - Uzun paragraflar yerine madde işaretleri ve emojiler kullanılmalı.`;
 
-            // Gemini.com'u doğrudan senkron aç (açılır pencere engelleyicisine takılmaz)
-            try {
-                window.open('https://gemini.google.com/', '_blank');
-            } catch (_) {}
+            this.lastGeneratedPrompt = prompt;
 
-            // Panoya kopyala
-            let kopyalandi = false;
-            try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    await navigator.clipboard.writeText(prompt);
-                    kopyalandi = true;
-                }
-            } catch (_) {}
-            if (!kopyalandi) {
-                const ta = document.createElement('textarea');
-                ta.value = prompt;
-                ta.style.cssText = 'position:fixed;opacity:0;';
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                ta.remove();
-            }
+            // 1. ÖNCE panoya kopyala (sayfa odaktayken!)
+            const kopyalandi = await this.copyTextReliably(prompt);
+
+            // 2. SONRA Gemini uygulamasını / web'i aç (Android Intent, iOS Universal Link, Masaüstü Web)
+            const geminiTarget = this.openGeminiTarget();
             
             const aiBox = document.getElementById('soru-takip-ai-result');
             if (aiBox) {
                 aiBox.style.display = 'block';
+                const statusTitle = kopyalandi
+                    ? 'Veli Raporu Promptu Kopyalandı!'
+                    : 'Otomatik Kopyalama Engellendi — Aşağıdaki Butona Tıklayın';
+                const copyBtnLabel = kopyalandi ? '📋 Prompt\'u Tekrar Kopyala' : '📋 Prompt\'u Panoya Kopyala';
+                const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+                const shareBtnHtml = canNativeShare
+                    ? `<button type="button" onclick="window.SoruTakipUI.shareLastPromptNative()"
+                            style="background:#0ea5e9; color:#fff; border:none; border-radius:8px; padding:7px 13px; font-size:0.82rem; font-weight:700; cursor:pointer;">
+                            📤 Telefonda Paylaş
+                       </button>`
+                    : '';
                 aiBox.innerHTML = `
-                    <div style="text-align:center; padding:0.5rem 0 1rem;">
-                        <div style="font-size:2rem; margin-bottom:0.5rem;">📱</div>
-                        <strong style="font-size:1rem; color:var(--orange);">
-                            Veli Raporu Promptu Kopyalandı!
+                    <div style="text-align:center; padding:0.5rem 0 0.75rem;">
+                        <div style="font-size:2rem; margin-bottom:0.4rem;">${kopyalandi ? '📱' : '⚠️'}</div>
+                        <strong style="font-size:1rem; color:${kopyalandi ? 'var(--orange)' : '#d97706'};">
+                            ${statusTitle}
                         </strong>
+                        <div style="margin-top:0.65rem; display:flex; justify-content:center; flex-wrap:wrap; gap:6px;">
+                            <a href="${geminiTarget.href}" ${geminiTarget.linkAttrs}
+                                style="background:linear-gradient(135deg,#f97316,#ea580c); color:#fff; text-decoration:none; border-radius:8px; padding:7px 14px; font-size:0.82rem; font-weight:700; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 6px rgba(249,115,22,0.28);">
+                                ${geminiTarget.buttonLabel}
+                            </a>
+                            <button type="button" onclick="window.SoruTakipUI.copyLastPrompt(this)"
+                                style="background:var(--card-bg,#fff); color:var(--orange,#f97316); border:1.5px solid var(--orange,#f97316); border-radius:8px; padding:6px 13px; font-size:0.82rem; font-weight:700; cursor:pointer;">
+                                ${copyBtnLabel}
+                            </button>
+                            ${shareBtnHtml}
+                        </div>
                     </div>
                     <p style="font-size:12.5px;">Gemini'den alacağınız yanıtı kopyalayarak, üstteki <b>WhatsApp'tan Gönder</b> butonu yardımıyla veliye iletebilirsiniz.</p>
+                    <details style="font-size:0.8rem; color:var(--text-muted,#6b7280); margin-top:0.6rem;">
+                        <summary style="cursor:pointer; font-weight:600; color:var(--orange,#f97316);">
+                            🔍 Oluşturulan Prompt'u Görüntüle
+                        </summary>
+                        <pre style="margin-top:0.6rem; white-space:pre-wrap; background:var(--input-bg,#f8fafc);
+                                    padding:0.75rem; border-radius:8px; border:1px solid var(--border,#e5e7eb);
+                                    font-family:monospace; font-size:0.78rem; line-height:1.6;
+                                    max-height:300px; overflow-y:auto;">${prompt.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
+                    </details>
                 `;
             }
         }

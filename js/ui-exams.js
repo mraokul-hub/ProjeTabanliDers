@@ -4364,6 +4364,273 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             if (classes.includes(currentVal)) select.value = currentVal;
         }
 
+        function getEffectiveFormsTeacherUid() {
+            const activeUid = (typeof window !== 'undefined' && window.activeWorkspaceUid)
+                ? String(window.activeWorkspaceUid).trim()
+                : '';
+            if (activeUid) return activeUid;
+
+            const currentUserObj = (typeof window !== 'undefined' && window.currentUser)
+                || ((typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null);
+            const isAdmin = (currentUserObj && currentUserObj.email && currentUserObj.email.toLowerCase().trim() === 'mremzi@gmail.com')
+                || (typeof window !== 'undefined' && !!window.isAdminUser);
+
+            if (isAdmin) return '';
+            return (currentUserObj && currentUserObj.uid) ? String(currentUserObj.uid).trim() : '';
+        }
+
+        function resolveFormDisplayConfig(formType, sinif) {
+            const normalizedType = formType || 'auto';
+            const isLgs8 = normalizedType.startsWith('lgs')
+                ? true
+                : (normalizedType === 'classic' ? false : String(sinif || '').trim().startsWith('8'));
+
+            const showBefore = (normalizedType === 'auto' || normalizedType === 'lgs_both' || normalizedType === 'lgs_before' || normalizedType === 'classic' || normalizedType === 'all');
+            const showAfter = (normalizedType === 'auto' || normalizedType === 'lgs_both' || normalizedType === 'lgs_after' || normalizedType === 'classic' || normalizedType === 'all');
+            const showVak = (normalizedType === 'vak' || normalizedType === 'all');
+
+            return {
+                formType: normalizedType,
+                isLgs8,
+                showBefore,
+                showAfter,
+                showVak
+            };
+        }
+
+        function findStudentPhoneForShare(sinif, no, ad) {
+            const list = (typeof studentData !== 'undefined' && Array.isArray(studentData))
+                ? studentData
+                : (Array.isArray(window.studentData) ? window.studentData : []);
+            const normCls = (c) => (typeof window.normSinif === 'function'
+                ? window.normSinif(c)
+                : String(c || '').trim().toUpperCase());
+            const targetCls = normCls(sinif);
+            const targetNo = String(no || '').trim();
+            const targetAd = String(ad || '').trim().toLowerCase();
+
+            let student = null;
+            if (targetCls && targetNo) {
+                student = list.find(s => s && normCls(s.sinif) === targetCls && String(s.no || '').trim() === targetNo);
+            }
+            if (!student && targetCls && targetAd) {
+                student = list.find(s => s && normCls(s.sinif) === targetCls && String(s.adSoyad || '').trim().toLowerCase() === targetAd);
+            }
+            if (!student && targetNo) {
+                student = list.find(s => s && String(s.no || '').trim() === targetNo);
+            }
+            if (!student && targetAd) {
+                student = list.find(s => s && String(s.adSoyad || '').trim().toLowerCase() === targetAd);
+            }
+            return student ? (student.veliTelefon || student.veliTel || student.telefon || student.tel || '') : '';
+        }
+
+        function buildFormSharePayload(opts) {
+            const options = opts || {};
+            const scope = options.scope === 'class' ? 'class' : 'student';
+            const platform = options.platform === 'bip' ? 'bip' : 'wa';
+            const sinif = String(options.sinif || '').trim();
+            const no = String(options.no || '').trim();
+            const ad = String(options.ad || '').trim();
+            const rawType = String(options.formType || '').trim();
+
+            let beforeUrl = String(options.beforeUrl || '').trim();
+            let afterUrl = String(options.afterUrl || '').trim();
+            let vakUrl = String(options.vakUrl || '').trim();
+
+            // Geriye dönük uyumluluk: eski çağrılar mode='vak' iken VAK linkini beforeUrl'e geçebiliyordu
+            if ((rawType === 'vak' || beforeUrl.includes('vak_formu.html')) && !vakUrl && beforeUrl) {
+                vakUrl = beforeUrl;
+                beforeUrl = '';
+            }
+            if (afterUrl.includes('vak_formu.html') && !vakUrl) {
+                vakUrl = afterUrl;
+                afterUrl = '';
+            }
+
+            // Seçilen formType'a göre yalnızca ilgili linklerin iletilmesini garanti altına al
+            if (rawType === 'vak') {
+                beforeUrl = '';
+                afterUrl = '';
+            } else if (rawType === 'lgs_before' || rawType === 'before') {
+                afterUrl = '';
+                vakUrl = '';
+            } else if (rawType === 'lgs_after' || rawType === 'after') {
+                beforeUrl = '';
+                vakUrl = '';
+            } else if (rawType === 'lgs_both' || rawType === 'classic' || rawType === 'auto' || rawType === 'both') {
+                vakUrl = '';
+            }
+
+            const hasBefore = Boolean(beforeUrl);
+            const hasAfter = Boolean(afterUrl);
+            const hasVak = Boolean(vakUrl);
+
+            let isLgs = typeof options.isLgs8 === 'boolean' ? options.isLgs8 : null;
+            if (isLgs === null) {
+                if (rawType.startsWith('lgs') || beforeUrl.includes('lgs_seans_') || afterUrl.includes('lgs_seans_')) {
+                    isLgs = true;
+                } else if (rawType === 'classic' || beforeUrl.includes('dersten_once_') || afterUrl.includes('dersten_sonra_')) {
+                    isLgs = false;
+                } else {
+                    isLgs = sinif.startsWith('8');
+                }
+            }
+
+            const isBip = platform === 'bip';
+            const b = (t) => (isBip ? t : `*${t}*`);
+            const it = (t) => (isBip ? t : `_${t}_`);
+            const platformTag = isBip ? ' (BiP)' : '';
+            const footer = it('Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur.');
+            const studentLabel = no ? `${no} - ${ad || 'Öğrencimiz'}` : (ad || 'Öğrencimiz');
+            const displaySinif = sinif || '-';
+            const linkCount = (hasBefore ? 1 : 0) + (hasAfter ? 1 : 0) + (hasVak ? 1 : 0);
+
+            // 1) YALNIZCA VAK BİLİŞSEL STİL ENVANTERİ
+            if (hasVak && !hasBefore && !hasAfter) {
+                if (scope === 'class') {
+                    const text =
+                        `🧠 ${b(`${displaySinif} SINIFI BİLİŞSEL ÖĞRENME STİLİ ENVANTERİ (VAK)${platformTag}`)}\n\n` +
+                        `Değerli Velilerimiz ve Sevgili Öğrencilerimiz,\n` +
+                        `Öğrencilerimizin Görsel, İşitsel ve Kinestetik öğrenme stillerini belirlemek amacıyla hazırlanan VAK envanter bağlantısı aşağıdadır. Bağlantı açıldığında sınıf bilgisi otomatik seçili gelecektir; öğrenci numarası ve ad-soyad girilerek kolayca doldurulabilir:\n\n` +
+                        `🔗 ${b('Sınıf VAK Envanteri Bağlantısı:')}\n${vakUrl}\n\n` +
+                        footer;
+                    return { text, modalTitle: `${displaySinif} - Bilişsel Stil Envanteri (VAK)` };
+                }
+
+                const text =
+                    `🧠 ${b(`BİLİŞSEL ÖĞRENME STİLİ ENVANTERİ (VAK)${platformTag}`)}\n` +
+                    `👤 ${b('Öğrenci:')} ${studentLabel}\n` +
+                    `🏫 ${b('Sınıf:')} ${displaySinif}\n\n` +
+                    `Değerli Velimiz,\n` +
+                    `Öğrencimizin Görsel, İşitsel veya Kinestetik öğrenme stilini belirleyerek ders çalışma yöntemlerini kendisine en uygun şekilde planlayabilmemiz için kısa VAK envanteri hazırlanmıştır.\n\n` +
+                    `Öğrencimizin aşağıdaki kişisel bağlantıya tıklayarak soruları yanıtlamasını rica ederiz (bilgileri otomatik doldurulmuş olarak açılacaktır):\n\n` +
+                    `🔗 ${b('VAK Envanteri Form Bağlantısı:')}\n${vakUrl}\n\n` +
+                    footer;
+                return { text, modalTitle: `${ad || 'Öğrenci'} - Bilişsel Stil Envanteri (VAK)` };
+            }
+
+            // 2) BÜTÜNSEL PAKET (ÖNCE / SONRA + VAK)
+            if (hasVak && (hasBefore || hasAfter)) {
+                const heading = isLgs
+                    ? 'BÜTÜNSEL LGS KOÇLUK & VAK FORM PAKETİ'
+                    : 'BÜTÜNSEL ÖĞRENCİ DEĞERLENDİRME & VAK PAKETİ';
+                const beforeTitle = isLgs ? '1. LGS Seans Öncesi Hazırlık Formu:' : '1. Aşama — Dersten Önce Hazırlık Formu:';
+                const afterTitle = isLgs ? '2. LGS Seans Sonu Çıkış Bileti:' : '3. Aşama — Dersten Sonra Değerlendirme Formu:';
+                const vakTitle = 'Bilişsel Öğrenme Stili Envanteri (VAK):';
+
+                let linksBlock = '';
+                if (hasBefore) linksBlock += `🌟 ${b(beforeTitle)}\n${beforeUrl}\n\n`;
+                if (hasAfter) linksBlock += `🏁 ${b(afterTitle)}\n${afterUrl}\n\n`;
+                linksBlock += `🧠 ${b(vakTitle)}\n${vakUrl}\n\n`;
+
+                const lgsNote = isLgs
+                    ? `📌 ${b('120 Saniye Kuralı:')} Soruda takılırsanız soruyla inatlaşmayın, turlama tekniğini uygulayın.\n\n`
+                    : '';
+
+                if (scope === 'class') {
+                    const text =
+                        `🚀 ${b(`${displaySinif} SINIFI ${heading}${platformTag}`)}\n\n` +
+                        `Değerli Velilerimiz ve Sevgili Öğrencilerimiz,\n` +
+                        `Sınıfımızın ders/seans takibi ve öğrenme stili belirleme süreçleri için hazırlanan dijital form bağlantıları aşağıdadır:\n\n` +
+                        linksBlock + lgsNote + footer;
+                    return { text, modalTitle: `${displaySinif} - Bütünsel Form & VAK Paketi` };
+                }
+
+                const text =
+                    `🚀 ${b(`${heading}${platformTag}`)}\n` +
+                    `👤 ${b('Öğrenci:')} ${studentLabel}\n` +
+                    `🏫 ${b('Sınıf:')} ${displaySinif}\n\n` +
+                    `Değerli Velimiz,\n` +
+                    `Öğrencimizin akademik takibi ve öğrenme stilinin belirlenmesi için kişisel form bağlantıları hazırlanmıştır:\n\n` +
+                    linksBlock + lgsNote + footer;
+                return { text, modalTitle: `${ad || 'Öğrenci'} - Bütünsel Form & VAK Paketi` };
+            }
+
+            // 3) LGS KOÇLUK & SEANS FORMLARI
+            if (isLgs) {
+                let heading = 'LGS BİLİŞSEL KOÇLUK & SEANS TAKİP FORMLARI';
+                let titleSuffix = 'LGS Seans Formları';
+                if (hasBefore && !hasAfter) {
+                    heading = 'LGS SEANS ÖNCESİ HAZIRLIK FORMU';
+                    titleSuffix = 'LGS Seans Öncesi Formu';
+                } else if (!hasBefore && hasAfter) {
+                    heading = 'LGS SEANS SONU ÇIKIŞ BİLETİ';
+                    titleSuffix = 'LGS Seans Sonu Çıkış Bileti';
+                }
+
+                if (scope === 'class') {
+                    let linksBlock = '';
+                    if (hasBefore) {
+                        linksBlock += `🌟 ${b('1. Seans Öncesi Hazırlık ve Hedef Sözleşmesi:')}\n(Masa başına oturmadan önce hedefinizi belirleyin)\n🔗 ${beforeUrl}\n\n`;
+                    }
+                    if (hasAfter) {
+                        linksBlock += `🏁 ${b('2. Seans Sonu Çıkış Bileti ve Hata Teşhisi:')}\n(Seansınız bittiğinde netinizi ve kök hatanızı girin)\n🔗 ${afterUrl}\n\n`;
+                    }
+                    const text =
+                        `🎯 ${b(`${displaySinif} SINIFI ${heading}${platformTag}`)}\n\n` +
+                        `Değerli Velilerimiz ve Sevgili Öğrencilerimiz,\n` +
+                        `LGS çalışma seanslarını üstbilişsel olarak takip edebilmek için hazırlanan dijital form ${linkCount > 1 ? 'bağlantıları' : 'bağlantısı'} aşağıdadır:\n\n` +
+                        linksBlock +
+                        `📌 ${b('120 Saniye Kuralını Unutmayın!')}\nSoruda takılırsanız soruyla inatlaşmayın, turlama tekniğini uygulayın. İyi çalışmalar dileriz.\n\n` +
+                        footer;
+                    return { text, modalTitle: `${displaySinif} - ${titleSuffix}` };
+                }
+
+                let linksBlock = '';
+                if (hasBefore) linksBlock += `🌟 ${b('Seans Öncesi Hazırlık Formu:')}\n🔗 ${beforeUrl}\n\n`;
+                if (hasAfter) linksBlock += `🏁 ${b('Seans Sonu Çıkış Bileti:')}\n🔗 ${afterUrl}\n\n`;
+
+                const text =
+                    `🎯 ${b(`${heading}${platformTag}`)}\n` +
+                    `👤 ${b('Öğrenci:')} ${studentLabel}\n` +
+                    `🏫 ${b('Sınıf:')} ${displaySinif}\n\n` +
+                    `Değerli Velimiz,\n` +
+                    `Öğrencimizin LGS çalışma seanslarını planlı yürütmesi ve hata teşhisini yapabilmesi için kişisel form ${linkCount > 1 ? 'bağlantıları' : 'bağlantısı'} hazırlanmıştır:\n\n` +
+                    linksBlock +
+                    `✨ ${b('Hedefine kilitlen, 120 saniye kuralına sadık kal!')}\n\n` +
+                    footer;
+                return { text, modalTitle: `${ad || 'Öğrenci'} - ${titleSuffix}` };
+            }
+
+            // 4) KLASİK / GENEL DERS DEĞERLENDİRME FORMLARI (LGS & 120 SN İBARESİ YOK)
+            let heading = 'DERS HAZIRLIK & ÖZ-DEĞERLENDİRME FORMLARI';
+            let titleSuffix = 'Ders Değerlendirme Formları';
+            if (hasBefore && !hasAfter) {
+                heading = 'DERSTEN ÖNCE HAZIRLIK FORMU';
+                titleSuffix = 'Dersten Önce Formu';
+            } else if (!hasBefore && hasAfter) {
+                heading = 'DERSTEN SONRA ÖZ-DEĞERLENDİRME FORMU';
+                titleSuffix = 'Dersten Sonra Formu';
+            }
+
+            if (scope === 'class') {
+                let linksBlock = '';
+                if (hasBefore) linksBlock += `🌟 ${b('1. Aşama — Dersten Önce Hazırlık Formu:')}\n🔗 ${beforeUrl}\n\n`;
+                if (hasAfter) linksBlock += `🏁 ${b('3. Aşama — Dersten Sonra Değerlendirme Formu:')}\n🔗 ${afterUrl}\n\n`;
+
+                const text =
+                    `📘 ${b(`${displaySinif} SINIFI ${heading}${platformTag}`)}\n\n` +
+                    `Değerli Velilerimiz ve Sevgili Öğrencilerimiz,\n` +
+                    `Ders öncesi hazırlık ve ders sonrası kazanım öz-değerlendirme süreçleri için sınıfımıza özel dijital form ${linkCount > 1 ? 'bağlantıları' : 'bağlantısı'} aşağıdadır:\n\n` +
+                    linksBlock + footer;
+                return { text, modalTitle: `${displaySinif} - ${titleSuffix}` };
+            }
+
+            let linksBlock = '';
+            if (hasBefore) linksBlock += `🌟 ${b('1. Aşama — Dersten Önce Hazırlık Formu:')}\n🔗 ${beforeUrl}\n\n`;
+            if (hasAfter) linksBlock += `🏁 ${b('3. Aşama — Dersten Sonra Değerlendirme Formu:')}\n🔗 ${afterUrl}\n\n`;
+
+            const text =
+                `📘 ${b(`${heading}${platformTag}`)}\n` +
+                `👤 ${b('Öğrenci:')} ${studentLabel}\n` +
+                `🏫 ${b('Sınıf:')} ${displaySinif}\n\n` +
+                `Değerli Velimiz,\n` +
+                `Öğrencimizin ders hazırlığını ve kazanım öz-değerlendirmesini takip edebilmemiz için kişisel form ${linkCount > 1 ? 'bağlantıları' : 'bağlantısı'} hazırlanmıştır:\n\n` +
+                linksBlock + footer;
+            return { text, modalTitle: `${ad || 'Öğrenci'} - ${titleSuffix}` };
+        }
+
         function generateStudentQRs() {
             const sinifSelect = document.getElementById('eval-class-select');
             const sinif = sinifSelect ? sinifSelect.value : '';
@@ -4381,17 +4648,18 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             }
 
             const formTypeSelect = document.getElementById('eval-form-type-select');
-            const formType = formTypeSelect ? formTypeSelect.value : 'auto';
-            const isLgs8 = formType.startsWith('lgs') ? true : (formType === 'classic' ? false : String(sinif || '').trim().startsWith('8'));
+            const { formType, isLgs8, showBefore, showAfter, showVak } = resolveFormDisplayConfig(
+                formTypeSelect ? formTypeSelect.value : 'auto',
+                sinif
+            );
             const targetMode = window.currentQRTargetMode || 'class';
 
             const baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
-            const currentTeacherUid = (window.currentUser && window.currentUser.uid) || window.activeWorkspaceUid || (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser ? firebase.auth().currentUser.uid : '');
+            const currentTeacherUid = getEffectiveFormsTeacherUid();
             const uidQueryParam = currentTeacherUid ? `&uid=${encodeURIComponent(currentTeacherUid)}` : '';
 
             const escapeFn = window.escapeHTML || function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
             const safeSinif = escapeFn(sinif);
-            const safeSinifJs = (sinif || '').replace(/'/g, "\\'");
 
             // ══════════════════════════════════════════════
             // MOD 1: SINIF GENELİ BARKOD / QR (SINIF PANOSU AFİŞİ)
@@ -4408,9 +4676,14 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 const qrAfterUrl = window.generateLocalQrDataUrl(classAfterLink, 150, isLgs8 ? '059669' : '8b5cf6');
                 const qrVakUrl = window.generateLocalQrDataUrl(classVakLink, 150, '0284c7');
 
-                let showBefore = (formType === 'auto' || formType === 'lgs_both' || formType === 'lgs_before' || formType === 'classic' || formType === 'all');
-                let showAfter = (formType === 'auto' || formType === 'lgs_both' || formType === 'lgs_after' || formType === 'classic' || formType === 'all');
-                let showVak = (formType === 'vak' || formType === 'all');
+                const headerBadgeText = formType === 'vak'
+                    ? 'Bilişsel Stil (VAK) Panosu'
+                    : (formType === 'all'
+                        ? (isLgs8 ? 'LGS & VAK Bütünsel Panosu' : 'Sınıf Genel & VAK Panosu')
+                        : (isLgs8 ? 'LGS Koçluk Seans Panosu' : 'Sınıf Genel Panosu'));
+                const headerBadgeStyle = formType === 'vak'
+                    ? 'background:rgba(2,132,199,0.12); color:#0284c7;'
+                    : 'background:rgba(234,88,12,0.12); color:#ea580c;';
 
                 const posterCard = document.createElement('div');
                 posterCard.style = "background: var(--card-bg); border: 2px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.04);";
@@ -4425,8 +4698,8 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                             Öğrenciler kamerayı tuttuğunda <strong>${safeSinif}</strong> sınıfı otomatik kilitli gelir. Öğrenci sadece numara ve adını girerek başlar.
                         </p>
                     </div>
-                    <span style="font-size:11px; font-weight:800; background:rgba(234,88,12,0.12); color:#ea580c; padding:4px 10px; border-radius:12px;">
-                        <i class="fas fa-bullseye me-1"></i> ${isLgs8 ? 'LGS Koçluk Seans Panosu' : 'Sınıf Genel Panosu'}
+                    <span style="font-size:11px; font-weight:800; ${headerBadgeStyle} padding:4px 10px; border-radius:12px;">
+                        <i class="fas ${formType === 'vak' ? 'fa-brain' : 'fa-bullseye'} me-1"></i> ${headerBadgeText}
                     </span>
                 </div>
 
@@ -4448,11 +4721,14 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                             <a href="${classBeforeLink}" target="_blank" class="btn" style="flex:1; background:#ea580c; color:white; font-size:11.5px; font-weight:700; text-decoration:none; padding:7px 8px; border-radius:6px; text-align:center;">
                                 <i class="fas fa-external-link-alt me-1"></i> Aç
                             </a>
-                            <button class="btn" style="flex:1; background:var(--border); color:var(--text-main); font-size:11.5px; font-weight:700; padding:7px 8px; border-radius:6px;" onclick="copyToClipboard('${classBeforeLink}')">
+                            <button type="button" class="btn btn-class-copy-before" style="flex:1; background:var(--border); color:var(--text-main); font-size:11.5px; font-weight:700; padding:7px 8px; border-radius:6px;">
                                 <i class="fas fa-copy me-1"></i> Kopyala
                             </button>
-                            <button class="btn" style="background:#25D366; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" onclick="shareClassFormsToWhatsApp('${safeSinifJs}', 'before', '${classBeforeLink}', '')" title="WhatsApp ile Paylaş">
+                            <button type="button" class="btn btn-class-wa-before" style="background:#25D366; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" title="WhatsApp ile Paylaş">
                                 <i class="fab fa-whatsapp"></i>
+                            </button>
+                            <button type="button" class="btn btn-class-bip-before" style="background:#00B2FF; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" title="BiP ile Paylaş">
+                                <i class="fas fa-comment-dots"></i>
                             </button>
                         </div>
                     </div>` : ''}
@@ -4474,11 +4750,14 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                             <a href="${classAfterLink}" target="_blank" class="btn" style="flex:1; background:#059669; color:white; font-size:11.5px; font-weight:700; text-decoration:none; padding:7px 8px; border-radius:6px; text-align:center;">
                                 <i class="fas fa-external-link-alt me-1"></i> Aç
                             </a>
-                            <button class="btn" style="flex:1; background:var(--border); color:var(--text-main); font-size:11.5px; font-weight:700; padding:7px 8px; border-radius:6px;" onclick="copyToClipboard('${classAfterLink}')">
+                            <button type="button" class="btn btn-class-copy-after" style="flex:1; background:var(--border); color:var(--text-main); font-size:11.5px; font-weight:700; padding:7px 8px; border-radius:6px;">
                                 <i class="fas fa-copy me-1"></i> Kopyala
                             </button>
-                            <button class="btn" style="background:#25D366; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" onclick="shareClassFormsToWhatsApp('${safeSinifJs}', 'after', '', '${classAfterLink}')" title="WhatsApp ile Paylaş">
+                            <button type="button" class="btn btn-class-wa-after" style="background:#25D366; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" title="WhatsApp ile Paylaş">
                                 <i class="fab fa-whatsapp"></i>
+                            </button>
+                            <button type="button" class="btn btn-class-bip-after" style="background:#00B2FF; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" title="BiP ile Paylaş">
+                                <i class="fas fa-comment-dots"></i>
                             </button>
                         </div>
                     </div>` : ''}
@@ -4500,11 +4779,14 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                             <a href="${classVakLink}" target="_blank" class="btn" style="flex:1; background:#0284c7; color:white; font-size:11.5px; font-weight:700; text-decoration:none; padding:7px 8px; border-radius:6px; text-align:center;">
                                 <i class="fas fa-external-link-alt me-1"></i> Aç
                             </a>
-                            <button class="btn" style="flex:1; background:var(--border); color:var(--text-main); font-size:11.5px; font-weight:700; padding:7px 8px; border-radius:6px;" onclick="copyToClipboard('${classVakLink}')">
+                            <button type="button" class="btn btn-class-copy-vak" style="flex:1; background:var(--border); color:var(--text-main); font-size:11.5px; font-weight:700; padding:7px 8px; border-radius:6px;">
                                 <i class="fas fa-copy me-1"></i> Kopyala
                             </button>
-                            <button class="btn" style="background:#25D366; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" onclick="shareClassFormsToWhatsApp('${safeSinifJs}', 'vak', '${classVakLink}', '')" title="WhatsApp ile Paylaş">
+                            <button type="button" class="btn btn-class-wa-vak" style="background:#25D366; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" title="VAK Envanterini WhatsApp ile Paylaş">
                                 <i class="fab fa-whatsapp"></i>
+                            </button>
+                            <button type="button" class="btn btn-class-bip-vak" style="background:#00B2FF; color:white; font-size:11.5px; padding:7px 10px; border-radius:6px;" title="VAK Envanterini BiP ile Paylaş">
+                                <i class="fas fa-comment-dots"></i>
                             </button>
                         </div>
                     </div>` : ''}
@@ -4512,18 +4794,52 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
 
                 <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div style="display:flex; gap:8px;">
-                        <button class="btn" style="background:#25D366; color:white; font-size:12px; font-weight:700; padding:8px 14px; border-radius:6px; display:flex; align-items:center; gap:6px;" onclick="shareClassFormsToWhatsApp('${safeSinifJs}', 'both', '${classBeforeLink}', '${classAfterLink}')">
+                        <button type="button" class="btn btn-class-wa-all" style="background:#25D366; color:white; font-size:12px; font-weight:700; padding:8px 14px; border-radius:6px; display:flex; align-items:center; gap:6px;">
                             <i class="fab fa-whatsapp"></i> Sınıfa WA Bülteni At
                         </button>
-                        <button class="btn" style="background:#00B2FF; color:white; font-size:12px; font-weight:700; padding:8px 14px; border-radius:6px; display:flex; align-items:center; gap:6px; cursor:pointer;" onclick="shareClassFormsToBip('${safeSinifJs}', 'both', '${classBeforeLink}', '${classAfterLink}')" title="Sınıf Formlarını BiP ile Paylaş (BiP Web)">
+                        <button type="button" class="btn btn-class-bip-all" style="background:#00B2FF; color:white; font-size:12px; font-weight:700; padding:8px 14px; border-radius:6px; display:flex; align-items:center; gap:6px; cursor:pointer;" title="Seçili Sınıf Formlarını BiP ile Paylaş (BiP Web)">
                             <i class="fas fa-comment-dots"></i> BiP ile Paylaş
                         </button>
                     </div>
-                    <button class="btn" style="background:#ef4444; color:white; font-size:12px; font-weight:700; padding:8px 16px; border-radius:6px; display:flex; align-items:center; gap:6px;" onclick="printQRCodes()">
+                    <button type="button" class="btn btn-class-print" style="background:#ef4444; color:white; font-size:12px; font-weight:700; padding:8px 16px; border-radius:6px; display:flex; align-items:center; gap:6px;">
                         <i class="fas fa-print"></i> Sınıf Afişini Yazdır (A4)
                     </button>
                 </div>
                 `;
+
+                const bind = (sel, fn) => {
+                    const el = posterCard.querySelector(sel);
+                    if (el) el.addEventListener('click', fn);
+                };
+                bind('.btn-class-copy-before', () => copyToClipboard(classBeforeLink));
+                bind('.btn-class-wa-before', () => shareClassFormsToWhatsApp(sinif, isLgs8 ? 'lgs_before' : 'before', classBeforeLink, '', '', isLgs8));
+                bind('.btn-class-bip-before', () => shareClassFormsToBip(sinif, isLgs8 ? 'lgs_before' : 'before', classBeforeLink, '', '', isLgs8));
+
+                bind('.btn-class-copy-after', () => copyToClipboard(classAfterLink));
+                bind('.btn-class-wa-after', () => shareClassFormsToWhatsApp(sinif, isLgs8 ? 'lgs_after' : 'after', '', classAfterLink, '', isLgs8));
+                bind('.btn-class-bip-after', () => shareClassFormsToBip(sinif, isLgs8 ? 'lgs_after' : 'after', '', classAfterLink, '', isLgs8));
+
+                bind('.btn-class-copy-vak', () => copyToClipboard(classVakLink));
+                bind('.btn-class-wa-vak', () => shareClassFormsToWhatsApp(sinif, 'vak', '', '', classVakLink, isLgs8));
+                bind('.btn-class-bip-vak', () => shareClassFormsToBip(sinif, 'vak', '', '', classVakLink, isLgs8));
+
+                bind('.btn-class-wa-all', () => shareClassFormsToWhatsApp(
+                    sinif,
+                    formType,
+                    showBefore ? classBeforeLink : '',
+                    showAfter ? classAfterLink : '',
+                    showVak ? classVakLink : '',
+                    isLgs8
+                ));
+                bind('.btn-class-bip-all', () => shareClassFormsToBip(
+                    sinif,
+                    formType,
+                    showBefore ? classBeforeLink : '',
+                    showAfter ? classAfterLink : '',
+                    showVak ? classVakLink : '',
+                    isLgs8
+                ));
+                bind('.btn-class-print', () => printQRCodes());
 
                 container.appendChild(posterCard);
                 return;
@@ -4550,23 +4866,23 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             const beforeBg = isLgs8 ? 'rgba(234, 88, 12, 0.05)' : 'rgba(245, 158, 11, 0.05)';
             const afterBg = isLgs8 ? 'rgba(5, 150, 105, 0.05)' : 'rgba(139, 92, 246, 0.05)';
 
-            let showBefore = (formType === 'auto' || formType === 'lgs_both' || formType === 'lgs_before' || formType === 'classic' || formType === 'all');
-            let showAfter = (formType === 'auto' || formType === 'lgs_both' || formType === 'lgs_after' || formType === 'classic' || formType === 'all');
-            let showVak = (formType === 'vak' || formType === 'all');
+            const cardBadgeHtml = formType === 'vak'
+                ? '<span style="font-size:10.5px; background:rgba(2,132,199,0.12); color:#0284c7; font-weight:800; padding:2px 8px; border-radius:10px;">🧠 VAK Envanteri</span>'
+                : (isLgs8
+                    ? '<span style="font-size:10.5px; background:rgba(234,88,12,0.12); color:#ea580c; font-weight:800; padding:2px 8px; border-radius:10px;">🎯 LGS Koçluk</span>'
+                    : '');
 
             studentsInClass.forEach(s => {
                 const formALink = `${baseUrl}/${beforeFile}?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParam}`;
                 const formVakLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParam}`;
                 const formDELink = `${baseUrl}/${afterFile}?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParam}`;
 
-                const qrAUrl = window.generateLocalQrDataUrl(formALink, 90, beforeColor);
-                const qrVakUrl = window.generateLocalQrDataUrl(formVakLink, 90, '0284c7');
-                const qrDEUrl = window.generateLocalQrDataUrl(formDELink, 90, afterColor);
+                const qrAUrl = showBefore ? window.generateLocalQrDataUrl(formALink, 90, beforeColor) : '';
+                const qrVakUrl = showVak ? window.generateLocalQrDataUrl(formVakLink, 90, '0284c7') : '';
+                const qrDEUrl = showAfter ? window.generateLocalQrDataUrl(formDELink, 90, afterColor) : '';
 
                 const safeName = escapeFn(s.adSoyad || '-');
                 const safeNo = escapeFn(s.no || '-');
-                const safeAdJs = (s.adSoyad || '').replace(/'/g, "\\'");
-                const safeNoJs = (s.no || '').toString().replace(/'/g, "\\'");
 
                 const card = document.createElement('div');
                 card.style = "background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02); display:flex; flex-direction:column; gap:12px;";
@@ -4575,11 +4891,11 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 <div style="border-bottom: 1px solid var(--border); padding-bottom: 8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                     <h5 style="margin: 0; color: var(--primary); font-size: 15px;"><i class="fas fa-user-graduate me-2"></i> ${safeNo} - ${safeName}</h5>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        ${isLgs8 ? '<span style="font-size:10.5px; background:rgba(234,88,12,0.12); color:#ea580c; font-weight:800; padding:2px 8px; border-radius:10px;">🎯 LGS Koçluk</span>' : ''}
-                        <button class="btn" style="padding:2px 8px; font-size:10.5px; background:#25D366; color:white; border-radius:6px; cursor:pointer;" onclick="shareStudentFormsToWhatsApp('${safeSinifJs}', '${safeNoJs}', '${safeAdJs}', '${formALink}', '${formDELink}')" title="Öğrenciye Özel Linkleri WhatsApp'tan Gönder">
+                        ${cardBadgeHtml}
+                        <button type="button" class="btn btn-student-wa" style="padding:2px 8px; font-size:10.5px; background:#25D366; color:white; border-radius:6px; cursor:pointer;" title="Öğrenciye Özel Seçili Form Linkini WhatsApp'tan Gönder">
                             <i class="fab fa-whatsapp me-1"></i> Velisine WA
                         </button>
-                        <button class="btn" style="padding:2px 8px; font-size:10.5px; background:#00B2FF; color:white; border-radius:6px; cursor:pointer;" onclick="shareStudentFormsToBip('${safeSinifJs}', '${safeNoJs}', '${safeAdJs}', '${formALink}', '${formDELink}')" title="Öğrenciye Özel Linkleri BiP ile Gönder (BiP Web)">
+                        <button type="button" class="btn btn-student-bip" style="padding:2px 8px; font-size:10.5px; background:#00B2FF; color:white; border-radius:6px; cursor:pointer;" title="Öğrenciye Özel Seçili Form Linkini BiP ile Gönder (BiP Web)">
                             <i class="fas fa-comment-dots me-1"></i> Velisine BiP
                         </button>
                     </div>
@@ -4595,7 +4911,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                             <span style="font-size: 10.5px; font-weight: 800; color: ${beforeBorderColor}; text-transform: uppercase;">${beforeLabel}</span>
                             <div style="display:flex; gap:4px; margin-top:4px;">
                                 <a href="${formALink}" target="_blank" class="btn" style="padding: 3px 6px; font-size: 9.5px; background: ${beforeBorderColor}; color: white; text-decoration: none; flex:1; text-align:center;">Aç</a>
-                                <button class="btn" style="padding: 3px 6px; font-size: 9.5px; background: var(--text-muted); flex:1;" onclick="copyToClipboard('${formALink}')">Kopyala</button>
+                                <button type="button" class="btn btn-copy-before" style="padding: 3px 6px; font-size: 9.5px; background: var(--text-muted); flex:1;">Kopyala</button>
                             </div>
                         </div>
                     </div>` : ''}
@@ -4609,7 +4925,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                             <span style="font-size: 10.5px; font-weight: 800; color: ${afterBorderColor}; text-transform: uppercase;">${afterLabel}</span>
                             <div style="display:flex; gap:4px; margin-top:4px;">
                                 <a href="${formDELink}" target="_blank" class="btn" style="padding: 3px 6px; font-size: 9.5px; background: ${afterBorderColor}; color: white; text-decoration: none; flex:1; text-align:center;">Aç</a>
-                                <button class="btn" style="padding: 3px 6px; font-size: 9.5px; background: var(--text-muted); flex:1;" onclick="copyToClipboard('${formDELink}')">Kopyala</button>
+                                <button type="button" class="btn btn-copy-after" style="padding: 3px 6px; font-size: 9.5px; background: var(--text-muted); flex:1;">Kopyala</button>
                             </div>
                         </div>
                     </div>` : ''}
@@ -4623,12 +4939,41 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                             <span style="font-size: 10.5px; font-weight: 800; color: #0284c7; text-transform: uppercase;">Bilişsel Stil (VAK)</span>
                             <div style="display:flex; gap:4px; margin-top:4px;">
                                 <a href="${formVakLink}" target="_blank" class="btn" style="padding: 3px 6px; font-size: 9.5px; background: #0284c7; color: white; text-decoration: none; flex:1; text-align:center;">Aç</a>
-                                <button class="btn" style="padding: 3px 6px; font-size: 9.5px; background: var(--text-muted); flex:1;" onclick="copyToClipboard('${formVakLink}')">Kopyala</button>
+                                <button type="button" class="btn btn-copy-vak" style="padding: 3px 6px; font-size: 9.5px; background: var(--text-muted); flex:1;">Kopyala</button>
                             </div>
                         </div>
                     </div>` : ''}
                 </div>
             `;
+
+                const bindCard = (sel, fn) => {
+                    const el = card.querySelector(sel);
+                    if (el) el.addEventListener('click', fn);
+                };
+                bindCard('.btn-student-wa', () => shareStudentFormsToWhatsApp(
+                    sinif,
+                    s.no,
+                    s.adSoyad,
+                    showBefore ? formALink : '',
+                    showAfter ? formDELink : '',
+                    showVak ? formVakLink : '',
+                    formType,
+                    isLgs8
+                ));
+                bindCard('.btn-student-bip', () => shareStudentFormsToBip(
+                    sinif,
+                    s.no,
+                    s.adSoyad,
+                    showBefore ? formALink : '',
+                    showAfter ? formDELink : '',
+                    showVak ? formVakLink : '',
+                    formType,
+                    isLgs8
+                ));
+                bindCard('.btn-copy-before', () => copyToClipboard(formALink));
+                bindCard('.btn-copy-after', () => copyToClipboard(formDELink));
+                bindCard('.btn-copy-vak', () => copyToClipboard(formVakLink));
+
                 container.appendChild(card);
             });
         }
@@ -4639,18 +4984,21 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             if (!sinif) return alert('Lütfen önce PDF olarak indirmek/yazdırmak istediğiniz sınıfı seçin.');
 
             const formTypeSelect = document.getElementById('eval-form-type-select');
-            const formType = formTypeSelect ? formTypeSelect.value : 'auto';
-            const isLgs8 = formType.startsWith('lgs') ? true : (formType === 'classic' ? false : String(sinif || '').trim().startsWith('8'));
+            const { formType, isLgs8, showBefore, showAfter, showVak } = resolveFormDisplayConfig(
+                formTypeSelect ? formTypeSelect.value : 'auto',
+                sinif
+            );
             const targetMode = window.currentQRTargetMode || 'class';
 
             const baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
-            const currentTeacherUidPrint = (window.currentUser && window.currentUser.uid) || window.activeWorkspaceUid || (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser ? firebase.auth().currentUser.uid : '');
+            const currentTeacherUidPrint = getEffectiveFormsTeacherUid();
             const uidQueryParamPrint = currentTeacherUidPrint ? `&uid=${encodeURIComponent(currentTeacherUidPrint)}` : '';
 
             const escapeFn = window.escapeHTML || function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
             const safeSinifTitle = escapeFn(sinif);
 
             const printWindow = window.open('', '_blank');
+            if (!printWindow) return alert('Yazdırma penceresi tarayıcı tarafından engellendi. Lütfen açılır pencerelere izin verin.');
 
             // ──────────────────────────────────────────────
             // A) SINIF PANOSU AFİŞİ YAZDIRMA (A4 TEK SAYFA POSTER)
@@ -4661,35 +5009,106 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
 
                 const classBeforeLink = `${baseUrl}/${beforeFile}?sinif=${encodeURIComponent(sinif)}${uidQueryParamPrint}`;
                 const classAfterLink = `${baseUrl}/${afterFile}?sinif=${encodeURIComponent(sinif)}${uidQueryParamPrint}`;
+                const classVakLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(sinif)}${uidQueryParamPrint}`;
 
-                const qrAUrl = window.generateLocalQrDataUrl(classBeforeLink, 320, isLgs8 ? 'ea580c' : 'f59e0b');
-                const qrDEUrl = window.generateLocalQrDataUrl(classAfterLink, 320, isLgs8 ? '059669' : '8b5cf6');
+                const qrAUrl = showBefore ? window.generateLocalQrDataUrl(classBeforeLink, 320, isLgs8 ? 'ea580c' : 'f59e0b') : '';
+                const qrDEUrl = showAfter ? window.generateLocalQrDataUrl(classAfterLink, 320, isLgs8 ? '059669' : '8b5cf6') : '';
+                const qrVakUrl = showVak ? window.generateLocalQrDataUrl(classVakLink, 320, '0284c7') : '';
+
+                const visibleCount = (showBefore ? 1 : 0) + (showAfter ? 1 : 0) + (showVak ? 1 : 0);
+                const gridCols = visibleCount === 1 ? 'minmax(260px, 420px)' : (visibleCount === 3 ? 'repeat(3, 1fr)' : '1fr 1fr');
+                const qrImgSize = visibleCount === 1 ? '250px' : (visibleCount === 3 ? '160px' : '200px');
+
+                const isVakOnly = (formType === 'vak');
+                const accentColor = isVakOnly ? '#0284c7' : (isLgs8 ? '#ea580c' : '#2563eb');
+                const posterDocTitle = isVakOnly
+                    ? `${safeSinifTitle} Sınıfı - Bilişsel Stil Envanteri (VAK) Afişi`
+                    : (isLgs8 ? `${safeSinifTitle} Sınıfı - LGS Seans Panosu Afişi` : `${safeSinifTitle} Sınıfı - Ders Değerlendirme Panosu Afişi`);
+                const posterHeading = isVakOnly
+                    ? `🧠 ${safeSinifTitle} SINIFI BİLİŞSEL ÖĞRENME STİLİ (VAK) PANOSU`
+                    : (formType === 'all'
+                        ? `🚀 ${safeSinifTitle} SINIFI BÜTÜNSEL FORM &amp; VAK PANOSU`
+                        : (isLgs8
+                            ? `🏛️ ${safeSinifTitle} SINIFI LGS SEANS &amp; HATA TEŞHİS PANOSU`
+                            : `📘 ${safeSinifTitle} SINIFI DERS DEĞERLENDİRME PANOSU`));
+                const show120Rule = isLgs8 && (showBefore || showAfter);
+
+                const beforeCardHtml = showBefore ? `
+                <div class="qr-card before">
+                    <span class="badge before">${isLgs8 ? '1. SEANS ÖNCESİ HAZIRLIK' : '1. AŞAMA: DERSTEN ÖNCE'}</span>
+                    <img class="qr-img" src="${qrAUrl}" alt="Önce Form QR">
+                    <ol class="instructions">
+                        <li>Kameranı QR koda tut ve formu aç.</li>
+                        <li>Öğrenci numaranı ve adını yaz.</li>
+                        <li>${isLgs8 ? 'Hedef soru, odaklanma ve 120 sn kuralını onayla!' : 'Ders öncesi hazırlık ve ön öğrenme durumunu işaretle.'}</li>
+                    </ol>
+                </div>` : '';
+
+                const afterCardHtml = showAfter ? `
+                <div class="qr-card after">
+                    <span class="badge after">${isLgs8 ? '2. SEANS SONU ÇIKIŞ BİLETİ' : '3. AŞAMA: DERSTEN SONRA'}</span>
+                    <img class="qr-img" src="${qrDEUrl}" alt="Sonra Form QR">
+                    <ol class="instructions">
+                        <li>${isLgs8 ? 'Seansın bitince QR kodu okut.' : 'Ders bitiminde QR kodu okut.'}</li>
+                        <li>${isLgs8 ? 'Toplam soru, Doğru / Yanlış / Boş gir.' : 'Öğrenci numaranı ve adını yaz.'}</li>
+                        <li>${isLgs8 ? '4 Kök Hatadan birini seç ve netini gör!' : 'Kazanım ve öz-değerlendirme sorularını tamamla.'}</li>
+                    </ol>
+                </div>` : '';
+
+                const vakCardHtml = showVak ? `
+                <div class="qr-card vak">
+                    <span class="badge vak">BİLİŞSEL STİL ENVANTERİ (VAK)</span>
+                    <img class="qr-img" src="${qrVakUrl}" alt="VAK Envanteri QR">
+                    <ol class="instructions">
+                        <li>Kameranı QR koda tut ve VAK envanterini aç.</li>
+                        <li>Öğrenci numaranı ve adını yaz (sınıf otomatik seçilidir).</li>
+                        <li>Kendine en yakın seçenekleri işaretleyerek öğrenme stilini keşfet!</li>
+                    </ol>
+                </div>` : '';
+
+                const bottomInfoHtml = show120Rule ? `
+            <div class="rule-120-box">
+                <strong>⏱️ 120 SANİYE KURALI &amp; TURLAMA TEKNİĞİ:</strong><br>
+                <span style="font-size: 12.5px; color: #475569;">
+                    Bir soruda 120 saniyede net bir algoritma kuramazsanız soruyla inatlaşmayın! Yanına (?) işareti koyup turlama tekniğiyle sonraki soruya geçin.
+                </span>
+            </div>` : (isVakOnly ? `
+            <div class="vak-info-box">
+                <strong>🧠 GÖRSEL • İŞİTSEL • KİNESTETİK (VAK) ÖĞRENME STİLİ:</strong><br>
+                <span style="font-size: 12.5px; color: #475569;">
+                    Bu envanter bir sınav değildir; doğru ya da yanlış cevabı yoktur. Kendini en rahat hissettiğin öğrenme yolunu işaretle, çalışma stratejini birlikte güçlendirelim!
+                </span>
+            </div>` : '');
 
                 let posterHtml = `<!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>${safeSinifTitle} Sınıfı - LGS Seans Panosu Afişi</title>
+    <title>${posterDocTitle}</title>
     <style>
         @page { size: A4 portrait; margin: 12mm; }
         * { box-sizing: border-box; }
         body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 15px; color: #1e293b; background: #fff; }
-        .poster-container { border: 4px double #ea580c; border-radius: 16px; padding: 24px; text-align: center; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
-        .motto-bar { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #ea580c; margin-bottom: 6px; }
-        h1 { margin: 0 0 6px 0; font-size: 26px; color: #0f172a; font-weight: 900; }
+        .poster-container { border: 4px double ${accentColor}; border-radius: 16px; padding: 24px; text-align: center; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+        .motto-bar { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: ${accentColor}; margin-bottom: 6px; }
+        h1 { margin: 0 0 6px 0; font-size: 24px; color: #0f172a; font-weight: 900; }
         .subtitle { font-size: 14px; color: #64748b; margin-bottom: 22px; font-weight: 600; }
-        .qr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .qr-grid { display: grid; grid-template-columns: ${gridCols}; justify-content: center; gap: 20px; margin-bottom: 20px; }
         .qr-card { border: 2.5px solid #e2e8f0; border-radius: 14px; padding: 20px 14px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
         .qr-card.before { border-color: #ea580c; background: #fffbf7; }
         .qr-card.after { border-color: #059669; background: #f0fdf4; }
+        .qr-card.vak { border-color: #0284c7; background: #f0f9ff; }
         .badge { font-size: 12px; font-weight: 800; padding: 5px 14px; border-radius: 20px; text-transform: uppercase; margin-bottom: 12px; }
         .badge.before { background: #ea580c; color: #fff; }
         .badge.after { background: #059669; color: #fff; }
-        .qr-img { width: 200px; height: 200px; padding: 8px; background: #fff; border: 1.5px solid #cbd5e1; border-radius: 10px; margin-bottom: 12px; }
+        .badge.vak { background: #0284c7; color: #fff; }
+        .qr-img { width: ${qrImgSize}; height: ${qrImgSize}; padding: 8px; background: #fff; border: 1.5px solid #cbd5e1; border-radius: 10px; margin-bottom: 12px; }
         .instructions { font-size: 13px; line-height: 1.45; color: #334155; margin: 0; text-align: left; }
         .instructions li { margin-bottom: 4px; font-weight: 600; }
         .rule-120-box { background: #fef2f2; border: 2px dashed #dc2626; border-radius: 10px; padding: 12px 18px; margin-top: 15px; }
         .rule-120-box strong { color: #dc2626; font-size: 14px; }
+        .vak-info-box { background: #f0f9ff; border: 2px dashed #0284c7; border-radius: 10px; padding: 12px 18px; margin-top: 15px; }
+        .vak-info-box strong { color: #0284c7; font-size: 14px; }
         .footer { font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 15px; display: flex; justify-content: space-between; }
         @media print {
             body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -4700,39 +5119,16 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     <div class="poster-container">
         <div>
             <div class="motto-bar">T.C. MİLLÎ EĞİTİM BAKANLIĞI MAARİF MODELİ &bull; BİLİŞSEL KOÇLUK SİSTEMİ</div>
-            <h1>🏛️ ${safeSinifTitle} SINIFI LGS SEANS &amp; HATA TEŞHİS PANOSU</h1>
-            <div class="subtitle">Telefonunuzun kamerası ile QR kodu okutun, sınıfınız kilitli gelsin!</div>
+            <h1>${posterHeading}</h1>
+            <div class="subtitle">Telefonunuzun kamerası ile QR kodu okutun, sınıfınız otomatik seçili gelsin!</div>
 
             <div class="qr-grid">
-                <!-- Seans Öncesi -->
-                <div class="qr-card before">
-                    <span class="badge before">1. SEANS ÖNCESİ HAZIRLIK</span>
-                    <img class="qr-img" src="${qrAUrl}" alt="Seans Öncesi QR">
-                    <ol class="instructions">
-                        <li>Kameranı QR koda tut ve formu aç.</li>
-                        <li>Öğrenci numaranı ve adını yaz.</li>
-                        <li>Hedef soru, odaklanma ve 120 sn kuralını onayla!</li>
-                    </ol>
-                </div>
-
-                <!-- Seans Sonu -->
-                <div class="qr-card after">
-                    <span class="badge after">2. SEANS SONU ÇIKIŞ BİLETİ</span>
-                    <img class="qr-img" src="${qrDEUrl}" alt="Seans Sonu QR">
-                    <ol class="instructions">
-                        <li>Seansın bitince QR kodu okut.</li>
-                        <li>Toplam soru, Doğru / Yanlış / Boş gir.</li>
-                        <li>4 Kök Hatadan birini seç ve netini gör!</li>
-                    </ol>
-                </div>
+                ${beforeCardHtml}
+                ${afterCardHtml}
+                ${vakCardHtml}
             </div>
 
-            <div class="rule-120-box">
-                <strong>⏱️ 120 SANİYE KURALI &amp; TURLAMA TEKNİĞİ:</strong><br>
-                <span style="font-size: 12.5px; color: #475569;">
-                    Bir soruda 120 saniyede net bir algoritma kuramazsanız soruyla inatlaşmayın! Yanına (?) işareti koyup turlama tekniğiyle sonraki soruya geçin.
-                </span>
-            </div>
+            ${bottomInfoHtml}
         </div>
 
         <div class="footer">
@@ -4757,11 +5153,22 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             const studentsInClass = studentData.filter(s => s.sinif === sinif || (window.normSinif && window.normSinif(s.sinif) === window.normSinif(sinif))).sort((a, b) => a.no - b.no);
             if (studentsInClass.length === 0) return alert('Bu sınıfta yazdırılacak öğrenci bulunamadı.');
 
+            const visibleCount = (showBefore ? 1 : 0) + (showAfter ? 1 : 0) + (showVak ? 1 : 0);
+            const qrImgSize = visibleCount === 1 ? '115px' : '90px';
+            const isVakOnly = (formType === 'vak');
+            const sheetTitle = isVakOnly
+                ? `${safeSinifTitle} Sınıfı - Bireysel VAK Bilişsel Stil QR Fişleri`
+                : `${safeSinifTitle} Sınıfı - Bireysel Öğrenci QR Fişleri`;
+            const badgeText = isVakOnly
+                ? '[VAK Envanteri]'
+                : (formType === 'all' ? '[Bütünsel Paket]' : (isLgs8 ? '[LGS Koçluk]' : '[Genel Form]'));
+            const badgeColor = isVakOnly ? '#0284c7' : (isLgs8 ? '#ea580c' : '#2563eb');
+
             let html = `<!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>${safeSinifTitle} Sınıfı - Bireysel Öğrenci QR Fişleri</title>
+    <title>${sheetTitle}</title>
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 15px; color: #333; margin: 0; }
         h1 { text-align: center; color: #1e293b; margin-bottom: 18px; border-bottom: 2px solid #cbd5e1; padding-bottom: 8px; font-size: 20px; }
@@ -4770,7 +5177,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         .student-name { font-size: 14px; font-weight: bold; border-bottom: 2px solid #f1f5f9; padding-bottom: 6px; margin-bottom: 8px; color: #0f172a; display: flex; justify-content: space-between; align-items: center; }
         .qr-container { display: flex; justify-content: space-around; gap: 8px; }
         .qr-box { text-align: center; }
-        .qr-box img { width: 90px; height: 90px; margin-bottom: 4px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 3px; }
+        .qr-box img { width: ${qrImgSize}; height: ${qrImgSize}; margin-bottom: 4px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 3px; }
         .qr-title { font-size: 10.5px; font-weight: bold; }
         .color-1 { color: #ea580c; }
         .color-2 { color: #059669; }
@@ -4781,7 +5188,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     </style>
 </head>
 <body>
-    <h1>${safeSinifTitle} Sınıfı - Bireysel Öğrenci QR Fişleri</h1>
+    <h1>${sheetTitle}</h1>
     <div class="grid">`;
 
             studentsInClass.forEach(s => {
@@ -4800,32 +5207,35 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
                 const formVakLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParamPrint}`;
                 const formDELink = `${baseUrl}/${afterFile}?sinif=${encodeURIComponent(sinif)}&no=${encodeURIComponent(s.no)}&ad=${encodeURIComponent(s.adSoyad)}${uidQueryParamPrint}`;
 
-                const qrAUrl = window.generateLocalQrDataUrl(formALink, 250, beforeColor);
-                const qrVakUrl = window.generateLocalQrDataUrl(formVakLink, 250, '0284c7');
-                const qrDEUrl = window.generateLocalQrDataUrl(formDELink, 250, afterColor);
+                const qrAUrl = showBefore ? window.generateLocalQrDataUrl(formALink, 250, beforeColor) : '';
+                const qrVakUrl = showVak ? window.generateLocalQrDataUrl(formVakLink, 250, '0284c7') : '';
+                const qrDEUrl = showAfter ? window.generateLocalQrDataUrl(formDELink, 250, afterColor) : '';
 
                 html += `
                 <div class="student-card">
                     <div class="student-name">
                         <span>${safeNo} - ${safeName}</span>
-                        <span style="font-size:10px; color:${isLgs8 ? '#ea580c' : '#0284c7'}; font-weight:700;">${isLgs8 ? '[LGS Koçluk]' : '[Genel Form]'}</span>
+                        <span style="font-size:10px; color:${badgeColor}; font-weight:700;">${badgeText}</span>
                     </div>
                     <div class="qr-container">
+                        ${showBefore ? `
                         <div class="qr-box">
                             <img src="${qrAUrl}" alt="QR">
                             <div class="qr-title color-1">${beforeTitle}</div>
                             <div style="font-size:9px; color:#64748b;">${beforeSub}</div>
-                        </div>
+                        </div>` : ''}
+                        ${showAfter ? `
                         <div class="qr-box">
                             <img src="${qrDEUrl}" alt="QR">
                             <div class="qr-title color-2">${afterTitle}</div>
                             <div style="font-size:9px; color:#64748b;">${afterSub}</div>
-                        </div>
+                        </div>` : ''}
+                        ${showVak ? `
                         <div class="qr-box">
                             <img src="${qrVakUrl}" alt="QR">
                             <div class="qr-title color-3">BİLİŞSEL STİL</div>
                             <div style="font-size:9px; color:#64748b;">(VAK Envanteri)</div>
-                        </div>
+                        </div>` : ''}
                     </div>
                 </div>`;
             });
@@ -4856,65 +5266,76 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
             }
         }
 
-        function shareClassFormsToWhatsApp(sinif, mode, beforeUrl, afterUrl) {
-            let msg = `🎯 *${sinif} Sınıfı LGS Bilişsel Seans Formları*\n\nDeğerli Öğrencilerimiz,\nLGS çalışma seanslarınızı üstbilişsel olarak takip edebilmeniz için hazırlanan dijital form linkleri aşağıdadır:\n\n`;
-            if (beforeUrl) {
-                msg += `🌟 *1. Seans Öncesi Hazırlık ve Hedef Sözleşmesi:*\n(Masa başına oturmadan önce hedefinizi belirleyin)\n🔗 ${beforeUrl}\n\n`;
-            }
-            if (afterUrl) {
-                msg += `🏁 *2. Seans Sonu Çıkış Bileti ve Hata Teşhisi:*\n(Seansınız bittiğinde netinizi ve kök hatanızı girin)\n🔗 ${afterUrl}\n\n`;
-            }
-            msg += `📌 *120 Saniye Kuralını Unutmayın!*\nSoruda takılırsanız soruyla inatlaşmayın, turlama tekniğini uygulayın. İyi çalışmalar dileriz.`;
-            window.open('https://api.whatsapp.com/send/?text=' + encodeURIComponent(msg), '_blank');
+        function shareClassFormsToWhatsApp(sinif, mode, beforeUrl, afterUrl, vakUrl, isLgs8) {
+            const payload = buildFormSharePayload({
+                scope: 'class',
+                formType: mode,
+                isLgs8: typeof isLgs8 === 'boolean' ? isLgs8 : undefined,
+                sinif,
+                beforeUrl,
+                afterUrl,
+                vakUrl,
+                platform: 'wa'
+            });
+            window.open('https://api.whatsapp.com/send/?text=' + encodeURIComponent(payload.text), '_blank');
         }
 
-        function shareClassFormsToBip(sinif, mode, beforeUrl, afterUrl) {
-            let msg = `🎯 ${sinif} Sınıfı LGS Bilişsel Koçluk Formları (BiP) 🎯\n\nDeğerli Velilerimiz ve Sevgili Öğrencilerimiz,\nÇalışma seanslarınızı analiz etmek ve net/hata kök nedenlerini tespit etmek için kişisel form linkleri hazırlanmıştır:\n\n`;
-            if (beforeUrl) {
-                msg += `🌟 1. Seans Öncesi Hazırlık ve Hedef Belirleme:\n🔗 ${beforeUrl}\n\n`;
-            }
-            if (afterUrl) {
-                msg += `🏁 2. Seans Sonu Çıkış Bileti ve Hata Teşhisi:\n(Seansınız bittiğinde netinizi ve kök hatanızı girin)\n🔗 ${afterUrl}\n\n`;
-            }
-            msg += `📌 120 Saniye Kuralını Unutmayın!\nSoruda takılırsanız soruyla inatlaşmayın, turlama tekniğini uygulayın. İyi çalışmalar dileriz.`;
+        function shareClassFormsToBip(sinif, mode, beforeUrl, afterUrl, vakUrl, isLgs8) {
+            const payload = buildFormSharePayload({
+                scope: 'class',
+                formType: mode,
+                isLgs8: typeof isLgs8 === 'boolean' ? isLgs8 : undefined,
+                sinif,
+                beforeUrl,
+                afterUrl,
+                vakUrl,
+                platform: 'bip'
+            });
 
             if (typeof window.shareViaBip === 'function') {
-                window.shareViaBip(msg, `${sinif} - Seans Formları`);
+                window.shareViaBip(payload.text, payload.modalTitle);
             } else {
-                if (typeof window.copyToClipboard === 'function') window.copyToClipboard(msg);
+                if (typeof window.copyToClipboard === 'function') window.copyToClipboard(payload.text);
                 window.open('https://web.bip.com/', '_blank');
             }
         }
 
-        function shareStudentFormsToWhatsApp(sinif, no, ad, beforeUrl, afterUrl) {
-            let msg = `🎯 *LGS Bilişsel Koçluk & Seans Takip Formu*\n\nSevgili *${ad}* (${sinif} - No: ${no}),\nLGS çalışma seanslarını kaydetmen ve hata teşhisini yapman için kişisel form linklerin hazırlandı:\n\n`;
-            if (beforeUrl) {
-                msg += `🌟 *Seans Öncesi Hazırlık Formun:*\n🔗 ${beforeUrl}\n\n`;
-            }
-            if (afterUrl) {
-                msg += `🏁 *Seans Sonu Çıkış Biletin:*\n🔗 ${afterUrl}\n\n`;
-            }
-            msg += `✨ *Hedefine kilitlen, 120 saniye kuralına sadık kal!*`;
-            window.open('https://api.whatsapp.com/send/?text=' + encodeURIComponent(msg), '_blank');
+        function shareStudentFormsToWhatsApp(sinif, no, ad, beforeUrl, afterUrl, vakUrl, formType, isLgs8) {
+            const payload = buildFormSharePayload({
+                scope: 'student',
+                formType,
+                isLgs8: typeof isLgs8 === 'boolean' ? isLgs8 : undefined,
+                sinif,
+                no,
+                ad,
+                beforeUrl,
+                afterUrl,
+                vakUrl,
+                platform: 'wa'
+            });
+            window.open('https://api.whatsapp.com/send/?text=' + encodeURIComponent(payload.text), '_blank');
         }
 
-        function shareStudentFormsToBip(sinif, no, ad, beforeUrl, afterUrl) {
-            let msg = `🎯 LGS Bilişsel Koçluk & Seans Takip Formu (BiP)\n\nSevgili ${ad} (${sinif} - No: ${no}),\nLGS çalışma seanslarını kaydetmen ve hata teşhisini yapman için kişisel form linklerin hazırlandı:\n\n`;
-            if (beforeUrl) {
-                msg += `🌟 Seans Öncesi Hazırlık Formun:\n🔗 ${beforeUrl}\n\n`;
-            }
-            if (afterUrl) {
-                msg += `🏁 Seans Sonu Çıkış Biletin:\n🔗 ${afterUrl}\n\n`;
-            }
-            msg += `✨ Hedefine kilitlen, 120 saniye kuralına sadık kal!`;
+        function shareStudentFormsToBip(sinif, no, ad, beforeUrl, afterUrl, vakUrl, formType, isLgs8) {
+            const payload = buildFormSharePayload({
+                scope: 'student',
+                formType,
+                isLgs8: typeof isLgs8 === 'boolean' ? isLgs8 : undefined,
+                sinif,
+                no,
+                ad,
+                beforeUrl,
+                afterUrl,
+                vakUrl,
+                platform: 'bip'
+            });
 
-            const student = (window.studentData || []).find(s => String(s.no) === String(no) || (s.adSoyad && s.adSoyad.trim().toLowerCase() === String(ad || '').trim().toLowerCase()));
-            const phone = student ? (student.veliTelefon || student.veliTel || student.telefon || student.tel || '') : '';
+            const phone = findStudentPhoneForShare(sinif, no, ad);
 
             if (typeof window.shareViaBip === 'function') {
-                window.shareViaBip(msg, `${ad} - Seans Formları`, phone);
+                window.shareViaBip(payload.text, payload.modalTitle, phone);
             } else {
-                if (typeof window.copyToClipboard === 'function') window.copyToClipboard(msg);
+                if (typeof window.copyToClipboard === 'function') window.copyToClipboard(payload.text);
                 window.open('https://web.bip.com/', '_blank');
             }
         }
@@ -4923,6 +5344,8 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         window.updateEvalClassDropdown = updateEvalClassDropdown;
         window.setQRTargetMode = setQRTargetMode;
         window.quickTargetQR = quickTargetQR;
+        window.getEffectiveFormsTeacherUid = getEffectiveFormsTeacherUid;
+        window.buildFormSharePayload = buildFormSharePayload;
         window.generateStudentQRs = generateStudentQRs;
         window.printQRCodes = printQRCodes;
         window.copyToClipboard = copyToClipboard;

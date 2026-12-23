@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Veli 7 Günlük (D/Y/B) Soru Çözüm Takip Sistemi</title>
-    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-analytics-compat.js"></script>
     <script src="firebase-config.js?v=2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
@@ -3211,6 +3212,210 @@
                 return { attempted: pending.length, synced, errors };
             },
 
+            /**
+             * Yetkili öğretmen/yönetici kendi tarayıcısından "Forma Git" ile açtığında
+             * Firebase RTDB (soru_takip_forms/{uid}/{sid}) altındaki veli kayıtlarını
+             * okuyup 7 Günlük Takip deposuna yükler (haftalik7 + revizyonlar + haftalik5 + tekli/OMR).
+             * Velinin kendi cihazında (oturumsuz/anonim) hiçbir okuma yapılmaz; gizlilik korunur.
+             */
+            async loadFromCloud() {
+                if (!uid || !sid || !isFirebaseReady()) {
+                    return { loaded: false, count: 0, reason: 'not_ready' };
+                }
+                try {
+                    const authInst = (typeof firebase.auth === 'function') ? firebase.auth() : null;
+                    const user = authInst ? authInst.currentUser : null;
+                    if (!user || user.isAnonymous) {
+                        return { loaded: false, count: 0, reason: 'not_authorized_user' };
+                    }
+                } catch (_) {
+                    return { loaded: false, count: 0, reason: 'auth_unavailable' };
+                }
+
+                try {
+                    const snap = await firebase.database().ref(`soru_takip_forms/${uid}/${sid}`).once('value');
+                    const rawData = snap ? snap.val() : null;
+
+                    const existingStore = this._readStore();
+                    const nextStore = {};
+
+                    // Henüz buluta ulaşmamış yerel kayıtları koru
+                    Object.entries(existingStore).forEach(([dayKey, rec]) => {
+                        if (rec && rec.cloudSynced === false) {
+                            nextStore[dayKey] = rec;
+                        }
+                    });
+
+                    if (rawData && typeof rawData === 'object') {
+                        const h7ByDay = new Map();
+                        const h5ByDay = new Map();
+                        const singleEntries = [];
+
+                        Object.entries(rawData).forEach(([key, entry]) => {
+                            if (!entry || typeof entry !== 'object') return;
+                            const dayKey = String(entry.gunTarihi || entry.tarih || '').slice(0, 10);
+                            if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return;
+
+                            if (entry.mod === 'haftalik7') {
+                                if (!h7ByDay.has(dayKey)) h7ByDay.set(dayKey, []);
+                                h7ByDay.get(dayKey).push({ key, entry });
+                            } else if (entry.mod === 'haftalik5') {
+                                h5ByDay.set(dayKey, { key, entry });
+                            } else if (entry.ders && (entry.dogru !== undefined || entry.yanlis !== undefined || entry.bos !== undefined)) {
+                                singleEntries.push({ key, dayKey, entry });
+                            }
+                        });
+
+                        const scoreRev = item => {
+                            const e = item.entry || {};
+                            const rTs = Number(e.revisionTs) || 0;
+                            if (rTs > 0) return rTs;
+                            const isoTs = e.sonGuncelleme ? Date.parse(e.sonGuncelleme) : 0;
+                            if (!isNaN(isoTs) && isoTs > 0) return isoTs;
+                            return Number(e.timestamp) || 0;
+                        };
+
+                        // 1) haftalik7 (en güncel revizyonu seç)
+                        h7ByDay.forEach((group, dayKey) => {
+                            if (nextStore[dayKey] && nextStore[dayKey].cloudSynced === false) return;
+                            const winner = group.slice().sort((a, b) => scoreRev(b) - scoreRev(a))[0].entry;
+                            const normDersler = {};
+                            let tD = 0, tY = 0, tB = 0, tOgr = 0;
+                            Object.entries(winner.dersler || {}).forEach(([k, v]) => {
+                                const norm = normalizeLessonDYB(v);
+                                if (!norm) return;
+                                const cellObj = {
+                                    d: norm.d,
+                                    y: norm.y,
+                                    b: norm.b,
+                                    kaynak: norm.kaynak,
+                                    konu: norm.konu,
+                                    soruTipi: norm.soruTipi
+                                };
+                                if (norm.ogrSoru > 0) cellObj.ogrSoru = norm.ogrSoru;
+                                normDersler[k] = cellObj;
+                                tD += norm.d; tY += norm.y; tB += norm.b; tOgr += (norm.ogrSoru || 0);
+                            });
+                            if (Object.keys(normDersler).length === 0) return;
+
+                            const recObj = {
+                                id: `7g_${dayKey}`,
+                                mod: 'haftalik7',
+                                donemBaslangic: winner.donemBaslangic || DateLockGuard.getMondayISO(dayKey),
+                                gunTarihi: dayKey,
+                                tarih: dayKey,
+                                ders: '7 Günlük Takip',
+                                olusturmaTarihi: winner.olusturmaTarihi || dayKey,
+                                sonGuncelleme: winner.sonGuncelleme || new Date().toISOString(),
+                                dersler: normDersler,
+                                toplamDogru: tD,
+                                toplamYanlis: tY,
+                                toplamBos: tB,
+                                toplamSoru: tD + tY + tB,
+                                firebaseSyncedOnce: true,
+                                cloudSynced: true,
+                                lastCloudError: null
+                            };
+                            if (tOgr > 0) recObj.toplamOgrSoru = tOgr;
+                            nextStore[dayKey] = recObj;
+                        });
+
+                        // 2) haftalik5 (aynı günde haftalik7 yoksa)
+                        h5ByDay.forEach((item, dayKey) => {
+                            if (nextStore[dayKey]) return;
+                            const e = item.entry;
+                            nextStore[dayKey] = {
+                                id: item.key,
+                                mod: 'haftalik5',
+                                donemBaslangic: e.donemBaslangic || DateLockGuard.getMondayISO(dayKey),
+                                gunTarihi: dayKey,
+                                tarih: dayKey,
+                                ders: e.ders || '5 Günlük Takip',
+                                olusturmaTarihi: e.olusturmaTarihi || dayKey,
+                                sonGuncelleme: e.sonGuncelleme || '',
+                                dersler: e.dersler || {},
+                                toplamSoru: Number(e.toplamSoru) || 0,
+                                firebaseSyncedOnce: true,
+                                cloudSynced: true,
+                                lastCloudError: null
+                            };
+                        });
+
+                        // 3) Tekli Detaylı / Fotoğraflı / OMR kayıtlarını gün & ders bazında matrise yansıt
+                        const singleByDay = new Map();
+                        singleEntries.forEach(({ dayKey, entry }) => {
+                            if (!singleByDay.has(dayKey)) singleByDay.set(dayKey, []);
+                            singleByDay.get(dayKey).push(entry);
+                        });
+
+                        singleByDay.forEach((list, dayKey) => {
+                            if (nextStore[dayKey] && nextStore[dayKey].cloudSynced === false) return;
+                            const existingRec = nextStore[dayKey];
+                            if (existingRec && existingRec.mod === 'haftalik5') return;
+
+                            const baseDersler = existingRec ? { ...existingRec.dersler } : {};
+                            const aggregatedSingles = {};
+                            list.forEach(entry => {
+                                const canonical = resolveCanonicalLessonName(entry.ders);
+                                const subjKey = ensureSubjectFromName(canonical);
+                                if (!subjKey) return;
+                                // Aynı gün aynı ders haftalik7 içinde zaten varsa çift sayma
+                                if (existingRec && existingRec.dersler && existingRec.dersler[subjKey]) return;
+
+                                if (!aggregatedSingles[subjKey]) {
+                                    aggregatedSingles[subjKey] = { d: 0, y: 0, b: 0, kaynak: '', konu: '', soruTipi: 'temel', ogrSoru: 0 };
+                                }
+                                aggregatedSingles[subjKey].d += Math.max(0, parseInt(entry.dogru, 10) || 0);
+                                aggregatedSingles[subjKey].y += Math.max(0, parseInt(entry.yanlis, 10) || 0);
+                                aggregatedSingles[subjKey].b += Math.max(0, parseInt(entry.bos, 10) || 0);
+                                aggregatedSingles[subjKey].ogrSoru += Math.max(0, parseInt(entry.ogrSoru, 10) || 0);
+                                if (entry.kaynak) aggregatedSingles[subjKey].kaynak = InputSanitizer.sanitizeMetaText(entry.kaynak, 80).trim();
+                                if (entry.konu) aggregatedSingles[subjKey].konu = InputSanitizer.sanitizeMetaText(entry.konu, 100).trim();
+                                if (VALID_SORU_TIPLERI.includes(entry.soruTipi)) aggregatedSingles[subjKey].soruTipi = entry.soruTipi;
+                            });
+
+                            if (Object.keys(aggregatedSingles).length === 0) return;
+                            Object.values(aggregatedSingles).forEach(obj => {
+                                if (!obj.ogrSoru) delete obj.ogrSoru;
+                            });
+
+                            const mergedDersler = { ...baseDersler, ...aggregatedSingles };
+                            let tD = 0, tY = 0, tB = 0, tOgr = 0;
+                            Object.values(mergedDersler).forEach(v => {
+                                tD += (v.d || 0); tY += (v.y || 0); tB += (v.b || 0); tOgr += (v.ogrSoru || 0);
+                            });
+
+                            const recObj = {
+                                id: `7g_${dayKey}`,
+                                mod: 'haftalik7',
+                                donemBaslangic: existingRec ? existingRec.donemBaslangic : DateLockGuard.getMondayISO(dayKey),
+                                gunTarihi: dayKey,
+                                tarih: dayKey,
+                                ders: '7 Günlük Takip',
+                                olusturmaTarihi: existingRec ? existingRec.olusturmaTarihi : dayKey,
+                                sonGuncelleme: new Date().toISOString(),
+                                dersler: mergedDersler,
+                                toplamDogru: tD,
+                                toplamYanlis: tY,
+                                toplamBos: tB,
+                                toplamSoru: tD + tY + tB,
+                                firebaseSyncedOnce: Boolean(existingRec && existingRec.firebaseSyncedOnce),
+                                cloudSynced: true,
+                                lastCloudError: null
+                            };
+                            if (tOgr > 0) recObj.toplamOgrSoru = tOgr;
+                            nextStore[dayKey] = recObj;
+                        });
+                    }
+
+                    this._writeStore(nextStore);
+                    return { loaded: true, count: Object.keys(nextStore).length };
+                } catch (err) {
+                    console.warn('[VeliForm] Bulut okuma atlandı:', err && (err.code || err.message || err));
+                    return { loaded: false, count: 0, reason: err && err.message ? err.message : 'read_denied' };
+                }
+            },
+
             async _syncToFirebase(record, syncOpts = {}) {
                 const authorUid = await resolveFirebaseAuthorUid();
                 const basePath = `soru_takip_forms/${uid}/${sid}`;
@@ -3394,6 +3599,8 @@
             openMobileDays: new Set([DateLockGuard.getTodayISO()]),
             openMetaCells: new Set(), // 'YYYY-MM-DD__dersKey' bazlı açık kompakt detay panelleri
             activeModalCell: null,    // { day, subjKey } masaüstü detay modalı
+            teacherCloudLoaded: false,
+            teacherCloudCount: 0,
             draft: {} // { [gunTarihi]: { [dersKey]: { d, y, b, kaynak, konu, soruTipi, ogrSoru } } }
         };
 
@@ -4357,6 +4564,14 @@
                         badge.title = 'Bekleyen kayıtları öğretmene göndermek için tıklayın';
                         badge.onclick = () => retryPendingCloudSync(true);
                         badge.textContent = `⚠️ ${unsynced.length} kayıt öğretmene gönderilmeyi bekliyor — Tekrar Gönder ↻`;
+                    } else if (state.teacherCloudLoaded) {
+                        badge.className = 'w5-conn-badge cloud';
+                        badge.style.cursor = 'pointer';
+                        badge.title = 'Buluttaki veli verilerini yeniden yüklemek için tıklayın';
+                        badge.onclick = () => loadFromCloudForTeacher(true);
+                        badge.textContent = state.teacherCloudCount > 0
+                            ? `👨‍🏫 Öğretmen Görünümü · Buluttan ${state.teacherCloudCount} gün yüklendi ↻`
+                            : '👨‍🏫 Öğretmen Görünümü · Bulut bağlı (henüz kayıt yok) ↻';
                     } else {
                         badge.className = 'w5-conn-badge cloud';
                         badge.style.cursor = '';
@@ -4375,6 +4590,25 @@
             if (demoBox) {
                 demoBox.style.display = isDemoMode ? 'flex' : 'none';
             }
+        }
+
+        async function loadFromCloudForTeacher(showFeedback = false) {
+            if (!uid || !sid || !isFirebaseReady()) return { loaded: false, count: 0 };
+            const res = await DataService.loadFromCloud();
+            if (res.loaded) {
+                state.teacherCloudLoaded = true;
+                state.teacherCloudCount = res.count;
+                renderAll();
+                if (showFeedback) {
+                    showToast(
+                        res.count > 0
+                            ? `☁️ Buluttan ${res.count} günün veli verisi yüklendi.`
+                            : '☁️ Bulut kontrol edildi — bu öğrenci için kayıt bulunamadı.',
+                        'info'
+                    );
+                }
+            }
+            return res;
         }
 
         async function retryPendingCloudSync(showFeedback = false) {
@@ -5325,6 +5559,7 @@
             handleNumericPaste,
             saveAllPeriodChanges,
             retryPendingCloudSync,
+            loadFromCloudForTeacher,
             handleLoadTestData,
             handleClearDemoData,
             buildPeriodSummaryText,
@@ -5468,6 +5703,19 @@
             }
         }
     }, 60000);
+
+    // Öğretmen/yönetici kendi tarayıcısından "Forma Git" ile açtıysa buluttaki veli verilerini otomatik yükle
+    if (uid && sid && isFirebaseReady() && typeof firebase.auth === 'function') {
+        try {
+            let cloudHydratedOnce = false;
+            firebase.auth().onAuthStateChanged(user => {
+                if (user && !user.isAnonymous && !cloudHydratedOnce) {
+                    cloudHydratedOnce = true;
+                    Veli5GunApp.loadFromCloudForTeacher(false);
+                }
+            });
+        } catch (_) {}
+    }
 
     // Sayfa açılışında daha önceden yerel depoda kalıp buluta iletilememiş kayıtlar varsa otomatik gönder
     if (uid && sid && isFirebaseReady()) {

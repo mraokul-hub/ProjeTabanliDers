@@ -1029,8 +1029,11 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
         const recs = details.actionable_recommendations;
 
         const baseUrl = window.location.origin + window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
-        const targetUid = (window.currentUser && window.currentUser.uid) ? window.currentUser.uid : (window.activeWorkspaceUid || "");
-            const uidParam = targetUid ? `&uid=${encodeURIComponent(targetUid)}` : "";
+        const activeUid = (window.activeWorkspaceUid && String(window.activeWorkspaceUid).trim()) || '';
+        const currentUserObj = window.currentUser || ((typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null);
+        const isAdminUser = (currentUserObj && currentUserObj.email && currentUserObj.email.toLowerCase().trim() === 'mremzi@gmail.com') || !!window.isAdminUser;
+        const targetUid = activeUid || (!isAdminUser && currentUserObj && currentUserObj.uid ? currentUserObj.uid : '');
+        const uidParam = targetUid ? `&uid=${encodeURIComponent(targetUid)}` : "";
         const formLink = `${baseUrl}/vak_formu.html?sinif=${encodeURIComponent(student.sinif || '')}&no=${encodeURIComponent(student.no || '')}&ad=${encodeURIComponent(student.adSoyad || '')}${uidParam}`;
         const qrUrl = window.generateLocalQrDataUrl(formLink, 110, '0284c7');
 

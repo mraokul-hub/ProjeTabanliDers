@@ -9,7 +9,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="js/vak-engine.js"></script>
+    <script src="js/vak-engine.js?v=3"></script>
     <style>
         :root {
             --primary: #0284c7;
@@ -259,6 +259,8 @@
                 <strong>💡 Sana Özel Koçluk Tavsiyesi:</strong>
                 <ul id="res-recommendations" style="margin:6px 0 0 0; padding-left:18px;"></ul>
             </div>
+
+            <div id="save-status-note" style="margin-top:14px; font-size:12px; color:var(--text-muted);"></div>
         </div>
     </div>
 
@@ -362,16 +364,22 @@
             });
 
             // Firebase student_forms tablosuna kaydet
+            const saveNoteEl = document.getElementById('save-status-note');
             try {
-                if (window.db) {
-                    const teacherId = params.get('uid') || '_legacy';
-                const formsRef = window.db.ref('student_forms/' + teacherId);
+                const dbInstance = window.db || ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
+                if (dbInstance) {
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const teacherId = (urlParams.get('uid') || '').trim() || '_legacy';
+                    const formsRef = dbInstance.ref('student_forms/' + teacherId);
+                    const safeAd = ad.slice(0, 100);
+                    const safeNo = no.slice(0, 30);
+                    const safeSinif = sinif.slice(0, 30);
                     const formPayload = {
                         type: 'BEFORE',
                         formTitle: 'VAK Bilişsel Öğrenme Stili Envanteri',
-                        adSoyad: ad,
-                        ogrenciNo: no,
-                        sinif: sinif,
+                        adSoyad: safeAd,
+                        ogrenciNo: safeNo,
+                        sinif: safeSinif,
                         tarih: new Date().toLocaleDateString('tr-TR'),
                         timestamp: Date.now(),
                         formResponse: {
@@ -380,10 +388,35 @@
                             'VAK Detay': JSON.stringify(assessment)
                         }
                     };
-                    formsRef.push(formPayload);
+                    if (saveNoteEl) {
+                        saveNoteEl.style.color = 'var(--text-muted)';
+                        saveNoteEl.textContent = '⏳ Sonucunuz öğretmen paneline kaydediliyor...';
+                    }
+                    const pushPromise = formsRef.push(formPayload);
+                    if (pushPromise && typeof pushPromise.then === 'function') {
+                        pushPromise.then(() => {
+                            if (saveNoteEl) {
+                                saveNoteEl.style.color = '#059669';
+                                saveNoteEl.textContent = '✅ Sonucunuz öğretmen paneline başarıyla kaydedildi.';
+                            }
+                        }).catch(err => {
+                            console.error('Firebase save error:', err);
+                            if (saveNoteEl) {
+                                saveNoteEl.style.color = '#dc2626';
+                                saveNoteEl.textContent = '⚠️ Sonuç hesaplandı ancak buluta kaydedilemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.';
+                            }
+                        });
+                    }
+                } else if (saveNoteEl) {
+                    saveNoteEl.style.color = '#d97706';
+                    saveNoteEl.textContent = '⚠️ Çevrimdışı mod: Sonuç hesaplandı ancak öğretmen paneline gönderilemedi.';
                 }
             } catch (err) {
                 console.error('Firebase save error:', err);
+                if (saveNoteEl) {
+                    saveNoteEl.style.color = '#dc2626';
+                    saveNoteEl.textContent = '⚠️ Kayıt sırasında bir hata oluştu.';
+                }
             }
 
             // Sonuç ekranını doldur ve göster
