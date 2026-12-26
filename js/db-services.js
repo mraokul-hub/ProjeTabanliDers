@@ -956,6 +956,9 @@ function clearWorkspaceData() {
     if (window.OgrenciTakipUI && typeof window.OgrenciTakipUI.resetCaches === 'function') {
         window.OgrenciTakipUI.resetCaches();
     }
+    if (window.SoruTakipUI && typeof window.SoruTakipUI.resetOverviewCache === 'function') {
+        window.SoruTakipUI.resetOverviewCache();
+    }
     if (typeof renderKoclukModule === 'function') renderKoclukModule();
     if (typeof renderYksKoclukModule === 'function') renderYksKoclukModule();
     if (typeof renderChecklistList === 'function') renderChecklistList();

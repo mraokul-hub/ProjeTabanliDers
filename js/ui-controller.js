@@ -118,8 +118,12 @@ function openTab(tabId) {
 
     if (tabId === 'tab11') {
         if (window.SoruTakipUI) {
-            if (typeof window.SoruTakipUI.populateClassDropdown === 'function') window.SoruTakipUI.populateClassDropdown();
-            if (typeof window.SoruTakipUI.populateStudentDropdown === 'function') window.SoruTakipUI.populateStudentDropdown();
+            if (typeof window.SoruTakipUI.onTabOpen === 'function') {
+                window.SoruTakipUI.onTabOpen();
+            } else {
+                if (typeof window.SoruTakipUI.populateClassDropdown === 'function') window.SoruTakipUI.populateClassDropdown();
+                if (typeof window.SoruTakipUI.populateStudentDropdown === 'function') window.SoruTakipUI.populateStudentDropdown();
+            }
         }
     }
 

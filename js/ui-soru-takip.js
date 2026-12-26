@@ -30,6 +30,12 @@ document.addEventListener('DOMContentLoaded', () => {
         currentWeekNo: 1,
         scannerStream: null,
         scannerInterval: null,
+        viewMode: 'overview',          // 'overview' | 'detail'
+        overviewScope: 'period',       // 'period' | '30d' | 'all'
+        overviewSearch: '',
+        overviewSort: 'total',         // 'total' | 'recent' | 'acc' | 'no'
+        overviewIncludeEmpty: false,
+        overviewCache: { uid: '', fetchedAt: 0, loading: false, byStudent: {} },
 
         // ─────────────────────────────────────────────
         // BAŞLATICI
@@ -70,10 +76,26 @@ document.addEventListener('DOMContentLoaded', () => {
             this.scannerDropzone  = document.getElementById('soru-takip-scanner-dropzone');
             this.scannerCurrentFacingMode = 'environment';
 
+            // Özet Liste & Detay Geçiş Elemanları
+            this.overviewView            = document.getElementById('soru-takip-overview-view');
+            this.detailView              = document.getElementById('soru-takip-detail-view');
+            this.analyticsPanel          = document.getElementById('soru-takip-student-analytics-panel');
+            this.overviewKpiBar          = document.getElementById('soru-overview-kpi-bar');
+            this.overviewTableBody       = document.getElementById('soru-overview-table-body');
+            this.overviewActiveFilters   = document.getElementById('soru-overview-active-filters');
+            this.overviewScopePills      = document.getElementById('soru-overview-scope-pills');
+            this.overviewPeriodBanner    = document.getElementById('soru-overview-period-banner');
+            this.overviewSearchInput     = document.getElementById('soru-overview-search');
+            this.overviewSortSelect      = document.getElementById('soru-overview-sort');
+            this.overviewIncludeEmptyChk = document.getElementById('soru-overview-include-empty');
+            this.detailStudentTitle      = document.getElementById('soru-detail-student-title');
+            this.detailStudentMeta       = document.getElementById('soru-detail-student-meta');
+
             this.initPeriodDefaults();
             this.bindEvents();
             this.populateClassDropdown();
             this.populateStudentDropdown();
+            this.setViewMode(this.studentSelect && this.studentSelect.value ? 'detail' : 'overview', this.studentSelect ? this.studentSelect.value : '');
             window.SoruTakipUI = this;
         },
 
@@ -269,7 +291,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const sid = this.studentSelect ? this.studentSelect.value : '';
-            if (sid) this.generateLink(sid);
+            if (sid) {
+                this.generateLink(sid);
+            } else if (this.viewMode === 'overview') {
+                this.renderOverviewList();
+            }
         },
 
         // Varsayılan Haftayı ve Tarihleri Hesapla
@@ -314,9 +340,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         this.generateLink(sid);
                         this.loadStudentData(sid);
                     } else {
-                        if (this.linkOutput) this.linkOutput.value = '';
-                        if (this.tableBody) this.tableBody.innerHTML = '<tr><td colspan="10">Bir öğrenci seçiniz veya "A4 Soru Takip Formu Yazdır" butonu ile sınıfın tamamını yazdırınız.</td></tr>';
-                        this.destroyCharts();
+                        this.backToOverview(false);
+                        this.renderOverviewList();
                     }
                 });
             }
@@ -328,9 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         this.generateLink(sid);
                         this.loadStudentData(sid);
                     } else {
-                        if (this.linkOutput) this.linkOutput.value = '';
-                        if (this.tableBody) this.tableBody.innerHTML = '<tr><td colspan="10">Lütfen öğrenci seçiniz veya "Kağıt / Barkod Tara" ile kağıdı kameraya okutunuz.</td></tr>';
-                        this.destroyCharts();
+                        this.backToOverview();
                     }
                 });
             }
@@ -340,12 +363,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 this.startDateInput.addEventListener('change', () => {
                     const sid = this.studentSelect ? this.studentSelect.value : '';
                     if (sid) this.generateLink(sid);
+                    else this.renderOverviewList();
                 });
             }
             if (this.endDateInput) {
                 this.endDateInput.addEventListener('change', () => {
                     const sid = this.studentSelect ? this.studentSelect.value : '';
                     if (sid) this.generateLink(sid);
+                    else this.renderOverviewList();
                 });
             }
 
@@ -368,6 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     
                     const sid = this.studentSelect ? this.studentSelect.value : '';
                     if (sid) this.generateLink(sid);
+                    else this.renderOverviewList();
                 });
             }
 
@@ -388,6 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     
                     const sid = this.studentSelect ? this.studentSelect.value : '';
                     if (sid) this.generateLink(sid);
+                    else this.renderOverviewList();
                 });
             }
 
@@ -402,6 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     const sid = this.studentSelect ? this.studentSelect.value : '';
                     if (sid) this.generateLink(sid);
+                    else this.renderOverviewList();
                 });
             }
 
@@ -1243,10 +1271,558 @@ ${it('Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur.')}`;
         },
 
         // ─────────────────────────────────────────────
+        // ÖZET LİSTE & DETAY GÖRÜNÜMÜ MOTORU
+        // ─────────────────────────────────────────────
+        getAllStudentsList() {
+            if (Array.isArray(window.studentData) && window.studentData.length > 0) return window.studentData;
+            if (typeof studentData !== 'undefined' && Array.isArray(studentData)) return studentData;
+            return Array.isArray(window.studentData) ? window.studentData : [];
+        },
+
+        normalizeSubjectKey(raw) {
+            const s = String(raw || '').trim().toLocaleLowerCase('tr-TR');
+            if (!s) return '';
+            if (s === 'matematik' || s.startsWith('mat')) return 'matematik';
+            if (s === 'türkçe' || s === 'turkce' || s.startsWith('türk') || s.startsWith('turk')) return 'turkce';
+            if (s === 'fen' || s.startsWith('fen')) return 'fen';
+            if (s === 'sosyal' || s.startsWith('sosyal')) return 'sosyal';
+            if (s === 'ingilizce' || s === 'ing' || s.startsWith('ing')) return 'ingilizce';
+            if (s === 'din' || s.startsWith('din')) return 'din';
+            if (s === 'inkilap' || s.includes('inkılap') || s.includes('inkilap')) return 'inkilap';
+            return s;
+        },
+
+        parseEntryDateISO(entry) {
+            const raw = String((entry && (entry.gunTarihi || entry.tarih)) || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+            const tr = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+            if (tr) return `${tr[3]}-${tr[2].padStart(2, '0')}-${tr[1].padStart(2, '0')}`;
+            if (entry && Number(entry.timestamp) > 0) {
+                const d = new Date(Number(entry.timestamp));
+                if (!isNaN(d.getTime())) {
+                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                }
+            }
+            return '';
+        },
+
+        formatShortDateTR(iso) {
+            if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return '—';
+            const [y, m, d] = iso.slice(0, 10).split('-');
+            return `${d}.${m}.${y}`;
+        },
+
+        daysAgoFromISO(iso) {
+            if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
+            const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+            const target = new Date(y, m - 1, d);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            return Math.round((today.getTime() - target.getTime()) / 86400000);
+        },
+
+        setViewMode(mode, sid = '') {
+            this.viewMode = (mode === 'detail') ? 'detail' : 'overview';
+            const isDetail = this.viewMode === 'detail';
+            if (this.overviewView) this.overviewView.style.display = isDetail ? 'none' : 'block';
+            if (this.detailView) this.detailView.style.display = isDetail ? 'block' : 'none';
+            if (this.analyticsPanel) this.analyticsPanel.style.display = isDetail ? 'block' : 'none';
+
+            if (isDetail && sid) {
+                this.updateDetailHeader(sid, null);
+            }
+        },
+
+        updateDetailHeader(sid, stats) {
+            if (!this.detailStudentTitle && !this.detailStudentMeta) return;
+            const students = this.getAllStudentsList();
+            const selectedClass = this.classSelect ? this.classSelect.value : '';
+            const normCls = c => String(c || '').replace(/[\/_\-\s]/g, '').trim().toUpperCase();
+            let student = null;
+            if (selectedClass) {
+                student = students.find(s => s && String(s.no) === String(sid) && normCls(s.sinif) === normCls(selectedClass));
+            }
+            if (!student) {
+                student = students.find(s => s && String(s.no) === String(sid));
+            }
+            if (this.detailStudentTitle) {
+                this.detailStudentTitle.textContent = student
+                    ? `${student.no} - ${student.adSoyad}${student.sinif ? ' (' + student.sinif + ')' : ''}`
+                    : `Öğrenci No: ${sid}`;
+            }
+            if (this.detailStudentMeta) {
+                if (stats && stats.entryCount > 0) {
+                    const accStr = stats.acc !== null ? ` · %${stats.acc} başarı` : '';
+                    this.detailStudentMeta.textContent = `${stats.entryCount} kayıt · ${stats.total} toplam soru (${stats.dogru}D / ${stats.yanlis}Y / ${stats.bos}B)${accStr}`;
+                } else {
+                    const ders = this.dersSelect?.value || 'Tüm Dersler';
+                    this.detailStudentMeta.textContent = `Seçili ders filtresi: ${ders}`;
+                }
+            }
+        },
+
+        async onTabOpen() {
+            this.populateClassDropdown();
+            this.populateStudentDropdown();
+            const sid = this.studentSelect ? this.studentSelect.value : '';
+            if (sid) {
+                this.setViewMode('detail', sid);
+                return;
+            }
+            this.setViewMode('overview');
+            this.renderOverviewList();
+            const fetched = await this.loadOverviewData(false);
+            if (fetched || this.viewMode === 'overview') {
+                this.renderOverviewList();
+            }
+        },
+
+        async loadOverviewData(force = false) {
+            const teacherUid = this.getEffectiveTeacherUid();
+            if (!teacherUid) return false;
+            const db = window.db || ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
+            if (!db) return false;
+
+            const fresh = (this.overviewCache.uid === String(teacherUid)) && (Date.now() - this.overviewCache.fetchedAt < 90000);
+            if (!force && fresh) return false;
+            if (this.overviewCache.loading) return false;
+
+            this.overviewCache.loading = true;
+            if (this.overviewTableBody && (!fresh || force)) {
+                this.overviewTableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Soru takip listesi yükleniyor...</td></tr>';
+            }
+
+            try {
+                const snap = await db.ref(`soru_takip_forms/${teacherUid}`).once('value');
+                this.overviewCache.uid = String(teacherUid);
+                this.overviewCache.byStudent = (snap && snap.exists() && snap.val()) ? snap.val() : {};
+                this.overviewCache.fetchedAt = Date.now();
+                return true;
+            } catch (err) {
+                console.warn('[SoruTakip] Özet liste buluttan okunamadı:', err && err.message ? err.message : err);
+                return false;
+            } finally {
+                this.overviewCache.loading = false;
+            }
+        },
+
+        async refreshOverview() {
+            await this.loadOverviewData(true);
+            this.renderOverviewList();
+        },
+
+        resetOverviewCache() {
+            this.overviewCache = { uid: '', fetchedAt: 0, loading: false, byStudent: {} };
+            this.backToOverview(false);
+        },
+
+        setOverviewScope(scope) {
+            if (!['period', '30d', 'all'].includes(scope)) return;
+            this.overviewScope = scope;
+            this.renderOverviewList();
+        },
+
+        setOverviewSearch(val) {
+            this.overviewSearch = String(val || '');
+            this.renderOverviewList();
+        },
+
+        setOverviewSort(val) {
+            this.overviewSort = val || 'total';
+            this.renderOverviewList();
+        },
+
+        setOverviewIncludeEmpty(flag) {
+            this.overviewIncludeEmpty = Boolean(flag);
+            this.renderOverviewList();
+        },
+
+        computeStudentOverviewStats(rawStudentMap, opts = {}) {
+            const empty = {
+                total: 0, dogru: 0, yanlis: 0, bos: 0, acc: null,
+                activeDays: 0, entryCount: 0, ogrSoru: 0, fotoCount: 0, ynCount: 0,
+                latestDateIso: '', daysSinceLast: null, allTimeTotal: 0
+            };
+            if (!rawStudentMap || typeof rawStudentMap !== 'object') return empty;
+
+            const { cleanMap } = this.dedupeHaftalik7Data(rawStudentMap);
+            if (!cleanMap || typeof cleanMap !== 'object') return empty;
+
+            const scope = opts.scope || 'period';
+            const startDate = opts.startDate || '';
+            const endDate = opts.endDate || '';
+            const targetDersKey = this.normalizeSubjectKey(opts.ders || '');
+
+            const cutoff30 = Date.now() - (30 * 86400000);
+            const activeDaysSet = new Set();
+            let total = 0, dogru = 0, yanlis = 0, bos = 0;
+            let entryCount = 0, ogrSoru = 0, fotoCount = 0, ynCount = 0;
+            let latestDateIso = '';
+            let allTimeTotal = 0;
+
+            Object.values(cleanMap).forEach(entry => {
+                if (!entry || typeof entry !== 'object') return;
+                const dayIso = this.parseEntryDateISO(entry);
+                let inScope = true;
+                if (scope === 'period') {
+                    if (!dayIso) inScope = false;
+                    else {
+                        if (startDate && dayIso < startDate) inScope = false;
+                        if (endDate && dayIso > endDate) inScope = false;
+                    }
+                } else if (scope === '30d') {
+                    let ms = Number(entry.timestamp) || 0;
+                    if (dayIso) {
+                        const [y, m, d] = dayIso.split('-').map(Number);
+                        ms = new Date(y, m - 1, d).getTime();
+                    }
+                    inScope = ms >= cutoff30;
+                }
+
+                let eTotal = 0, eD = 0, eY = 0, eB = 0, eOgr = 0, eYn = 0;
+                if (entry.mod === 'haftalik7' || entry.mod === 'haftalik5') {
+                    const parsed = this.parseHaftalikDersler(entry);
+                    parsed.items.forEach(it => {
+                        const itemKey = this.normalizeSubjectKey(it.key || it.label);
+                        if (targetDersKey && itemKey !== targetDersKey) return;
+                        eTotal += it.total;
+                        eD += it.d;
+                        eY += it.y;
+                        eB += it.b;
+                        eOgr += (it.ogrSoru || 0);
+                        if (it.soruTipi === 'yeni-nesil' || it.soruTipi === 'karisik') eYn += it.total;
+                    });
+                    if (!targetDersKey && eOgr === 0 && parsed.toplamOgrSoru > 0) {
+                        eOgr = parsed.toplamOgrSoru;
+                    }
+                } else {
+                    const entryKey = this.normalizeSubjectKey(entry.ders);
+                    if (targetDersKey && entryKey !== targetDersKey) return;
+                    eD = Math.max(0, parseInt(entry.dogru, 10) || 0);
+                    eY = Math.max(0, parseInt(entry.yanlis, 10) || 0);
+                    eB = Math.max(0, parseInt(entry.bos, 10) || 0);
+                    eTotal = eD + eY + eB;
+                    eOgr = Math.max(0, parseInt(entry.ogrSoru, 10) || 0);
+                    if (entry.soruTipi === 'yeni-nesil' || entry.soruTipi === 'karisik') eYn = eTotal;
+                }
+
+                const hasRecord = eTotal > 0 || eOgr > 0 || Boolean(entry.fotoBase64);
+                if (!hasRecord) return;
+
+                allTimeTotal += eTotal;
+                if (!inScope) return;
+
+                total += eTotal;
+                dogru += eD;
+                yanlis += eY;
+                bos += eB;
+                ogrSoru += eOgr;
+                ynCount += eYn;
+                entryCount++;
+                if (entry.fotoBase64) fotoCount++;
+                if (dayIso) {
+                    activeDaysSet.add(dayIso);
+                    if (!latestDateIso || dayIso > latestDateIso) latestDateIso = dayIso;
+                }
+            });
+
+            const denom = dogru + yanlis;
+            const acc = denom > 0 ? Math.round((dogru / denom) * 100) : null;
+            return {
+                total, dogru, yanlis, bos, acc,
+                activeDays: activeDaysSet.size,
+                entryCount, ogrSoru, fotoCount, ynCount,
+                latestDateIso,
+                daysSinceLast: this.daysAgoFromISO(latestDateIso),
+                allTimeTotal
+            };
+        },
+
+        renderOverviewList() {
+            if (!this.overviewTableBody) return;
+
+            const escFn = (typeof window.escapeHTML === 'function')
+                ? window.escapeHTML
+                : (s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+
+            const selectedClass = this.classSelect ? this.classSelect.value : '';
+            const selectedDers  = this.dersSelect ? this.dersSelect.value : '';
+            const startDate     = this.startDateInput ? this.startDateInput.value : '';
+            const endDate       = this.endDateInput ? this.endDateInput.value : '';
+            const normCls = c => String(c || '').replace(/[\/_\-\s]/g, '').trim().toUpperCase();
+
+            // Kapsam hap butonlarını aktif hale getir
+            if (this.overviewScopePills && typeof this.overviewScopePills.querySelectorAll === 'function') {
+                this.overviewScopePills.querySelectorAll('button[data-scope]').forEach(btn => {
+                    const active = btn.getAttribute('data-scope') === this.overviewScope;
+                    btn.style.background = active ? 'var(--primary)' : 'transparent';
+                    btn.style.color = active ? '#fff' : 'var(--text-muted)';
+                });
+            }
+
+            // Aktif filtre özet rozeti
+            if (this.overviewActiveFilters) {
+                const clsTxt = selectedClass || 'Tüm Sınıflar';
+                const dersTxt = selectedDers || 'Tüm Dersler';
+                const scopeTxt = this.overviewScope === 'period'
+                    ? `${this.formatShortDateTR(startDate)} – ${this.formatShortDateTR(endDate)}`
+                    : (this.overviewScope === '30d' ? 'Son 30 Gün' : 'Tüm Kayıtlar');
+                this.overviewActiveFilters.textContent = `• ${clsTxt} · ${dersTxt} · ${scopeTxt}`;
+            }
+
+            const allStudents = this.getAllStudentsList();
+            const byStudent = (this.overviewCache && this.overviewCache.byStudent && typeof this.overviewCache.byStudent === 'object')
+                ? this.overviewCache.byStudent
+                : {};
+
+            // Öğrenci havuzu (sınıf filtresine göre)
+            const seenSids = new Set();
+            const candidates = [];
+            allStudents.forEach(s => {
+                if (!s || !s.no) return;
+                if (selectedClass && normCls(s.sinif) !== normCls(selectedClass)) return;
+                const sid = String(s.no).trim();
+                seenSids.add(sid);
+                candidates.push({ sid, no: sid, adSoyad: s.adSoyad || `Öğrenci ${sid}`, sinif: s.sinif || '' });
+            });
+
+            // Sınıf filtresi yoksa, studentData'da silinmiş/bulunmayan ancak soru kaydı olan öğrencileri de koru
+            if (!selectedClass) {
+                Object.keys(byStudent).forEach(rawSid => {
+                    const sid = String(rawSid).trim();
+                    if (!sid || seenSids.has(sid)) return;
+                    const firstRec = byStudent[rawSid] && typeof byStudent[rawSid] === 'object'
+                        ? Object.values(byStudent[rawSid]).find(x => x && (x.ogrenciAdi || x.sname || x.adSoyad))
+                        : null;
+                    candidates.push({
+                        sid,
+                        no: sid,
+                        adSoyad: (firstRec && (firstRec.ogrenciAdi || firstRec.sname || firstRec.adSoyad)) || `Öğrenci #${sid}`,
+                        sinif: (firstRec && firstRec.sinif) || '—'
+                    });
+                });
+            }
+
+            const filterOpts = {
+                scope: this.overviewScope,
+                startDate,
+                endDate,
+                ders: selectedDers
+            };
+
+            const computed = candidates.map(c => ({
+                ...c,
+                stats: this.computeStudentOverviewStats(byStudent[c.sid], filterOpts)
+            }));
+
+            const trackedInScope = computed.filter(r => r.stats.total > 0 || r.stats.entryCount > 0);
+            const otherPeriodTrackedCount = computed.filter(r => r.stats.allTimeTotal > 0).length;
+
+            // Seçili dönemde kayıt yok ama başka dönemlerde kayıt varsa akıllı geçiş çubuğu
+            if (this.overviewPeriodBanner) {
+                if (this.overviewScope === 'period' && trackedInScope.length === 0 && otherPeriodTrackedCount > 0) {
+                    this.overviewPeriodBanner.style.display = 'block';
+                    this.overviewPeriodBanner.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; border-radius:9px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); font-size:12.5px;">
+                            <div>
+                                <strong>ℹ️ Seçili dönemde (${escFn(this.formatShortDateTR(startDate))} – ${escFn(this.formatShortDateTR(endDate))}) henüz giriş yok.</strong>
+                                Diğer dönemlerde takibi yapılan <strong>${otherPeriodTrackedCount} öğrenci</strong> bulundu.
+                            </div>
+                            <div style="display:flex; gap:6px;">
+                                <button type="button" class="btn" onclick="window.SoruTakipUI.setOverviewScope('30d')" style="padding:5px 10px; font-size:11.5px; background:#d97706; color:#fff; border-radius:6px; font-weight:700; cursor:pointer;">🗓️ Son 30 Günü Göster</button>
+                                <button type="button" class="btn" onclick="window.SoruTakipUI.setOverviewScope('all')" style="padding:5px 10px; font-size:11.5px; background:var(--primary); color:#fff; border-radius:6px; font-weight:700; cursor:pointer;">♾️ Tüm Kayıtları Göster</button>
+                            </div>
+                        </div>`;
+                } else {
+                    this.overviewPeriodBanner.style.display = 'none';
+                    this.overviewPeriodBanner.innerHTML = '';
+                }
+            }
+
+            // Arama + Kayıtsızlar filtresi
+            const q = this.overviewSearch.trim().toLocaleLowerCase('tr-TR');
+            let rows = this.overviewIncludeEmpty ? computed.slice() : trackedInScope.slice();
+            if (q) {
+                rows = rows.filter(r =>
+                    String(r.no).toLocaleLowerCase('tr-TR').includes(q) ||
+                    String(r.adSoyad).toLocaleLowerCase('tr-TR').includes(q) ||
+                    String(r.sinif).toLocaleLowerCase('tr-TR').includes(q)
+                );
+            }
+
+            // Sıralama
+            rows.sort((a, b) => {
+                if (this.overviewSort === 'recent') {
+                    if (b.stats.latestDateIso !== a.stats.latestDateIso) return b.stats.latestDateIso.localeCompare(a.stats.latestDateIso);
+                    return b.stats.total - a.stats.total;
+                }
+                if (this.overviewSort === 'acc') {
+                    const aAcc = a.stats.acc === null ? -1 : a.stats.acc;
+                    const bAcc = b.stats.acc === null ? -1 : b.stats.acc;
+                    if (bAcc !== aAcc) return bAcc - aAcc;
+                    return b.stats.total - a.stats.total;
+                }
+                if (this.overviewSort === 'no') {
+                    return (parseInt(a.no, 10) || 0) - (parseInt(b.no, 10) || 0);
+                }
+                // default: 'total'
+                if (b.stats.total !== a.stats.total) return b.stats.total - a.stats.total;
+                return (parseInt(a.no, 10) || 0) - (parseInt(b.no, 10) || 0);
+            });
+
+            // 4 KPI Kartı (kapsamdaki takipli öğrenciler üzerinden)
+            const kpiSource = trackedInScope;
+            const kpiTotalQ = kpiSource.reduce((s, r) => s + r.stats.total, 0);
+            const kpiD      = kpiSource.reduce((s, r) => s + r.stats.dogru, 0);
+            const kpiY      = kpiSource.reduce((s, r) => s + r.stats.yanlis, 0);
+            const kpiB      = kpiSource.reduce((s, r) => s + r.stats.bos, 0);
+            const kpiAcc    = (kpiD + kpiY) > 0 ? Math.round((kpiD / (kpiD + kpiY)) * 100) : null;
+            const kpiOgr    = kpiSource.reduce((s, r) => s + r.stats.ogrSoru, 0);
+            const kpiFoto   = kpiSource.reduce((s, r) => s + r.stats.fotoCount, 0);
+
+            if (this.overviewKpiBar) {
+                this.overviewKpiBar.innerHTML = `
+                    <div class="form-box" style="margin:0; padding:10px 12px; border-left:4px solid #4f46e5;">
+                        <div style="font-size:11px; color:var(--text-muted); font-weight:700;">👥 TAKİPLİ ÖĞRENCİ</div>
+                        <div style="font-size:20px; font-weight:800; color:var(--text-main); margin-top:2px;">${trackedInScope.length} <span style="font-size:12px; font-weight:600; color:var(--text-muted);">/ ${candidates.length}</span></div>
+                    </div>
+                    <div class="form-box" style="margin:0; padding:10px 12px; border-left:4px solid #10b981;">
+                        <div style="font-size:11px; color:var(--text-muted); font-weight:700;">📝 TOPLAM SORU</div>
+                        <div style="font-size:20px; font-weight:800; color:#059669; margin-top:2px;">${kpiTotalQ.toLocaleString('tr-TR')}</div>
+                        <div style="font-size:10.5px; color:var(--text-muted);">${kpiD}D · ${kpiY}Y · ${kpiB}B</div>
+                    </div>
+                    <div class="form-box" style="margin:0; padding:10px 12px; border-left:4px solid #0284c7;">
+                        <div style="font-size:11px; color:var(--text-muted); font-weight:700;">🎯 ORTALAMA BAŞARI</div>
+                        <div style="font-size:20px; font-weight:800; color:#0284c7; margin-top:2px;">${kpiAcc !== null ? '%' + kpiAcc : '—'}</div>
+                        <div style="font-size:10.5px; color:var(--text-muted);">Doğru / (Doğru+Yanlış)</div>
+                    </div>
+                    <div class="form-box" style="margin:0; padding:10px 12px; border-left:4px solid #f97316;">
+                        <div style="font-size:11px; color:var(--text-muted); font-weight:700;">🙋 ÖĞR. SORU / 📷 FOTO</div>
+                        <div style="font-size:20px; font-weight:800; color:#ea580c; margin-top:2px;">${kpiOgr} <span style="font-size:13px; color:var(--text-muted);">· 📷 ${kpiFoto}</span></div>
+                    </div>
+                `;
+            }
+
+            // Tablo satırları
+            if (rows.length === 0) {
+                const msg = (this.overviewScope === 'period' && otherPeriodTrackedCount > 0)
+                    ? 'Seçili dönemde veri girişi olan öğrenci yok. Yukarıdaki butonlardan Son 30 Gün veya Tüm Kayıtlar görünümüne geçebilirsiniz.'
+                    : 'Seçili kriterlere uygun soru çözümü takip kaydı bulunamadı.';
+                this.overviewTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:26px; color:var(--text-muted);">${msg}</td></tr>`;
+                return;
+            }
+
+            this.overviewTableBody.innerHTML = rows.map(r => {
+                const st = r.stats;
+                const safeSidAttr = String(r.sid).replace(/['"\\]/g, '');
+                const hasData = st.total > 0 || st.entryCount > 0;
+
+                let recencyBadge = '<span style="color:var(--text-muted);">—</span>';
+                if (st.latestDateIso) {
+                    const days = st.daysSinceLast;
+                    let pill = '';
+                    if (days === 0) pill = '<span style="background:rgba(16,185,129,0.14); color:#059669; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:700; margin-left:4px;">Bugün</span>';
+                    else if (days !== null && days > 0 && days <= 7) pill = `<span style="background:rgba(59,130,246,0.12); color:#2563eb; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:700; margin-left:4px;">${days}g önce</span>`;
+                    else if (days !== null && days >= 14) pill = `<span style="background:rgba(239,68,68,0.12); color:#dc2626; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:700; margin-left:4px;">${days}g</span>`;
+                    recencyBadge = `<span style="font-weight:600; font-size:12px;">${escFn(this.formatShortDateTR(st.latestDateIso))}</span>${pill}`;
+                }
+
+                let accBadge = '<span style="color:var(--text-muted);">—</span>';
+                if (st.acc !== null) {
+                    const accColor = st.acc >= 80 ? '#059669' : (st.acc >= 60 ? '#2563eb' : '#dc2626');
+                    const accBg    = st.acc >= 80 ? 'rgba(16,185,129,0.12)' : (st.acc >= 60 ? 'rgba(37,99,235,0.12)' : 'rgba(239,68,68,0.12)');
+                    accBadge = `<span style="background:${accBg}; color:${accColor}; padding:3px 8px; border-radius:12px; font-weight:800; font-size:12px;">%${st.acc}</span>`;
+                }
+
+                const ynPct = st.total > 0 && st.ynCount > 0 ? Math.round((st.ynCount / st.total) * 100) : 0;
+                const dybCell = hasData
+                    ? `<span style="color:#10b981;font-weight:700;">${st.dogru}D</span> · <span style="color:#ef4444;font-weight:700;">${st.yanlis}Y</span> · <span style="color:#6b7280;font-weight:700;">${st.bos}B</span>`
+                    : '<span style="color:var(--text-muted); font-size:11.5px;">Kayıt Yok</span>';
+
+                return `
+                    <tr onclick="window.SoruTakipUI.selectStudentFromOverview('${safeSidAttr}')" style="cursor:pointer;" title="Soru çözüm ayrıntılarını görüntülemek için tıklayın">
+                        <td>
+                            <div style="font-weight:700; color:var(--text-main);">${escFn(r.no)} - ${escFn(r.adSoyad)}</div>
+                            <div style="font-size:11px; color:var(--text-muted);">${escFn(r.sinif || '—')}</div>
+                        </td>
+                        <td>${recencyBadge}</td>
+                        <td style="font-size:12px; color:var(--text-main);">${hasData ? `<strong>${st.activeDays}</strong> gün <span style="color:var(--text-muted);">(${st.entryCount} kayıt)</span>` : '—'}</td>
+                        <td>
+                            <strong style="font-size:14px; color:var(--primary);">${st.total}</strong>
+                            ${ynPct > 0 ? `<div style="font-size:10.5px; color:#7c3aed; font-weight:700;">🧠 %${ynPct} YN/Karışık</div>` : ''}
+                        </td>
+                        <td style="font-size:12px; white-space:nowrap;">${dybCell}</td>
+                        <td>${accBadge}</td>
+                        <td style="text-align:center;">${st.ogrSoru > 0 ? `<span style="color:#ea580c; font-weight:800;">🙋 ${st.ogrSoru}</span>` : '—'}</td>
+                        <td style="text-align:center; white-space:nowrap;" onclick="event.stopPropagation()">
+                            <button type="button" class="btn" onclick="window.SoruTakipUI.selectStudentFromOverview('${safeSidAttr}')"
+                                style="padding:5px 10px; font-size:11.5px; background:var(--primary); color:#fff; border-radius:6px; font-weight:700; cursor:pointer; margin-right:4px;">
+                                Detay →
+                            </button>
+                            <button type="button" class="btn" onclick="window.SoruTakipUI.openDirectFormForStudent('${safeSidAttr}')"
+                                style="padding:5px 8px; font-size:11.5px; background:#059669; color:#fff; border-radius:6px; cursor:pointer;" title="Öğrencinin formunu yeni sekmede aç">
+                                <i class="fas fa-external-link-alt"></i>
+                            </button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        },
+
+        selectStudentFromOverview(sid) {
+            const targetSid = String(sid || '').trim();
+            if (!targetSid) return;
+            if (this.studentSelect) {
+                const hasOpt = Array.from(this.studentSelect.options || []).some(o => String(o.value) === targetSid);
+                if (!hasOpt) {
+                    if (this.classSelect) this.classSelect.value = '';
+                    this.populateStudentDropdown();
+                }
+                this.studentSelect.value = targetSid;
+            }
+            this.generateLink(targetSid);
+            this.loadStudentData(targetSid);
+        },
+
+        openDirectFormForStudent(sid) {
+            const targetSid = String(sid || '').trim();
+            if (!targetSid) return;
+            this.selectStudentFromOverview(targetSid);
+            const teacherUid = this.getEffectiveTeacherUid();
+            if (teacherUid && this.overviewCache && this.overviewCache.byStudent && this.overviewCache.byStudent[targetSid]) {
+                this.lastRawSnapshot = {
+                    uid: String(teacherUid),
+                    sid: targetSid,
+                    data: this.overviewCache.byStudent[targetSid],
+                    ts: Date.now()
+                };
+            }
+            this.openDirectForm();
+        },
+
+        backToOverview(triggerRender = true) {
+            if (this.activeListener) {
+                try { this.activeListener.off(); } catch (_) {}
+                this.activeListener = null;
+            }
+            this.lastRawSnapshot = null;
+            this.currentData = [];
+            if (this.studentSelect) this.studentSelect.value = '';
+            if (this.linkOutput) this.linkOutput.value = '';
+            if (this.aiResultBox) {
+                this.aiResultBox.style.display = 'none';
+                this.aiResultBox.innerHTML = '';
+            }
+            this.destroyCharts();
+            this.setViewMode('overview');
+            if (triggerRender) this.renderOverviewList();
+        },
+
+        // ─────────────────────────────────────────────
         // FİREBASE REAL-TIME DİNLEYİCİ
         // ─────────────────────────────────────────────
         loadStudentData(sid) {
             const teacherUid = this.getEffectiveTeacherUid();
+            this.setViewMode('detail', sid);
             if (!teacherUid) return;
 
             // Önceki dinleyiciyi kapat
@@ -1270,6 +1846,10 @@ ${it('Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur.')}`;
                     data: rawData || null,
                     ts: Date.now()
                 };
+                if (this.overviewCache && this.overviewCache.uid === String(teacherUid)) {
+                    if (rawData) this.overviewCache.byStudent[String(sid)] = rawData;
+                    else delete this.overviewCache.byStudent[String(sid)];
+                }
                 if (this._lastOpenedFormWin && !this._lastOpenedFormWin.closed) {
                     try {
                         this._lastOpenedFormWin.postMessage({
@@ -1281,6 +1861,8 @@ ${it('Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur.')}`;
                     } catch (_) {}
                 }
                 const { cleanMap } = this.dedupeHaftalik7Data(rawData);
+                const detailStats = this.computeStudentOverviewStats(rawData, { scope: 'all' });
+                this.updateDetailHeader(sid, detailStats);
                 this.renderTable(cleanMap);
                 this.renderCharts(cleanMap);   // Kural 3: Grafikleri güncelle
                 this.processUnawardedXP(rawData, sid); // FAZ 1: Otomatik XP Kazanımı & Revizyon Konsolidasyonu
