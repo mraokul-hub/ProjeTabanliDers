@@ -33,8 +33,41 @@ let _lastSavedRefs = {
     checklists: {},
     kocluk: {},
     yksKocluk: {},
-    advanced_groups: {}
+    advanced_groups: {},
+    student_tracking: {}
 };
+
+window.studentTrackingData = window.studentTrackingData || {};
+
+function normalizeStudentTrackingArray(val) {
+    if (Array.isArray(val)) return val.filter(Boolean);
+    if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
+    return [];
+}
+
+function buildStudentTrackingWireFormat(rec, safeKey) {
+    if (!rec || typeof rec !== 'object') return null;
+    return {
+        studentNo: String(rec.studentNo || safeKey || '').trim(),
+        adSoyad: String(rec.adSoyad || '').trim(),
+        sinif: String(rec.sinif || '').trim(),
+        sdbAssessments: normalizeStudentTrackingArray(rec.sdbAssessments),
+        parentMeetings: normalizeStudentTrackingArray(rec.parentMeetings),
+        interventions: normalizeStudentTrackingArray(rec.interventions),
+        teacherPrivateNote: String(rec.teacherPrivateNote || ''),
+        updatedAt: rec.updatedAt || new Date().toISOString()
+    };
+}
+
+function getStudentTrackingSourceMap() {
+    if (window.studentTrackingData && typeof window.studentTrackingData === 'object' && !Array.isArray(window.studentTrackingData)) {
+        return window.studentTrackingData;
+    }
+    window.studentTrackingData = {};
+    return window.studentTrackingData;
+}
+window.getStudentTrackingSourceMap = getStudentTrackingSourceMap;
+window.buildStudentTrackingWireFormat = buildStudentTrackingWireFormat;
 
 window.invalidateChecklistSavedRef = function (chkId) {
     if (_lastSavedRefs && _lastSavedRefs.checklists) {
@@ -325,6 +358,7 @@ function saveLocalData() {
         yksKocluk: getYksKoclukSourceList(),
         exams: (typeof examData !== 'undefined' && Array.isArray(examData)) ? examData : (window.examData || []),
         advancedGroups: (window.advancedGroupData || window.regularGroupsData || (typeof advancedGroupData !== 'undefined' ? advancedGroupData : [])),
+        studentTracking: getStudentTrackingSourceMap(),
         lastUpdate: new Date().toISOString()
     };
     try {
@@ -503,7 +537,8 @@ async function _executeSaveData() {
         checklists: null,
         kocluk: null,
         yksKocluk: null,
-        advanced_groups: null
+        advanced_groups: null,
+        student_tracking: null
     };
 
     if (uid && window.db) {
@@ -788,6 +823,41 @@ async function _executeSaveData() {
             if (!currentAdv[agId]) updates[`app_data/${uid}/advanced_groups/${agId}`] = null;
         }
         candidateRefs.advanced_groups = JSON.parse(JSON.stringify(currentAdv));
+
+        // --- J. STUDENT TRACKING (10. Öğrenci Takibi — Maarif SDB, Veli Görüşme, MTSS) ---
+        let currentStudentTracking = {};
+        const stMap = getStudentTrackingSourceMap();
+        Object.entries(stMap).forEach(([rawKey, rec]) => {
+            if (!rec || typeof rec !== 'object') return;
+            const safeStKey = encodeFirebaseKey(String(rawKey)).replace(/[\/\.\#\$\/\[\]]/g, '_');
+            const wire = buildStudentTrackingWireFormat(rec, safeStKey);
+            if (!wire) return;
+            const hasContent = (
+                wire.sdbAssessments.length > 0 ||
+                wire.parentMeetings.length > 0 ||
+                wire.interventions.length > 0 ||
+                wire.teacherPrivateNote.trim() !== ''
+            );
+            if (hasContent) {
+                currentStudentTracking[safeStKey] = wire;
+            }
+        });
+
+        if (!_lastSavedRefs.student_tracking || typeof _lastSavedRefs.student_tracking !== 'object') {
+            _lastSavedRefs.student_tracking = {};
+        }
+
+        for (let stKey in currentStudentTracking) {
+            if (JSON.stringify(currentStudentTracking[stKey]) !== JSON.stringify(_lastSavedRefs.student_tracking[stKey])) {
+                updates[`app_data/${uid}/student_tracking/${stKey}`] = currentStudentTracking[stKey];
+            }
+        }
+        for (let stKey in _lastSavedRefs.student_tracking) {
+            if (!currentStudentTracking[stKey]) {
+                updates[`app_data/${uid}/student_tracking/${stKey}`] = null;
+            }
+        }
+        candidateRefs.student_tracking = JSON.parse(JSON.stringify(currentStudentTracking));
     }
 
     // 3. Değişiklikleri Firebase'e Tek Seferde Yaz (Atomik - Fail-Fast Zaman Aşımı Korumalı)
@@ -809,6 +879,7 @@ async function _executeSaveData() {
             if (candidateRefs.kocluk) _lastSavedRefs.kocluk = JSON.parse(JSON.stringify(candidateRefs.kocluk));
             if (candidateRefs.yksKocluk) _lastSavedRefs.yksKocluk = JSON.parse(JSON.stringify(candidateRefs.yksKocluk));
             if (candidateRefs.advanced_groups) _lastSavedRefs.advanced_groups = JSON.parse(JSON.stringify(candidateRefs.advanced_groups));
+            if (candidateRefs.student_tracking) _lastSavedRefs.student_tracking = JSON.parse(JSON.stringify(candidateRefs.student_tracking));
 
             setDbSyncStatus('synced', `Realtime DB Güncel (${updateCount} delta)`);
         } else if (uid && window.db) {
@@ -864,6 +935,8 @@ function clearWorkspaceData() {
     window.projeGruplariData = [];
     groupData = {};
     window.groupData = {};
+    window.studentTrackingData = {};
+    window._cachedStudentForms = [];
 
     _lastSavedRefs = {
         students: {},
@@ -875,10 +948,14 @@ function clearWorkspaceData() {
         checklists: {},
         kocluk: {},
         yksKocluk: {},
-        advanced_groups: {}
+        advanced_groups: {},
+        student_tracking: {}
     };
 
     if (typeof fullUIRender === 'function') fullUIRender();
+    if (window.OgrenciTakipUI && typeof window.OgrenciTakipUI.resetCaches === 'function') {
+        window.OgrenciTakipUI.resetCaches();
+    }
     if (typeof renderKoclukModule === 'function') renderKoclukModule();
     if (typeof renderYksKoclukModule === 'function') renderYksKoclukModule();
     if (typeof renderChecklistList === 'function') renderChecklistList();
@@ -1241,6 +1318,49 @@ async function loadFromLocalStorage(uidOverride = null) {
                 _lastSavedRefs.yksKocluk = {};
                 if (typeof renderYksKoclukModule === 'function') renderYksKoclukModule();
             }
+        }
+
+        // 3.7. Öğrenci Takibi (Maarif SDB, Veli Görüşme, MTSS) Verilerini Doğrudan Sunucudan Çek
+        let stTrackingFound = false;
+        try {
+            const stSnap = await withTimeout(
+                window.db.ref('app_data/' + uid + '/student_tracking').once('value'),
+                7000,
+                "Öğrenci Takibi verisi sunucudan çekilemedi (Zaman Aşımı)"
+            );
+            if (stSnap.exists()) {
+                const stVal = stSnap.val();
+                const normalizedMap = {};
+                if (stVal && typeof stVal === 'object') {
+                    Object.entries(stVal).forEach(([fbKey, rec]) => {
+                        if (rec && typeof rec === 'object') {
+                            const safeKey = encodeFirebaseKey(fbKey).replace(/[\/\.\#\$\/\[\]]/g, '_');
+                            normalizedMap[safeKey] = buildStudentTrackingWireFormat(rec, safeKey);
+                        }
+                    });
+                }
+                window.studentTrackingData = normalizedMap;
+                _lastSavedRefs.student_tracking = JSON.parse(JSON.stringify(normalizedMap));
+                stTrackingFound = true;
+            }
+        } catch (e) {
+            console.warn("Firebase student_tracking doğrudan yükleme hatası:", e);
+        }
+
+        if (!stTrackingFound) {
+            let localStMap = {};
+            try {
+                const userKey = uid ? `${STORAGE_KEY}_${uid}` : STORAGE_KEY;
+                const cachedRaw = localStorage.getItem(userKey) || localStorage.getItem(STORAGE_KEY);
+                if (cachedRaw) {
+                    const parsed = JSON.parse(cachedRaw);
+                    if (parsed.studentTracking && typeof parsed.studentTracking === 'object' && !Array.isArray(parsed.studentTracking)) {
+                        localStMap = parsed.studentTracking;
+                    }
+                }
+            } catch (_) { }
+            window.studentTrackingData = localStMap;
+            _lastSavedRefs.student_tracking = {};
         }
 
         // 4. Canlı dinleyicileri bağla
@@ -1664,6 +1784,30 @@ function attachListeners(uid) {
             renderYksKoclukModule();
         }
     });
+
+    // 10. Öğrenci Takibi (Maarif SDB, Veli Görüşme, MTSS) Canlı Dinleyicisi
+    const stTrackingRef = db.ref(`app_data/${uid}/student_tracking`);
+    _activeDbListeners.push(stTrackingRef);
+    stTrackingRef.on('value', snap => {
+        const val = snap.val();
+        if (val && typeof val === 'object') {
+            const normalizedMap = {};
+            Object.entries(val).forEach(([fbKey, rec]) => {
+                if (rec && typeof rec === 'object') {
+                    const safeKey = encodeFirebaseKey(fbKey).replace(/[\/\.\#\$\/\[\]]/g, '_');
+                    normalizedMap[safeKey] = buildStudentTrackingWireFormat(rec, safeKey);
+                }
+            });
+            window.studentTrackingData = normalizedMap;
+            _lastSavedRefs.student_tracking = JSON.parse(JSON.stringify(normalizedMap));
+        } else if (initialLoadComplete) {
+            window.studentTrackingData = {};
+            _lastSavedRefs.student_tracking = {};
+        }
+        if (!isUIActive() && initialLoadComplete && window.OgrenciTakipUI && typeof window.OgrenciTakipUI.refreshIfActive === 'function') {
+            window.OgrenciTakipUI.refreshIfActive();
+        }
+    });
 }
 
 function fullUIRender() {
@@ -1693,6 +1837,9 @@ function fullUIRender() {
         if (typeof window.SoruTakipUI.populateStudentDropdown === 'function') {
             window.SoruTakipUI.populateStudentDropdown();
         }
+    }
+    if (window.OgrenciTakipUI && typeof window.OgrenciTakipUI.refreshIfActive === 'function') {
+        window.OgrenciTakipUI.refreshIfActive();
     }
 }
 
@@ -1728,6 +1875,9 @@ async function loadLocalFallback() {
             window.koclukData = koclukData;
             examData = p.exams || [];
             window.examData = examData;
+            window.studentTrackingData = (p.studentTracking && typeof p.studentTracking === 'object' && !Array.isArray(p.studentTracking))
+                ? p.studentTracking
+                : {};
             fullUIRender();
         } catch (e) {
             console.error("[Fallback] Yerel önbellek yükleme hatası:", e);
@@ -1751,17 +1901,24 @@ function listenToStudentForms() {
     window._studentFormsRef = window.db.ref(formsPath).orderByKey().limitToLast(100);
     window._studentFormsRef.on('value', (snapshot) => {
         if (!snapshot.exists()) {
+            window._cachedStudentForms = [];
             listContainer.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">Henüz doldurulmuş form bulunmuyor.</div>';
+            if (!isUIActive() && window.OgrenciTakipUI && typeof window.OgrenciTakipUI.refreshIfActive === 'function') {
+                window.OgrenciTakipUI.refreshIfActive();
+            }
             return;
         }
         listContainer.innerHTML = '';
         const formsObj = snapshot.val();
         const formsArray = Object.keys(formsObj).map(key => ({ id: key, ...formsObj[key] })).reverse();
+        window._cachedStudentForms = formsArray;
 
         // Çoklu Kiracı / Rol İzolasyonu: Sadece öğretmenin kendi öğrencilerine ait formlar listelenir (Admin hariç)
         const currentUser = window.currentUser || ((typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null);
         const isUserAdmin = (currentUser && currentUser.email && currentUser.email.toLowerCase().trim() === 'mremzi@gmail.com') || window.isAdminUser;
-        const myStudents = Array.isArray(studentData) ? studentData : [];
+        const myStudents = (Array.isArray(studentData) && studentData.length > 0)
+            ? studentData
+            : (Array.isArray(window.studentData) ? window.studentData : []);
         const formsToRender = isUserAdmin ? formsArray : formsArray.filter(f => {
             if (!f) return false;
             return myStudents.some(s => {
@@ -1773,6 +1930,9 @@ function listenToStudentForms() {
 
         if (formsToRender.length === 0) {
             listContainer.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">Sınıflarınıza ait doldurulmuş form bulunmuyor.</div>';
+            if (!isUIActive() && window.OgrenciTakipUI && typeof window.OgrenciTakipUI.refreshIfActive === 'function') {
+                window.OgrenciTakipUI.refreshIfActive();
+            }
             return;
         }
 
@@ -1974,6 +2134,9 @@ function listenToStudentForms() {
             saveData(); // Atomik güncelleme motorunu tek seferde tetikler
             if (!isUIActive() && typeof renderStudentTable === 'function') renderStudentTable();
         }
+        if (!isUIActive() && window.OgrenciTakipUI && typeof window.OgrenciTakipUI.refreshIfActive === 'function') {
+            window.OgrenciTakipUI.refreshIfActive();
+        }
     });
 }
 
@@ -1986,8 +2149,10 @@ function exportToJson() {
         tracking: trackingData,
         checklists: typeof checklistData !== 'undefined' ? checklistData : (window.checklistData || []),
         kocluk: getKoclukSourceList(),
+        yksKocluk: getYksKoclukSourceList(),
         exams: examData,
         advancedGroups: window.advancedGroupData || window.regularGroupsData || (typeof advancedGroupData !== 'undefined' ? advancedGroupData : []),
+        studentTracking: getStudentTrackingSourceMap(),
         lastUpdate: new Date().toISOString()
     };
     const blob = new Blob([JSON.stringify(dataToSave, null, 2)], { type: 'application/json' });
@@ -2005,16 +2170,32 @@ function importFromJson(input) {
             if (parsed.students) {
                 if (confirm('Mevcut tüm veriler silinecek ve dosyadan yükleme yapılacak. Onaylıyor musunuz?')) {
                     studentData = parsed.students || [];
-                    if (typeof projeGruplariData !== 'undefined') projeGruplariData = parsed.projects || [];
-                    if (typeof advancedGroupData !== 'undefined') advancedGroupData = parsed.advancedGroups || [];
+                    window.studentData = studentData;
+                    const importedProjects = parsed.projects || [];
+                    if (typeof projeGruplariData !== 'undefined') projeGruplariData = importedProjects;
+                    window.projeGruplariData = importedProjects;
+                    window.projectGroupsData = importedProjects;
+                    const importedAdvGroups = parsed.advancedGroups || [];
+                    if (typeof advancedGroupData !== 'undefined') advancedGroupData = importedAdvGroups;
+                    window.advancedGroupData = importedAdvGroups;
+                    window.regularGroupsData = importedAdvGroups;
                     groupData = parsed.groups || {};
+                    window.groupData = groupData;
                     scheduleData = parsed.schedule || [];
+                    window.scheduleData = scheduleData;
                     trackingData = parsed.tracking || [];
+                    window.trackingData = trackingData;
                     checklistData = parsed.checklists || [];
                     window.checklistData = checklistData;
                     koclukData = parsed.kocluk || [];
                     window.koclukData = koclukData;
+                    yksKoclukData = Array.isArray(parsed.yksKocluk) ? parsed.yksKocluk : [];
+                    window.yksKoclukData = yksKoclukData;
                     examData = parsed.exams || [];
+                    window.examData = examData;
+                    window.studentTrackingData = (parsed.studentTracking && typeof parsed.studentTracking === 'object' && !Array.isArray(parsed.studentTracking))
+                        ? parsed.studentTracking
+                        : {};
 
                     saveData(); // Atomik olarak Firebase'e iter
                     fullUIRender();
@@ -2031,8 +2212,11 @@ function resetAllData() {
     if (confirm('Sistemdeki TÜM veriler (Öğrenciler, Sınavlar, Gruplar) temizlenecek! Emin misiniz?')) {
         if (confirm('Bu işlem GERİ ALINAMAZ! Tüm verilerin silinmesini kesin olarak onaylıyor musunuz?')) {
             studentData = [];
+            window.studentData = [];
             examData = [];
+            window.examData = [];
             trackingData = [];
+            window.trackingData = [];
             checklistData = [];
             window.checklistData = [];
             koclukData = [];
@@ -2040,9 +2224,16 @@ function resetAllData() {
             yksKoclukData = [];
             window.yksKoclukData = [];
             scheduleData = [];
+            window.scheduleData = [];
             if (typeof projeGruplariData !== 'undefined') projeGruplariData = [];
+            window.projeGruplariData = [];
+            window.projectGroupsData = [];
             if (typeof advancedGroupData !== 'undefined') advancedGroupData = [];
+            window.advancedGroupData = [];
+            window.regularGroupsData = [];
             groupData = {};
+            window.groupData = {};
+            window.studentTrackingData = {};
             const grpCont = document.getElementById('groups-container');
             if (grpCont) grpCont.innerHTML = '';
 

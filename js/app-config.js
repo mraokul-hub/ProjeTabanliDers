@@ -157,13 +157,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     applyTheme();
     updateDbStatusIcon();
 
-    // Gemini API anahtarını yükle (Eğer tarayıcı otomatik doldurmasıyla yanlışlıkla kullanıcı giriş şifresi kaydedildiyse temizle)
+    // Gemini API anahtarı sızıntı temizliği (tarayıcı otomatik doldurmasıyla yanlışlıkla parola kaydedildiyse temizle)
     const savedGeminiKey = localStorage.getItem('GEMINI_API_KEY');
     if (savedGeminiKey && !savedGeminiKey.startsWith('AIzaSy')) {
         localStorage.removeItem('GEMINI_API_KEY');
         localStorage.removeItem('gemini_api_key');
-    } else if (savedGeminiKey && document.getElementById('gemini-api-key')) {
-        document.getElementById('gemini-api-key').value = savedGeminiKey;
     }
 
     // Çevrimdışı/Çevrimiçi durum takibi
@@ -596,7 +594,7 @@ window.shareCblReportWhatsApp = function() {
 
 window.shareCblReportBip = function() {
     const content = document.getElementById('cbl-report-content')?.innerText?.trim() || 'Özel Bağlam Eğilimi Karnesi';
-    const text = `🎯 *ÖZEL BAĞLAM EĞİLİMİ KARNESİ (BiP)*\n\n${content}\n\n_Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
+    const text = `🎯 ÖZEL BAĞLAM EĞİLİMİ KARNESİ (BiP)\n\n${content}\n\nProje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur.`;
     if (typeof window.shareViaBip === 'function') {
         window.shareViaBip(text, 'Özel Bağlam Eğilimi Karnesi');
     } else {

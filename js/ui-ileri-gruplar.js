@@ -512,7 +512,7 @@
                     <span>Farklılaştırılmış İstasyon Takımları (${groups.length} Grup)</span>
                 </h4>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                    <button class="btn" style="font-size:12px;padding:7px 13px;background:#8b5cf6;" onclick="window.ileriGrupProjeAktar()" title="İleri Grupları 11. Proje Grupları sekmesine aktarır">
+                    <button class="btn" style="font-size:12px;padding:7px 13px;background:#8b5cf6;" onclick="window.ileriGrupProjeAktar()" title="İleri Grupları 12. Proje Grupları sekmesine aktarır">
                         <i class="fas fa-project-diagram me-1"></i>Proje Gruplarına Aktar
                     </button>
                     <button class="btn" style="font-size:12px;padding:7px 13px;background:var(--secondary);" onclick="window.ileriGrupKaydet()" title="İleri Grupları 2. Sınıf Yönetimi sepetine aktarır">
@@ -1496,7 +1496,7 @@
                     mesajlar: [],
                     odevLinks: [],
                     olusturma: new Date().toLocaleDateString('tr-TR'),
-                    notlar: '10. İleri Çalışma Grupları modülünden otomatik aktarıldı.'
+                    notlar: '11. İleri Çalışma Grupları modülünden otomatik aktarıldı.'
                 };
                 currentProjects.push(newProj);
                 addedCount++;
@@ -1520,7 +1520,7 @@
             window.saveData(true);
         }
 
-        alert(`${addedCount} adet ileri çalışma grubu, "11. Proje Grupları" modülüne aktarıldı.`);
+        alert(`${addedCount} adet ileri çalışma grubu, "12. Proje Grupları" modülüne aktarıldı.`);
         if (typeof window.openTab === 'function') {
             window.openTab('tab9');
         }
@@ -1532,6 +1532,8 @@
     window.ileriSinifDoldur = populateClassDropdown;
     window.ileriGrupRenderExisting = renderExistingData;
     window.ileriGrupAnalizEt = ileriGrupAnalizEt;
+    window.ileriGrupPaylas = window.ileriGrupWhatsapp;
+    window.ileriGrupBipPaylas = window.ileriGrupBip;
     window.ileriGrupSil = window.ileriGrupSil;
     window.ileriGrupTumunuSil = window.ileriGrupTumunuSil;
     window.ileriGrupSecilenleriSil = window.ileriGrupSecilenleriSil;

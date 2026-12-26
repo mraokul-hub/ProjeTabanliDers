@@ -5213,9 +5213,13 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     }
 
     function closeModal(modalId) {
+        if (typeof window.closeModal === 'function' && window.closeModal !== closeModal) {
+            return window.closeModal(modalId);
+        }
         const modal = document.getElementById(modalId);
         if (modal) modal.style.display = 'none';
         if (typeof window.unlockBodyScroll === 'function') window.unlockBodyScroll();
+        if (typeof window.syncModalScrollLock === 'function') window.syncModalScrollLock();
     }
 
     function openLgsSessionFormsModal() {
@@ -5231,6 +5235,7 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
         if (modal) {
             modal.style.display = 'none';
             if (typeof window.unlockBodyScroll === 'function') window.unlockBodyScroll();
+            if (typeof window.syncModalScrollLock === 'function') window.syncModalScrollLock();
         }
     }
 
@@ -5255,7 +5260,9 @@ _Proje Tabanlı Ders İşleme Sistemi — otomatik oluşturulmuştur._`;
     // ─────────────────────────────────────────────────────────────
     window.renderKoclukModule = renderKoclukModule;
     window.openAddKoclukModal = openAddKoclukModal;
-    window.closeModal = closeModal;
+    if (typeof window.closeModal !== 'function') {
+        window.closeModal = closeModal;
+    }
     window.openLgsSessionFormsModal = openLgsSessionFormsModal;
     window.closeLgsSessionFormsModal = closeLgsSessionFormsModal;
     window.openStudentLgsForm = openStudentLgsForm;

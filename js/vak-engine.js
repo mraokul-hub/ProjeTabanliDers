@@ -1296,11 +1296,14 @@ Hiçbir önsöz, açıklama veya markdown bloğu olmadan, doğrudan aşağıdaki
     function linkToGrouping() {
         closeModal('vak-link-hub-modal');
         if (typeof window.openTab === 'function') {
-            window.openTab('tab1');
+            window.openTab('tab2');
             const student = (window.studentData || []).find(s => String(s.no) === String(activeLinkStudentNo));
-            if (student && student.sinif && document.getElementById('class-select')) {
-                document.getElementById('class-select').value = student.sinif;
-                if (typeof window.renderStudentTable === 'function') window.renderStudentTable();
+            const clsFilter = document.getElementById('class-filter');
+            if (student && student.sinif && clsFilter) {
+                if (typeof window.updateClassDropdown === 'function') window.updateClassDropdown();
+                clsFilter.value = student.sinif;
+                if (typeof window.loadClassGroups === 'function') window.loadClassGroups(student.sinif);
+                if (typeof window.updateStudentPickers === 'function') window.updateStudentPickers();
             }
         }
     }

@@ -14,6 +14,7 @@ const TAB_LABELS = {
     'tab-checklists': '📋 Takip & Kontrol Çizelgeleri',
     'tab6': '🦅 Sınav Analiz',
     'tab7': '🛡️ Öz Değerlendirme & Formlar',
+    'tab-ogrenci-takip': '🎓 Öğrenci Takibi',
     'tab8': '🌙 İleri Çalışma Grupları',
     'tab9': '🌳 Proje Grupları',
     'tab11': '📊 Soru Çözüm Takip',
@@ -26,7 +27,8 @@ const TAB_LABELS = {
 // Toplam normal (admin hariç) modül sayısı
 const TAB_NUMBERS = {
     'tab1': 1, 'tab2': 2, 'tab-buz-kirma': 3, 'tab3': 4, 'tab4': 5,
-    'tab5': 6, 'tab-checklists': 7, 'tab6': 8, 'tab7': 9, 'tab8': 10, 'tab9': 11, 'tab11': 12, 'tab-kocluk': 13, 'tab-yks-kocluk': 14, 'tab10': 15, 'tab-admin': ''
+    'tab5': 6, 'tab-checklists': 7, 'tab6': 8, 'tab7': 9, 'tab-ogrenci-takip': 10,
+    'tab8': 11, 'tab9': 12, 'tab11': 13, 'tab-kocluk': 14, 'tab-yks-kocluk': 15, 'tab10': 16, 'tab-admin': ''
 };
 
 function openTab(tabId) {
@@ -56,7 +58,7 @@ function openTab(tabId) {
     const labelEl = document.getElementById('mobile-active-tab-label');
     if (labelEl) labelEl.textContent = label;
     const numEl = document.querySelector('.mobile-nav-bar > div:last-child');
-    if (numEl && num) numEl.textContent = num + '/15';
+    if (numEl && num) numEl.textContent = num + '/16';
     if (numEl && !num) numEl.textContent = '★';
 
     // Mobil panel: aktif butonu vurgula
@@ -85,6 +87,12 @@ function openTab(tabId) {
         if (typeof updateEvalClassDropdown === 'function') updateEvalClassDropdown();
         if (window.VakEngine && typeof window.VakEngine.renderVakReportsTable === 'function') {
             window.VakEngine.renderVakReportsTable();
+        }
+    }
+
+    if (tabId === 'tab-ogrenci-takip') {
+        if (window.OgrenciTakipUI && typeof window.OgrenciTakipUI.render === 'function') {
+            window.OgrenciTakipUI.render();
         }
     }
 
@@ -216,6 +224,7 @@ function renderStudentTable(dataToRender = null) {
                                 </div>
                             </div>
                         </div>
+                        <button class="action-btn" style="background:#4f46e5; color:#fff;" onclick="if(window.OgrenciTakipUI) OgrenciTakipUI.openProfileByStudentIndex(${realIndex})" title="360° Öğrenci Takip Dosyası"><i class="fas fa-user-graduate"></i></button>
                         <button class="action-btn btn-view" onclick="openObservationModal(${realIndex})" title="Hızlı Gözlem Ekle"><i class="fas fa-eye"></i></button>
                         <button class="action-btn btn-edit" onclick="editStudent(${realIndex})" title="Düzenle"><i class="fas fa-pen"></i></button>
                         <button class="action-btn btn-delete" onclick="deleteStudent(${realIndex})" title="Sil"><i class="fas fa-trash"></i></button>

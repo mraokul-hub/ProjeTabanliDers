@@ -661,7 +661,7 @@
                 <div style="text-align:center;padding:60px 20px;color:var(--text-muted);">
                     <i class="fas fa-layer-group fa-3x" style="margin-bottom:15px;opacity:0.3;"></i>
                     <p style="font-weight:700;font-size:15px;">Henüz proje grubu bulunamadı</p>
-                    <p style="font-size:12px;">Yeni bir grup oluşturabilir, tek tıkla heterojen takım kurabilir veya 10. İleri Çalışma Grupları sekmesinden aktarabilirsiniz.</p>
+                    <p style="font-size:12px;">Yeni bir grup oluşturabilir, tek tıkla heterojen takım kurabilir veya 11. İleri Çalışma Grupları sekmesinden aktarabilirsiniz.</p>
                 </div>`;
             pgUpdateTypeCounts();
             return;

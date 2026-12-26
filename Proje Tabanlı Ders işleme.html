@@ -4,6 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Proje Tabanlı Ders İşleme Sistemi</title>
     <link rel="icon"
         href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>">
@@ -208,7 +211,7 @@
             </div>
             <div
                 style="font-size:14px; color:var(--text-muted); background:var(--tab-bg); padding:6px 12px; border-radius:20px; border:1px solid var(--border); flex-shrink:0; font-weight:700;">
-                1/13</div>
+                1/16</div>
         </div>
 
         <!-- ── Hamburger Overlay Panel ── -->
@@ -237,18 +240,20 @@
                             class="mob-icon">🦅</span>8. Sınav Analiz</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab7" onclick="openTab('tab7')"><span
                             class="mob-icon">🛡️</span>9. Öz Değerlendirme &amp; Formlar</button>
+                    <button class="mobile-tab-btn" id="mob-btn-tab-ogrenci-takip" onclick="openTab('tab-ogrenci-takip')"><span
+                            class="mob-icon">🎓</span>10. Öğrenci Takibi</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab8" onclick="openTab('tab8')"><span
-                            class="mob-icon">🌙</span>10. İleri Çalışma Grupları</button>
+                            class="mob-icon">🌙</span>11. İleri Çalışma Grupları</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab9" onclick="openTab('tab9')"><span
-                            class="mob-icon">🌳</span>11. Proje Grupları</button>
+                            class="mob-icon">🌳</span>12. Proje Grupları</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab11" onclick="openTab('tab11')"><span
-                            class="mob-icon">📊</span>12. Soru Çözüm Takip</button>
+                            class="mob-icon">📊</span>13. Soru Çözüm Takip</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab-kocluk" onclick="openTab('tab-kocluk')"><span
-                            class="mob-icon">🧠</span>13. LGS &amp; Ortaokul Koçluk</button>
+                            class="mob-icon">🧠</span>14. LGS &amp; Ortaokul Koçluk</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab-yks-kocluk" onclick="openTab('tab-yks-kocluk')"><span
-                            class="mob-icon">🎯</span>14. YKS &amp; Lise Koçluk</button>
+                            class="mob-icon">🎯</span>15. YKS &amp; Lise Koçluk</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab10" onclick="openTab('tab10')"><span
-                            class="mob-icon">🧭</span>15. Sistem Kullanım Kılavuzu</button>
+                            class="mob-icon">🧭</span>16. Sistem Kullanım Kılavuzu</button>
                     <button class="mobile-tab-btn" id="mob-btn-tab-admin" onclick="openTab('tab-admin')"
                         style="display:none; color:#f59e0b;"><span class="mob-icon">👑</span>Yönetici Paneli</button>
                 </div>
@@ -266,14 +271,15 @@
             <button class="tab-btn" onclick="openTab('tab-checklists')">📋 7. Takip & Kontrol Çizelgeleri</button>
             <button class="tab-btn" onclick="openTab('tab6')">🦅 8. Sınav Analiz</button>
             <button class="tab-btn" onclick="openTab('tab7')">🛡️ 9. Öz Değerlendirme & Formlar</button>
-            <button class="tab-btn" onclick="openTab('tab8')">🌙 10. İleri Çalışma Grupları</button>
-            <button class="tab-btn" onclick="openTab('tab9')" id="tab9-btn">🌳 11. Proje Grupları</button>
-            <button class="tab-btn" onclick="openTab('tab11')">📊 12. Soru Çözüm Takip</button>
-            <button class="tab-btn" onclick="openTab('tab-kocluk')">🧠 13. LGS &amp; Ortaokul (5-8. Sınıf) Bilişsel
+            <button class="tab-btn" onclick="openTab('tab-ogrenci-takip')">🎓 10. Öğrenci Takibi</button>
+            <button class="tab-btn" onclick="openTab('tab8')">🌙 11. İleri Çalışma Grupları</button>
+            <button class="tab-btn" onclick="openTab('tab9')" id="tab9-btn">🌳 12. Proje Grupları</button>
+            <button class="tab-btn" onclick="openTab('tab11')">📊 13. Soru Çözüm Takip</button>
+            <button class="tab-btn" onclick="openTab('tab-kocluk')">🧠 14. LGS &amp; Ortaokul (5-8. Sınıf) Bilişsel
                 Koçluk</button>
-            <button class="tab-btn" onclick="openTab('tab-yks-kocluk')">🎯 14. YKS &amp; Lise Bilişsel Koçluk (9-12.
+            <button class="tab-btn" onclick="openTab('tab-yks-kocluk')">🎯 15. YKS &amp; Lise Bilişsel Koçluk (9-12.
                 Sınıf)</button>
-            <button class="tab-btn" onclick="openTab('tab10')">🧭 15. Sistem Kullanım Kılavuzu</button>
+            <button class="tab-btn" onclick="openTab('tab10')">🧭 16. Sistem Kullanım Kılavuzu</button>
             <button class="tab-btn" id="admin-tab-btn" onclick="openTab('tab-admin')"
                 style="display: none; color: #f59e0b;">👑 Yönetici Paneli</button>
         </div>
@@ -2010,8 +2016,15 @@
             </div>
         </div>
 
+        <!-- ═══════════════════════════════════════════
+         TAB — 10. ÖĞRENCİ TAKİBİ (360° BÜTÜNSEL GELİŞİM)
+    ═══════════════════════════════════════════ -->
+        <div id="tab-ogrenci-takip" class="tab-content">
+            <div id="ogrenci-takip-root"></div>
+        </div>
+
         <div id="tab8" class="tab-content">
-            <h2>🌙 10. İleri Çalışma Grupları <span
+            <h2>🌙 11. İleri Çalışma Grupları <span
                     style="font-size:13px;font-weight:400;color:var(--text-muted);margin-left:8px;">Carol Ann
                     Tomlinson Farklılaştırılmış Öğretim & ZPD İstasyon Hub</span></h2>
             <p style="font-size:13px;color:var(--text-muted);">Carol Ann Tomlinson modeli, Bloom Taksonomisi ve
@@ -2117,7 +2130,7 @@
          TAB 9 — PROJE GRUPLARI
     ═══════════════════════════════════════════ -->
         <div id="tab9" class="tab-content">
-            <h2>🌳 11. Proje Grupları
+            <h2>🌳 12. Proje Grupları
                 <span style="font-size:13px;font-weight:400;color:var(--text-muted);margin-left:8px;">PBL &
                     İşbirlikli Öğrenme • Belbin Takım Rolleri & MEB Rubrik</span>
             </h2>
@@ -3778,25 +3791,27 @@
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-6')"><i
                             class="fas fa-tasks"></i> 6. Ödev</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-7')"><i
-                            class="fas fa-chart-line"></i> 7. Deneme</button>
+                            class="fas fa-chart-line"></i> 8. Deneme</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-8')"><i
-                            class="fas fa-clipboard-check"></i> 8. VAK Formu</button>
+                            class="fas fa-clipboard-check"></i> 9. VAK Formu</button>
+                    <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-ogrenci-takip')"><i
+                            class="fas fa-user-graduate"></i> 10. Öğrenci Takibi</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-9')"><i
-                            class="fas fa-rocket"></i> 9. İleri Grup</button>
+                            class="fas fa-rocket"></i> 11. İleri Grup</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-10')"><i
-                            class="fas fa-medal"></i> 10. Proje/Kriz</button>
+                            class="fas fa-medal"></i> 12. Proje/Kriz</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-11')"><i
-                            class="fas fa-chart-bar"></i> 11. Soru Takip</button>
+                            class="fas fa-chart-bar"></i> 13. Soru Takip</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-12')"><i
-                            class="fas fa-clipboard-list"></i> 12. Çizelgeler</button>
+                            class="fas fa-clipboard-list"></i> 7. Çizelgeler</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-13')"><i
-                            class="fas fa-brain"></i> 13. LGS Koçluk</button>
+                            class="fas fa-brain"></i> 14. LGS Koçluk</button>
                     <button type="button" class="guide-nav-chip"
                         style="background:rgba(234,88,12,0.12); color:#ea580c; border-color:rgba(234,88,12,0.4); font-weight:700;"
                         onclick="scrollToGuideCard('guide-card-lgs-pdf')"><i class="fas fa-file-pdf"></i> 📄 LGS PDF
                         Kılavuzları</button>
                     <button type="button" class="guide-nav-chip" onclick="scrollToGuideCard('guide-card-14')"><i
-                            class="fas fa-graduation-cap"></i> 14. YKS Koçluk</button>
+                            class="fas fa-graduation-cap"></i> 15. YKS Koçluk</button>
                 </div>
             </div>
 
@@ -4013,10 +4028,10 @@
                     </ul>
                 </div>
 
-                <!-- 7 -->
+                <!-- 8: Sınav Analiz -->
                 <div id="guide-card-7" class="form-box guide-card" style="border-left: 4px solid #db2777;">
                     <div class="guide-card-header">
-                        <h3 style="color: #db2777; margin:0;"><i class="fas fa-chart-line"></i> 7. Deneme Sınavları
+                        <h3 style="color: #db2777; margin:0;"><i class="fas fa-chart-line"></i> 8. Deneme Sınavları
                             &amp; Detaylı Grafik Analiz</h3>
                         <button type="button" class="guide-go-tab-btn" onclick="openTab('tab6')"
                             title="Deneme Sınavları Modülünü Aç"><i class="fas fa-external-link-alt"></i> Modülü
@@ -4035,10 +4050,10 @@
                     </ul>
                 </div>
 
-                <!-- 8 / 9: Öz Değerlendirme & Formlar -->
+                <!-- 9: Öz Değerlendirme & Formlar -->
                 <div id="guide-card-8" class="form-box guide-card" style="border-left: 4px solid #8b5cf6;">
                     <div class="guide-card-header">
-                        <h3 style="color: #8b5cf6; margin:0;"><i class="fas fa-clipboard-check"></i> 8. Öz
+                        <h3 style="color: #8b5cf6; margin:0;"><i class="fas fa-clipboard-check"></i> 9. Öz
                             Değerlendirme, Formlar &amp; VAK Envanteri</h3>
                         <button type="button" class="guide-go-tab-btn" onclick="openTab('tab7')"
                             title="Öz Değerlendirme Modülünü Aç"><i class="fas fa-external-link-alt"></i> Modülü
@@ -4066,10 +4081,24 @@
                     </ul>
                 </div>
 
-                <!-- 9 -->
+                <!-- 10: Öğrenci Takibi -->
+                <div id="guide-card-ogrenci-takip" class="form-box guide-card" style="border-left: 4px solid #4f46e5;">
+                    <div class="guide-card-header">
+                        <h3 style="color: #4f46e5; margin:0;"><i class="fas fa-user-graduate"></i> 10. Öğrenci Takibi (360° Bütünsel Gelişim &amp; Erken Uyarı)</h3>
+                        <button type="button" class="guide-go-tab-btn" onclick="openTab('tab-ogrenci-takip')"
+                            title="Öğrenci Takibi Modülünü Aç"><i class="fas fa-external-link-alt"></i> Modülü Aç</button>
+                    </div>
+                    <ul style="line-height:1.6; margin:0; padding-left:20px; font-size: 14px;">
+                        <li><strong>360° Sınıf Matrisi &amp; Erken Uyarı:</strong> Sınav, ev soru çözümü, ödev/çizelge, davranış/XP, proje ve MEB Maarif SDB verilerini tek tabloda birleştirerek <em>Yolunda / Yakın İzleme / Öncelikli Destek</em> durumunu şeffaf biçimde sunar.</li>
+                        <li><strong>MEB Maarif Modeli SDB Rubriği:</strong> Benlik (SDB1), Sosyal Yaşam (SDB2) ve Ortak/Birleşik (SDB3) olmak üzere 9 sosyal-duygusal beceriyi 1-4 ölçeğinde dönemlik izleyebilirsiniz.</li>
+                        <li><strong>Veli Görüşme &amp; MTSS Destek Planı:</strong> Veli görüşmelerini, karar ve hatırlatma tarihlerini kaydedin; Düzey 1/2/3 pedagojik destek planları oluşturun. Öğretmen Özel Notu KVKK gereği WA, BiP, PDF Karne ve AI çıktılarından tamamen izoledir.</li>
+                    </ul>
+                </div>
+
+                <!-- 11: İleri Çalışma Grupları -->
                 <div id="guide-card-9" class="form-box guide-card" style="border-left: 4px solid #14b8a6;">
                     <div class="guide-card-header">
-                        <h3 style="color: #14b8a6; margin:0;"><i class="fas fa-rocket"></i> 9. İleri Çalışma Grupları
+                        <h3 style="color: #14b8a6; margin:0;"><i class="fas fa-rocket"></i> 11. İleri Çalışma Grupları
                             Tespiti</h3>
                         <button type="button" class="guide-go-tab-btn" onclick="openTab('tab8')"
                             title="İleri Çalışma Grupları Modülünü Aç"><i class="fas fa-external-link-alt"></i> Modülü
@@ -4083,14 +4112,14 @@
                             getirerek 4'er kişilik (🚀) İleri Düzey Çalışma Grupları oluşturun.</li>
                         <li><strong>Aktarım:</strong> Kurduğunuz ekibi <strong>"Proje Gruplarına Aktar"</strong>
                             butonuna
-                            basarak doğrudan üst düzey projelerin verildiği Modül 10'a taşıyın.</li>
+                            basarak doğrudan üst düzey projelerin verildiği Modül 12'ye taşıyın.</li>
                     </ul>
                 </div>
 
-                <!-- 10 -->
+                <!-- 12: Proje Grupları -->
                 <div id="guide-card-10" class="form-box guide-card" style="border-left: 4px solid #059669;">
                     <div class="guide-card-header">
-                        <h3 style="color: #059669; margin:0;"><i class="fas fa-medal"></i> 10. Proje Grupları ve AI Kriz
+                        <h3 style="color: #059669; margin:0;"><i class="fas fa-medal"></i> 12. Proje Grupları ve AI Kriz
                             Değerlendirmesi</h3>
                         <button type="button" class="guide-go-tab-btn" onclick="openTab('tab9')"
                             title="Proje Grupları Modülünü Aç"><i class="fas fa-external-link-alt"></i> Modülü
@@ -4111,10 +4140,10 @@
                     </ul>
                 </div>
 
-                <!-- 11 -->
+                <!-- 13: Soru Çözüm Takip -->
                 <div id="guide-card-11" class="form-box guide-card" style="border-left: 4px solid #f97316;">
                     <div class="guide-card-header">
-                        <h3 style="color: #f97316; margin:0;"><i class="fas fa-chart-bar"></i> 11. Soru Çözüm Takip
+                        <h3 style="color: #f97316; margin:0;"><i class="fas fa-chart-bar"></i> 13. Soru Çözüm Takip
                             Sistemi</h3>
                         <button type="button" class="guide-go-tab-btn" onclick="openTab('tab11')"
                             title="Soru Çözüm Takip Modülünü Aç"><i class="fas fa-external-link-alt"></i> Modülü
@@ -4137,10 +4166,10 @@
                     </ul>
                 </div>
 
-                <!-- 12: Takip & Kontrol Çizelgeleri (Rubrikler) -->
+                <!-- 7: Takip & Kontrol Çizelgeleri (Rubrikler) -->
                 <div id="guide-card-12" class="form-box guide-card" style="border-left: 4px solid #0d9488;">
                     <div class="guide-card-header">
-                        <h3 style="color: #0d9488; margin:0;"><i class="fas fa-clipboard-list"></i> 12. Takip &amp;
+                        <h3 style="color: #0d9488; margin:0;"><i class="fas fa-clipboard-list"></i> 7. Takip &amp;
                             Kontrol Çizelgeleri (Maarif Modeli Rubrikleri)</h3>
                         <button type="button" class="guide-go-tab-btn" onclick="openTab('tab-checklists')"
                             title="Kontrol Çizelgeleri Modülünü Aç"><i class="fas fa-external-link-alt"></i> Modülü
@@ -4166,12 +4195,12 @@
                     </ul>
                 </div>
 
-                <!-- 13: LGS & Ortaokul (5-8. Sınıf) Bilişsel Koçluk & Mentorluk Sistemi (Modül 13 v3.0) -->
+                <!-- 14: LGS & Ortaokul (5-8. Sınıf) Bilişsel Koçluk & Mentorluk Sistemi (Modül 14 v3.0) -->
                 <div id="guide-card-13" class="form-box guide-card"
                     style="border-left: 4px solid #8b5cf6; background: linear-gradient(to right, rgba(139,92,246,0.04), transparent);">
                     <div class="guide-card-header" style="border-bottom:1px solid rgba(139,92,246,0.2);">
                         <h3 style="color: #8b5cf6; margin:0; display:flex; align-items:center; gap:8px;">
-                            <i class="fas fa-brain"></i> 13. LGS &amp; Ortaokul (5-8. Sınıf) Bilişsel Koçluk &amp;
+                            <i class="fas fa-brain"></i> 14. LGS &amp; Ortaokul (5-8. Sınıf) Bilişsel Koçluk &amp;
                             Mentorluk Sistemi (v3.0 Hibrit Ekosistem)
                         </h3>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -4535,12 +4564,12 @@
                     </div>
                 </div>
 
-                <!-- 14: 12. Sınıf YKS (TYT-AYT) Bilişsel İcra & Stratejik Mentorluk Modülü -->
+                <!-- 15: YKS (TYT-AYT) Bilişsel İcra & Stratejik Mentorluk Modülü -->
                 <div id="guide-card-14" class="form-box guide-card"
                     style="border-left: 4px solid #0284c7; background: linear-gradient(to right, rgba(2,132,199,0.04), transparent);">
                     <div class="guide-card-header" style="border-bottom:1px solid rgba(2,132,199,0.2);">
                         <h3 style="color: #0284c7; margin:0; display:flex; align-items:center; gap:8px;">
-                            <i class="fas fa-graduation-cap"></i> 14. 12. Sınıf YKS (TYT-AYT) Bilişsel İcra &amp;
+                            <i class="fas fa-graduation-cap"></i> 15. YKS &amp; Lise (9-12. Sınıf) Bilişsel İcra &amp;
                             Stratejik Mentorluk Sistemi
                         </h3>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -4699,7 +4728,7 @@
         <div id="tab11" class="tab-content">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
-                <h2 style="margin: 0;">📊 11. Soru Çözüm Takip Sistemi</h2>
+                <h2 style="margin: 0;">📊 13. Soru Çözüm Takip Sistemi</h2>
                 <button class="btn btn-primary"
                     style="padding: 10px 20px; border-radius: 8px; display: flex; align-items: center; gap: 8px; font-weight: 600;"
                     onclick="openSoruTakipKagitFormu()">
@@ -5299,7 +5328,7 @@
                 <div>
                     <h2
                         style="margin: 0 0 5px 0; color: var(--text-main); font-size: 1.5rem; display: flex; align-items: center; gap: 10px;">
-                        <i class="fas fa-brain" style="color: #6366f1;"></i> 13. LGS &amp; Ortaokul (5-8. Sınıf)
+                        <i class="fas fa-brain" style="color: #6366f1;"></i> 14. LGS &amp; Ortaokul (5-8. Sınıf)
                         Bilişsel Koçluk &amp; Mentorluk Sistemi
                     </h2>
                     <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
@@ -6834,7 +6863,7 @@
                 <div>
                     <h2
                         style="margin: 0 0 5px 0; color: var(--text-main); font-size: 1.5rem; display: flex; align-items: center; gap: 10px;">
-                        <i class="fas fa-graduation-cap" style="color: #0284c7;"></i> 14. YKS &amp; Lise (9-12. Sınıf) Bilişsel
+                        <i class="fas fa-graduation-cap" style="color: #0284c7;"></i> 15. YKS &amp; Lise (9-12. Sınıf) Bilişsel
                         İcra &amp; Mentorluk Sistemi
                     </h2>
                     <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
@@ -7856,13 +7885,25 @@
                             style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700;">-</span>
                     </label>
 
+                    <!-- Modül 10: Öğrenci Takibi (Maarif SDB, Veli Görüşme, MTSS) -->
+                    <label
+                        style="display:flex; align-items:center; justify-content:space-between; background:var(--card-bg, #fff); padding:10px 12px; border-radius:8px; border:1px solid rgba(79,70,229,0.35); cursor:pointer; font-size:12.5px; font-weight:700;">
+                        <span style="display:flex; align-items:center; gap:8px; color:#4f46e5;">
+                            <input type="checkbox" class="transfer-module-checkbox" data-key="student_tracking" checked
+                                style="accent-color:#4f46e5;">
+                            🎓 10. Öğrenci Takibi (SDB/Görüşme)
+                        </span>
+                        <span id="tcount-student-tracking" class="transfer-mod-count"
+                            style="background:#eef2ff; color:#4f46e5; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:800;">-</span>
+                    </label>
+
                     <!-- Modül 3: İleri Gruplar -->
                     <label
                         style="display:flex; align-items:center; justify-content:space-between; background:var(--card-bg, #fff); padding:10px 12px; border-radius:8px; border:1px solid var(--border, #e2e8f0); cursor:pointer; font-size:12.5px; font-weight:600;">
                         <span style="display:flex; align-items:center; gap:8px;">
                             <input type="checkbox" class="transfer-module-checkbox" data-key="advanced_groups" checked
                                 style="accent-color:#0284c7;">
-                            🌙 10. İleri Çalışma Grupları
+                            🌙 11. İleri Çalışma Grupları
                         </span>
                         <span id="tcount-adv-groups" class="transfer-mod-count"
                             style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700;">-</span>
@@ -7874,7 +7915,7 @@
                         <span style="display:flex; align-items:center; gap:8px;">
                             <input type="checkbox" class="transfer-module-checkbox" data-key="projects" checked
                                 style="accent-color:#0284c7;">
-                            🌳 11. Proje Grupları
+                            🌳 12. Proje Grupları
                         </span>
                         <span id="tcount-projects" class="transfer-mod-count"
                             style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700;">-</span>
@@ -7886,7 +7927,7 @@
                         <span style="display:flex; align-items:center; gap:8px; color:#4338ca;">
                             <input type="checkbox" class="transfer-module-checkbox" data-key="kocluk" checked
                                 style="accent-color:#6366f1;">
-                            🧠 13. LGS &amp; Ortaokul Koçluk
+                            🧠 14. LGS &amp; Ortaokul Koçluk
                         </span>
                         <span id="tcount-kocluk" class="transfer-mod-count"
                             style="background:#ede9fe; color:#6366f1; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:800;">-</span>
@@ -7898,7 +7939,7 @@
                         <span style="display:flex; align-items:center; gap:8px;">
                             <input type="checkbox" class="transfer-module-checkbox" data-key="yks_kocluk" checked
                                 style="accent-color:#0284c7;">
-                            🎓 14. YKS Koçluk
+                            🎓 15. YKS Koçluk
                         </span>
                         <span id="tcount-yks" class="transfer-mod-count"
                             style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700;">-</span>
@@ -8438,7 +8479,7 @@
                     </div>
                     <div style="flex:1;">
                         <div style="font-weight:700; font-size:13px; color:var(--text-main);">1. Sınıf Kümeleme &amp;
-                            Heterojen Takımlar (Tab 1)</div>
+                            Heterojen Takımlar (Tab 2 · Sınıf Yönetimi)</div>
                         <div style="font-size:11px; color:var(--text-muted);">Öğrencinin sınıfına git ve
                             görsel/işitsel/kinestetik dengeli takımlar oluştur.</div>
                     </div>
@@ -8470,7 +8511,7 @@
                     </div>
                     <div style="flex:1;">
                         <div style="font-weight:700; font-size:13px; color:var(--text-main);">3. LGS Bilişsel Koçluk
-                            Modülü (Modül 13)</div>
+                            Modülü (Modül 14)</div>
                         <div style="font-size:11px; color:var(--text-muted);">8. Sınıf öğrencisi için soru analizine VAK
                             destekli mentorluk ve deneme rehberliği sağla.</div>
                     </div>
@@ -8486,7 +8527,7 @@
                     </div>
                     <div style="flex:1;">
                         <div style="font-weight:700; font-size:13px; color:var(--text-main);">4. 12. Sınıf YKS Stratejik
-                            Mentorluk (Modül 14)</div>
+                            Mentorluk (Modül 15)</div>
                         <div style="font-size:11px; color:var(--text-muted);">TYT/AYT net platosu, turlama tekniği ve
                             bilişsel öğrenme stili entegrasyonu.</div>
                     </div>
@@ -8535,28 +8576,29 @@
     <!-- Modüler JavaScript Dosyaları (Tam ve Güvenli Entegrasyon)     -->
     <!-- ============================================================ -->
     <script src="js/pdf-excel-parser.js?v=4"></script>
-    <script src="js/app-config.js?v=10"></script>
-    <script src="js/db-services.js?v=13"></script>
-    <script src="js/ui-controller.js?v=6"></script>
-    <script src="js/curriculum.js?v=6" onerror="this.onerror=null;this.src='js/curriculum1.js';"></script>
+    <script src="js/app-config.js?v=11"></script>
+    <script src="js/db-services.js?v=16"></script>
+    <script src="js/ui-controller.js?v=7"></script>
+    <script src="js/curriculum.js?v=6"></script>
     <script src="js/ui-strategy.js?v=6"></script>
     <script src="js/ui-students.js?v=11"></script>
     <script src="js/ui-schedule.js?v=4"></script>
     <script src="js/ui-tracking.js?v=8"></script>
     <script src="js/ui-checklists.js?v=3"></script>
-    <script src="js/ui-exams.js?v=12"></script>
+    <script src="js/ui-exams.js?v=14"></script>
 
-    <!-- 10. İleri Çalışma Grupları & 11. Proje Grupları Modülleri -->
-    <script src="js/ui-ileri-gruplar.js?v=3" onerror="this.onerror=null;this.src='ui-ileri-gruplar.js';"></script>
-    <script src="js/ui-proje-gruplari.js?v=11" onerror="this.onerror=null;this.src='ui-proje-gruplari.js';"></script>
+    <!-- 11. İleri Çalışma Grupları & 12. Proje Grupları Modülleri -->
+    <script src="js/ui-ileri-gruplar.js?v=5"></script>
+    <script src="js/ui-proje-gruplari.js?v=12"></script>
 
-    <script src="js/auth.js?v=7"></script>
+    <script src="js/auth.js?v=8"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
     <script src="js/ui-soru-takip.js?v=11"></script>
-    <script src="js/ui-kocluk.js?v=1"></script>
+    <script src="js/ui-kocluk.js?v=2"></script>
     <script src="js/ui-yks-kocluk.js?v=4"></script>
-    <script src="js/vak-engine.js?v=3"></script>
+    <script src="js/vak-engine.js?v=4"></script>
+    <script src="js/ui-ogrenci-takip.js?v=2"></script>
 
     <!-- Çıkarılan inline modüller -->
     <script src="js/ui-buz-kirma.js?v=1"></script>

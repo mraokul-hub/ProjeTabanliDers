@@ -603,9 +603,9 @@
             const zorlananTipi = document.getElementById('zorlananSoruTipi').value || '';
 
             const formData = {
-                ogrenciNo: document.getElementById('ogrenciNo').value,
-                sinif: document.getElementById('sinif').value,
-                adSoyad: document.getElementById('adSoyad').value,
+                ogrenciNo: String(document.getElementById('ogrenciNo').value || '').trim().slice(0, 30),
+                sinif: String(document.getElementById('sinif').value || '').trim().slice(0, 30),
+                adSoyad: String(document.getElementById('adSoyad').value || '').trim().slice(0, 100),
                 tarih: document.getElementById('tarih').value,
                 type: 'LGS_AFTER',
                 formTitle: 'LGS Seans Sonu Çıkış Bileti',

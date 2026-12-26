@@ -889,6 +889,7 @@ async function onTransferSourceChange(sourceUid) {
         setCount('tcount-schedule', getLen(data.schedule));
         setCount('tcount-tracking', getLen(data.tracking));
         setCount('tcount-checklists', getLen(data.checklists));
+        setCount('tcount-student-tracking', getLen(data.student_tracking || data.studentTracking));
         setCount('tcount-kocluk', getLen(data.kocluk));
         setCount('tcount-yks', getLen(data.yks_kocluk || data.yksKocluk));
     } catch (e) {
@@ -976,6 +977,7 @@ async function startAdminCrossTransfer() {
             if (modKey === 'advanced_groups' && !val && srcData.advancedGroupData) val = srcData.advancedGroupData;
             if (modKey === 'projects' && !val && srcData.projeGruplariData) val = srcData.projeGruplariData;
             if (modKey === 'yks_kocluk' && !val && srcData.yksKocluk) val = srcData.yksKocluk;
+            if (modKey === 'student_tracking' && !val && srcData.studentTracking) val = srcData.studentTracking;
 
             if (val !== undefined && val !== null) {
                 if (mode === 'clone') {
